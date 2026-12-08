@@ -6,13 +6,13 @@
 
 - **المرحلة:** بداية MVP — الأساس التقني.
 - **`client/`:** تطبيق Expo بـ Expo Router (`src/app/`)، RTL مفروض، ترجمة i18next (عربي)، اسم `bana` ومعرّف `com.bana.optics`، ESLint. شاشة رئيسية مؤقتة فقط.
-- **`backend/`:** لم يُنشأ بعد.
+- **`backend/`:** Laravel 13 + Filament 5 (اللوحة على `/admin` بالعربية)، Sanctum، Pest، Pint، Laravel Boost. لا جداول منتج بعد.
 - **النشر:** السيرفر والـ workflows جاهزة ومطفأة (`DEPLOY_ENABLED`).
 
 ## الخطوة التالية المقترحة
 
-1. إنشاء مشروع Laravel + Filament في `backend/` (مع CI: اختبارات، Pint، `composer audit`).
-2. تفعيل `DEPLOY_ENABLED` — أول نشر حقيقي، وإعداد Supervisor و Cron على السيرفر.
+1. تفعيل `DEPLOY_ENABLED` — أول نشر حقيقي على staging، ثم Supervisor (queue) و Cron على السيرفر، وإنشاء أول حساب للوحة (`make:filament-user`).
+2. نموذج البيانات (SRS §9) والأدوار والصلاحيات (SRS §4).
 3. بناء شاشات MVP بالترتيب: الدخول بالجوال ← الرئيسية والعلامات ← كتالوج الإطارات ← صفحة الإطار ← العدسات ← الوصفة ← السلة والدفع ← تتبع الطلب ← محادثة الفني.
 
 ## قرارات مفتوحة
@@ -52,12 +52,15 @@
 | 2026-12-09 | مجلد تطبيق العميل أُعيد تسميته من `mobile/` إلى **`client/`** (يشمل الويب أيضًا)، و workflow إلى `client.yml` |
 | 2026-12-09 | معرّف التطبيق في المتاجر: **`com.bana.optics`** (iOS و Android)، والاسم `bana`، و scheme `bana` |
 | 2026-12-09 | الترجمة: **i18next** + react-i18next، العربية فقط في MVP؛ RTL مفروض (`forcesRTL`) |
+| 2026-12-09 | backend: Laravel 13 + Filament 5 + Sanctum، اختبارات **Pest**، CI على **MariaDB 10.6** (محليًا SQLite أو MySQL اختياري)، **Laravel Boost** لقواعد الوكلاء (بدون إرشادات Laravel Cloud) |
+| 2026-12-09 | جدول `users` = حسابات الموظفين للوحة فقط؛ العملاء نموذج منفصل (SRS §9). الدخول للوحة مسموح لكل users مؤقتًا حتى تُضاف الأدوار |
 | 2026-12-09 | المراجعة الطبية: أطباء متعاونون من خارج الشركة → حسابات بصلاحيات محدودة بالحالات المسندة لهم فقط |
 
 ## سجل الجلسات
 
 اكتب الأحدث في الأعلى: التاريخ — ما أُنجز — ما تبقى.
 
+- **2026-12-09 (10)** — إنشاء `backend/`: Laravel 13، Filament 5 (لوحة /admin بالعربية RTL)، Sanctum (`routes/api.php`)، Pest، Pint، Boost. المسار `/` يرجع JSON للفحص. CI للخلفية على MariaDB. التالي: تفعيل النشر.
 - **2026-12-09 (9)** — أساس تطبيق العميل: Expo Router (`src/app/`)، RTL، i18next، ESLint (وأُضيف للـ CI)، الاسم والمعرّف، وإعادة تسمية `mobile/` إلى `client/`. tsc و lint و audit وبناء الويب تنجح. التالي: `backend/`.
 - **2026-12-09 (8)** — أسرار SSH أُضيفت، و PR #1 دُمج. workflows النشر (`client.yml` للويب، `backend.yml`) مكتوبة ومطفأة، وفحص الثغرات مضاف. دعم الويب أُضيف لـ `client/` (`expo export -p web` يعمل). **التالي: إعادة هيكلة `client/`** (Expo Router في `src/app/`، RTL، i18n، اسم التطبيق و bundle id) **ثم إنشاء `backend/`**، ثم تفعيل النشر.
 - **2026-12-09 (7)** — تجهيز السيرفر (DEPLOYMENT.md §5): المستخدم ومفتاح النشر، PHP-FPM pools، Composer، MariaDB، `.env`، Nginx، SSL — كلها تمت. النطاقات الأربعة تعمل بـ HTTPS (الويب يعرض صفحة مؤقتة، والـ API يرجع 404 حتى أول نشر). المتبقي: Supervisor و Cron مع أول نشر، الأسرار في GitHub، النسخ الاحتياطي.

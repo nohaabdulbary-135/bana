@@ -1,19 +1,63 @@
 name: backend
 
-# Triggers only on backend changes, so it stays idle until backend/ exists.
 on:
+  pull_request:
+    branches: [develop, main]
+    paths: ['backend/**', '.github/workflows/backend.yml']
   push:
     branches: [develop, main]
-    paths: ['backend/**']
+    paths: ['backend/**', '.github/workflows/backend.yml']
 
 jobs:
-  # TODO(backend setup): add a `check` job (php artisan test, Pint, composer audit)
-  # here, also on pull_request, and make `deploy` need it.
+  check:
+    runs-on: ubuntu-latest
+    services:
+      # Same engine/version as the server (docs/DEPLOYMENT.md §5).
+      mariadb:
+        image: mariadb:10.6
+        env:
+          MARIADB_DATABASE: bana_test
+          MARIADB_USER: bana
+          MARIADB_PASSWORD: secret
+          MARIADB_ROOT_PASSWORD: secret
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DB_CONNECTION: mariadb
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: bana_test
+      DB_USERNAME: bana
+      DB_PASSWORD: secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: intl, pdo_mysql, zip, bcmath
+          coverage: none
+      - uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - run: vendor/bin/pint --test
+      # Fails on any known vulnerability in PHP dependencies.
+      - run: composer audit
+      - run: php artisan migrate --force
+      - run: vendor/bin/pest
 
   # develop -> staging, main -> production via scripts/server-deploy.sh on the server.
   # Off until the repo variable DEPLOY_ENABLED is set to "true".
   deploy:
-    if: vars.DEPLOY_ENABLED == 'true'
+    needs: check
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-backend-${{ github.ref_name }}

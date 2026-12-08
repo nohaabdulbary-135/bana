@@ -144,7 +144,7 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 | تجهيز السيرفر + إضافة أسرار SSH | ✅ تم |
 | workflow نشر الويب (`client.yml`) والخلفية (`backend.yml`) | ✅ تم، ومطفأ بـ `DEPLOY_ENABLED` |
 | فحص ثغرات المكتبات: `npm audit --audit-level=high` (يفشل على high/critical) | ✅ تم لـ client |
-| CI للخلفية (اختبارات + Pint + `composer audit`) | مع إنشاء `backend/` |
+| CI للخلفية (Pest على MariaDB 10.6 + Pint + `composer audit`) | ✅ تم |
 | `eas.json` + EAS Update | مع إعادة هيكلة `client/` |
 | Supervisor (queue + Reverb) و Cron على السيرفر | مع أول نشر للخلفية |
 | تفعيل `DEPLOY_ENABLED` | بعد الهيكلة — أول نشر حقيقي |
