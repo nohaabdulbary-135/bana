@@ -10,7 +10,8 @@
 | **production** | push إلى `main` | VPS (إنتاج) | VPS (إنتاج) | EAS Update، قناة `production` |
 
 - النشر **تلقائي** في البيئتين. الحماية الوحيدة للإنتاج هي أن `main` لا يتغير إلا بـ PR مُراجَع (CONTRIBUTING.md).
-- السيرفران يمكن أن يكونا نفس الـ VPS أو اثنين منفصلين. كل بيئة لها أسرارها الخاصة، فلا يتغير شيء في الـ workflows.
+- **البيئتان على نفس الـ VPS** (سيرفر مشترك عليه مواقع أخرى)، ومعزولتان: مستخدم النظام `bana`، ومجلدان `/var/www/bana-staging` و `/var/www/bana-production`، وقاعدتا بيانات ونطاقان منفصلان، و PHP-FPM pool خاص. لا يُعدَّل أي إعداد عام يخص المواقع الأخرى.
+- كل بيئة لها أسرارها الخاصة في GitHub، فنقل الإنتاج لسيرفر آخر لاحقًا لا يغيّر الـ workflows.
 - الـ tags (`vX.Y.Z`) للتوثيق فقط، ولا تُطلق نشرًا.
 
 ## 2. خط سير العمل
@@ -37,7 +38,7 @@ PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──�
 ### الخلفية (Laravel) — Deployer، بدون توقف
 
 ```
-/var/www/bana/
+/var/www/bana-<env>/api/
 ├── releases/<N>/      كل نشر في مجلد جديد
 ├── shared/.env        إعدادات البيئة (تبقى على السيرفر)
 ├── shared/storage/
@@ -75,11 +76,11 @@ PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──�
 |---|---|---|
 | `SSH_HOST` | عنوان السيرفر | `203.0.113.10` |
 | `SSH_PORT` | منفذ SSH | `22` |
-| `SSH_USER` | مستخدم النشر (ليس root) | `deploy` |
+| `SSH_USER` | مستخدم النشر (ليس root) | `bana` |
 | `SSH_PRIVATE_KEY` | مفتاح SSH خاص بالنشر فقط | — |
 | `SSH_KNOWN_HOSTS` | بصمة السيرفر (`ssh-keyscan`) | — |
-| `DEPLOY_PATH` | مجلد الخلفية | `/var/www/bana` |
-| `WEB_DEPLOY_PATH` | مجلد ملفات الويب | `/var/www/bana-web` |
+| `DEPLOY_PATH` | مجلد الخلفية | `/var/www/bana-staging/api` |
+| `WEB_DEPLOY_PATH` | مجلد ملفات الويب | `/var/www/bana-staging/web` |
 | `API_URL` | عنوان الـ API العام | `https://api.example.com` |
 
 **على مستوى المستودع (Repository secrets):**
@@ -92,15 +93,35 @@ PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──�
 
 ## 5. تجهيز كل سيرفر (مرة واحدة)
 
-- [ ] PHP 8.3+ مع الإضافات التي يطلبها Laravel، و Composer
-- [ ] MySQL، وقاعدة بيانات ومستخدم خاص بكل بيئة
-- [ ] Nginx: موقع للـ API، وموقع لملفات الويب
-- [ ] شهادة SSL (Let's Encrypt)
-- [ ] Supervisor: الـ queue workers و Reverb
-- [ ] Cron: `php artisan schedule:run` كل دقيقة
-- [ ] مستخدم `deploy` بمفتاح SSH، وصلاحيات على مجلدات النشر فقط
-- [ ] إنشاء `shared/.env` يدويًا
+**ملاحظات السيرفر الحالي (استكشاف 2026-12-09):** Ubuntu 22.04، 2 CPU، 7.8GB RAM (المتاح ~2.6GB، عليه مواقع Next.js و Frappe وغيرها)، بدون لوحة تحكم.
+- **PHP:** نسخ 8.1 إلى 8.4 مثبتة ← نستخدم **PHP 8.3** مع FPM pool خاص بـ `bana` (`pm = ondemand`، عدد عمليات قليل).
+- **قاعدة البيانات:** **MariaDB 10.6** (متوافقة مع MySQL) ← في Laravel نستخدم driver `mariadb`.
+- **Composer:** النسخة العامة قديمة (2.2) ← نثبّت Composer حديث لمستخدم `bana` فقط، ولا نلمس العام.
+- **Queue/Cache:** driver `database`، فلا نستخدم الـ Redis المشترك مع المواقع الأخرى.
+- **Reverb:** على `127.0.0.1` بمنفذ `8090` (staging) و `8091` (production)، و Nginx يمرّر له.
+- **Nginx:** الإعدادات العامة لا تُعدّل؛ نضيف ملفات مواقع خاصة بـ bana فقط. نستخدم `$realpath_root` حتى لا تحتاج الإصدارات الجديدة إعادة تشغيل PHP-FPM.
+- **Supervisor:** موجود، ونضيف برامج باسم `bana-*` فقط.
+
+**النطاقات** (سجلات A في `quansoft.org`، أُضيفت 2026-12-09):
+
+| البيئة | API | الويب | Reverb (داخلي) | ملف Nginx |
+|---|---|---|---|---|
+| staging | `bana-api-staging.quansoft.org` | `bana-staging.quansoft.org` | `127.0.0.1:8090` | `/etc/nginx/conf.d/bana-staging.conf` |
+| production | `bana-api.quansoft.org` | `bana.quansoft.org` | `127.0.0.1:8091` | `/etc/nginx/conf.d/bana-production.conf` |
+
+**التقدم على السيرفر الحالي:**
+
+- [x] مستخدم `bana` بمفتاح SSH للنشر (المنفذ 22)، والمجلدات `/var/www/bana-{staging,production}/{api,web}` (750)
+- [x] PHP 8.3-FPM: pool لكل بيئة (`/run/php/php8.3-fpm-bana-<env>.sock`)، و Composer 2.11 في `/home/bana/bin`
+- [x] MariaDB: قاعدة ومستخدم لكل بيئة (`bana_staging`، `bana_production`)
+- [x] `shared/.env` (600) و `shared/storage` لكل بيئة
+- [x] Nginx: `/etc/nginx/conf.d/bana-<env>.conf`، و `www-data` عضو في مجموعة `bana`
+- [x] SSL: شهادة واحدة للنطاقات الأربعة (تجديد تلقائي بـ certbot)، وتحويل HTTP إلى HTTPS
+- [ ] Supervisor: الـ queue workers و Reverb (مع أول نشر للخلفية)
+- [ ] Cron: `php artisan schedule:run` كل دقيقة (مع أول نشر للخلفية)
+- [ ] مفاتيح واتساب و S3 في `shared/.env` (تُضاف مباشرة على السيرفر)
 - [ ] النسخ الاحتياطي اليومي (SRS §10)
+- [ ] الأسرار في GitHub Environments (§4)
 
 ## 6. خطة التنفيذ
 
