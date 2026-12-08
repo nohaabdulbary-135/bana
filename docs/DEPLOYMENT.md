@@ -1,0 +1,146 @@
+# النشر (CI/CD)
+
+> الحالة: **التصميم معتمد، والتنفيذ لم يبدأ.** ملفات الـ workflows و `deploy.php` تُضاف عند إنشاء `backend/`، والقيم الحقيقية تُضاف في GitHub Secrets (القسم 4).
+
+## 1. البيئات
+
+| البيئة | الفرع المُطلِق | الخلفية | الويب | الجوال |
+|---|---|---|---|---|
+| **staging** | push إلى `develop` | VPS (اختبار) | VPS (اختبار) | EAS Update، قناة `staging` |
+| **production** | push إلى `main` | VPS (إنتاج) | VPS (إنتاج) | EAS Update، قناة `production` |
+
+- النشر **تلقائي** في البيئتين. الحماية الوحيدة للإنتاج هي أن `main` لا يتغير إلا بـ PR مُراجَع (CONTRIBUTING.md).
+- **البيئتان على نفس الـ VPS** (سيرفر مشترك عليه مواقع أخرى)، ومعزولتان: مستخدم النظام `bana`، ومجلدان `/var/www/bana-staging` و `/var/www/bana-production`، وقاعدتا بيانات ونطاقان منفصلان، و PHP-FPM pool خاص. لا يُعدَّل أي إعداد عام يخص المواقع الأخرى.
+- كل بيئة لها أسرارها الخاصة في GitHub، فنقل الإنتاج لسيرفر آخر لاحقًا لا يغيّر الـ workflows.
+- الـ tags (`vX.Y.Z`) للتوثيق فقط، ولا تُطلق نشرًا.
+
+## 2. خط سير العمل
+
+```
+PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──► دمج
+                                              │
+              develop ◄───────────────────────┤
+                 │                            │
+                 ▼                            ▼
+          نشر staging                     main (بعد PR من develop)
+    ┌────────────┼────────────┐                │
+ backend      web         mobile               ▼
+ (Deployer)  (rsync)    (eas update)      نشر production (نفس الخطوات)
+```
+
+**قواعد الـ pipeline:**
+- النشر لا يبدأ إلا بعد نجاح الاختبارات في نفس التشغيل.
+- `concurrency` لكل بيئة: لا يعمل نشران على نفس البيئة في نفس الوقت.
+- كل جزء ينشر فقط إذا تغيّرت ملفاته (`backend/**` أو `mobile/**`).
+
+## 3. التفاصيل حسب الجزء
+
+### الخلفية (Laravel) — Deployer، بدون توقف
+
+```
+/var/www/bana-<env>/api/
+├── releases/<N>/      كل نشر في مجلد جديد
+├── shared/.env        إعدادات البيئة (تبقى على السيرفر)
+├── shared/storage/
+└── current → releases/<N>
+```
+
+1. رفع الكود إلى مجلد إصدار جديد.
+2. `composer install --no-dev`، ثم كاش الإعدادات والمسارات.
+3. `php artisan migrate --force`.
+4. تبديل `current` للإصدار الجديد (لحظي).
+5. إعادة تشغيل الـ queue workers و Reverb (`php artisan queue:restart` و `reverb:restart`).
+6. يُحتفظ بآخر 5 إصدارات.
+
+**الرجوع:** `dep rollback <env>` يعيد `current` للإصدار السابق.
+
+**بديل يدوي من السيرفر:** [`scripts/server-deploy.sh`](../scripts/server-deploy.sh) ينفّذ نفس الخطوات بسحب الكود من GitHub مباشرة (المستودع عام، فلا يحتاج أسرارًا). يُستخدم إذا تعطّل الـ CI أو للنشر اليدوي:
+
+```bash
+# تثبيت (مرة واحدة، على السيرفر)
+sudo -iu bana bash -c 'curl -fsSL https://raw.githubusercontent.com/nohaabdulbary-135/bana/develop/scripts/server-deploy.sh -o ~/bin/bana-deploy && chmod +x ~/bin/bana-deploy'
+# استخدام
+sudo -iu bana bana-deploy staging              # ينشر آخر develop
+sudo -iu bana bana-deploy production           # ينشر آخر main
+sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار السابق
+```
+
+**قاعدة إلزامية للـ migrations:** لأن النشر بدون توقف، الكود القديم يعمل لحظات مع القاعدة الجديدة. كل migration يجب أن تكون **متوافقة للخلف**: إضافة عمود أو جدول مسموحة. أما حذف عمود أو إعادة تسميته فيكون على نشرين: الأول يتوقف عن استخدامه، والثاني يحذفه.
+
+### الويب (Expo)
+
+- `npx expo export --platform web` يبني ملفات ثابتة، ثم `rsync` لمجلد الويب على السيرفر، ويخدمها Nginx.
+- عنوان الـ API يُمرَّر وقت البناء عبر `EXPO_PUBLIC_API_URL` حسب البيئة.
+
+### الجوال (EAS)
+
+- **تحديثات JavaScript:** `eas update --channel <env>` تلقائيًا مع كل نشر، وتصل للمستخدمين بدون مرور على المتاجر.
+- **إصدار متجر** (عند تغيير native أو مكتبة جديدة لها كود native): يدويًا عبر `eas build --profile production`، ثم `eas submit`.
+- `runtimeVersion` يمنع وصول تحديث لنسخة تطبيق غير متوافقة معه. تُراجع سياسته في وثائق SDK 58 عند التنفيذ.
+- ملفات البناء: `development` و `staging` (للفريق، ويتصل بـ API الاختبار) و `production`.
+
+## 4. الأسرار والقيم
+
+**GitHub → Settings → Secrets and variables → Actions → Repository secrets.** لا نستخدم GitHub Environments: البيئتان على نفس السيرفر، فبيانات SSH واحدة، والقيم غير السرية (المسارات وعنوان الـ API) تُكتب في ملفات النشر حسب الفرع (الجدول أدناه).
+
+| الاسم | الوصف | الحالة |
+|---|---|---|
+| `SSH_HOST` | عنوان السيرفر | يُضاف |
+| `SSH_PORT` | منفذ SSH (`22`) | يُضاف |
+| `SSH_USER` | مستخدم النشر (`bana`) | يُضاف |
+| `SSH_PRIVATE_KEY` | مفتاح SSH خاص بالنشر فقط (`bana_deploy`) | يُضاف |
+| `SSH_KNOWN_HOSTS` | بصمة السيرفر (`ssh-keyscan -t ed25519,rsa,ecdsa <host>`) | يُضاف |
+| `EXPO_TOKEN` | توكن حساب Expo لتشغيل EAS من CI | لاحقًا مع إعداد التطبيق |
+
+السكربت [`scripts/setup-github-env.sh`](../scripts/setup-github-env.sh) يضيف أسرار SSH دفعة واحدة (يكفي حساب متعاون له صلاحية إدارة الأسرار، ويُشغّل من Git Bash): `bash scripts/setup-github-env.sh <server-ip>`. يُستخدم أيضًا عند تغيير مفتاح النشر.
+
+**القيم حسب البيئة (ليست أسرارًا، تُكتب في ملفات النشر):**
+
+| | staging (`develop`) | production (`main`) |
+|---|---|---|
+| مجلد الخلفية | `/var/www/bana-staging/api` | `/var/www/bana-production/api` |
+| مجلد الويب | `/var/www/bana-staging/web` | `/var/www/bana-production/web` |
+| عنوان الـ API | `https://bana-api-staging.quansoft.org` | `https://bana-api.quansoft.org` |
+
+**أسرار التطبيق لا توضع في GitHub:** قاعدة البيانات، توكن واتساب، مفاتيح S3، `APP_KEY`. كلها في `shared/.env` على كل سيرفر، ويديرها شخص مخوّل مباشرة على السيرفر.
+
+## 5. تجهيز كل سيرفر (مرة واحدة)
+
+**ملاحظات السيرفر الحالي (استكشاف 2026-12-09):** Ubuntu 22.04، 2 CPU، 7.8GB RAM (المتاح ~2.6GB، عليه مواقع Next.js و Frappe وغيرها)، بدون لوحة تحكم.
+- **PHP:** نسخ 8.1 إلى 8.4 مثبتة ← نستخدم **PHP 8.3** مع FPM pool خاص بـ `bana` (`pm = ondemand`، عدد عمليات قليل).
+- **قاعدة البيانات:** **MariaDB 10.6** (متوافقة مع MySQL) ← في Laravel نستخدم driver `mariadb`.
+- **Composer:** النسخة العامة قديمة (2.2) ← نثبّت Composer حديث لمستخدم `bana` فقط، ولا نلمس العام.
+- **Queue/Cache:** driver `database`، فلا نستخدم الـ Redis المشترك مع المواقع الأخرى.
+- **Reverb:** على `127.0.0.1` بمنفذ `8090` (staging) و `8091` (production)، و Nginx يمرّر له.
+- **Nginx:** الإعدادات العامة لا تُعدّل؛ نضيف ملفات مواقع خاصة بـ bana فقط. نستخدم `$realpath_root` حتى لا تحتاج الإصدارات الجديدة إعادة تشغيل PHP-FPM.
+- **Supervisor:** موجود، ونضيف برامج باسم `bana-*` فقط.
+
+**النطاقات** (سجلات A في `quansoft.org`، أُضيفت 2026-12-09):
+
+| البيئة | API | الويب | Reverb (داخلي) | ملف Nginx |
+|---|---|---|---|---|
+| staging | `bana-api-staging.quansoft.org` | `bana-staging.quansoft.org` | `127.0.0.1:8090` | `/etc/nginx/conf.d/bana-staging.conf` |
+| production | `bana-api.quansoft.org` | `bana.quansoft.org` | `127.0.0.1:8091` | `/etc/nginx/conf.d/bana-production.conf` |
+
+**التقدم على السيرفر الحالي:**
+
+- [x] مستخدم `bana` بمفتاح SSH للنشر (المنفذ 22)، والمجلدات `/var/www/bana-{staging,production}/{api,web}` (750)
+- [x] PHP 8.3-FPM: pool لكل بيئة (`/run/php/php8.3-fpm-bana-<env>.sock`)، و Composer 2.11 في `/home/bana/bin`
+- [x] MariaDB: قاعدة ومستخدم لكل بيئة (`bana_staging`، `bana_production`)
+- [x] `shared/.env` (600) و `shared/storage` لكل بيئة
+- [x] Nginx: `/etc/nginx/conf.d/bana-<env>.conf`، و `www-data` عضو في مجموعة `bana`
+- [x] SSL: شهادة واحدة للنطاقات الأربعة (تجديد تلقائي بـ certbot)، وتحويل HTTP إلى HTTPS
+- [ ] Supervisor: الـ queue workers و Reverb (مع أول نشر للخلفية)
+- [ ] Cron: `php artisan schedule:run` كل دقيقة (مع أول نشر للخلفية)
+- [ ] مفاتيح واتساب و S3 في `shared/.env` (تُضاف مباشرة على السيرفر)
+- [ ] النسخ الاحتياطي اليومي (SRS §10)
+- [ ] الأسرار في GitHub Environments (§4)
+
+## 6. خطة التنفيذ
+
+| الخطوة | متى |
+|---|---|
+| `deploy.php` (Deployer) + workflow نشر الخلفية | مع إنشاء `backend/` |
+| CI للخلفية (اختبارات + Pint) | مع إنشاء `backend/` |
+| `eas.json` + workflow الويب و EAS Update | مع إعداد أساس تطبيق العميل |
+| تجهيز السيرفرات + إضافة الأسرار | قبل أول نشر — مسؤولية الفريق |
