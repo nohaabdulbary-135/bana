@@ -54,6 +54,17 @@ PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──�
 
 **الرجوع:** `dep rollback <env>` يعيد `current` للإصدار السابق.
 
+**بديل يدوي من السيرفر:** [`scripts/server-deploy.sh`](../scripts/server-deploy.sh) ينفّذ نفس الخطوات بسحب الكود من GitHub مباشرة (المستودع عام، فلا يحتاج أسرارًا). يُستخدم إذا تعطّل الـ CI أو للنشر اليدوي:
+
+```bash
+# تثبيت (مرة واحدة، على السيرفر)
+sudo -iu bana bash -c 'curl -fsSL https://raw.githubusercontent.com/nohaabdulbary-135/bana/develop/scripts/server-deploy.sh -o ~/bin/bana-deploy && chmod +x ~/bin/bana-deploy'
+# استخدام
+sudo -iu bana bana-deploy staging              # ينشر آخر develop
+sudo -iu bana bana-deploy production           # ينشر آخر main
+sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار السابق
+```
+
 **قاعدة إلزامية للـ migrations:** لأن النشر بدون توقف، الكود القديم يعمل لحظات مع القاعدة الجديدة. كل migration يجب أن تكون **متوافقة للخلف**: إضافة عمود أو جدول مسموحة. أما حذف عمود أو إعادة تسميته فيكون على نشرين: الأول يتوقف عن استخدامه، والثاني يحذفه.
 
 ### الويب (Expo)
@@ -68,27 +79,28 @@ PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──�
 - `runtimeVersion` يمنع وصول تحديث لنسخة تطبيق غير متوافقة معه. تُراجع سياسته في وثائق SDK 58 عند التنفيذ.
 - ملفات البناء: `development` و `staging` (للفريق، ويتصل بـ API الاختبار) و `production`.
 
-## 4. الأسرار والقيم (تُضاف لاحقًا)
+## 4. الأسرار والقيم
 
-**GitHub → Settings → Environments.** أنشئ بيئتين `staging` و `production`، وأضف في كل واحدة الأسرار التالية.
-السكربت [`scripts/setup-github-env.sh`](../scripts/setup-github-env.sh) يسوي هذا كله دفعة واحدة (يحتاج صلاحية admin على المستودع، ويُشغّل من Git Bash): `bash scripts/setup-github-env.sh <server-ip>`. يُستخدم أيضًا عند تغيير مفتاح النشر.
+**GitHub → Settings → Secrets and variables → Actions → Repository secrets.** لا نستخدم GitHub Environments: البيئتان على نفس السيرفر، فبيانات SSH واحدة، والقيم غير السرية (المسارات وعنوان الـ API) تُكتب في ملفات النشر حسب الفرع (الجدول أدناه).
 
-| الاسم | الوصف | مثال |
+| الاسم | الوصف | الحالة |
 |---|---|---|
-| `SSH_HOST` | عنوان السيرفر | `203.0.113.10` |
-| `SSH_PORT` | منفذ SSH | `22` |
-| `SSH_USER` | مستخدم النشر (ليس root) | `bana` |
-| `SSH_PRIVATE_KEY` | مفتاح SSH خاص بالنشر فقط | — |
-| `SSH_KNOWN_HOSTS` | بصمة السيرفر (`ssh-keyscan`) | — |
-| `DEPLOY_PATH` | مجلد الخلفية | `/var/www/bana-staging/api` |
-| `WEB_DEPLOY_PATH` | مجلد ملفات الويب | `/var/www/bana-staging/web` |
-| `API_URL` | عنوان الـ API العام | `https://api.example.com` |
+| `SSH_HOST` | عنوان السيرفر | يُضاف |
+| `SSH_PORT` | منفذ SSH (`22`) | يُضاف |
+| `SSH_USER` | مستخدم النشر (`bana`) | يُضاف |
+| `SSH_PRIVATE_KEY` | مفتاح SSH خاص بالنشر فقط (`bana_deploy`) | يُضاف |
+| `SSH_KNOWN_HOSTS` | بصمة السيرفر (`ssh-keyscan -t ed25519,rsa,ecdsa <host>`) | يُضاف |
+| `EXPO_TOKEN` | توكن حساب Expo لتشغيل EAS من CI | لاحقًا مع إعداد التطبيق |
 
-**على مستوى المستودع (Repository secrets):**
+السكربت [`scripts/setup-github-env.sh`](../scripts/setup-github-env.sh) يضيف أسرار SSH دفعة واحدة (يكفي حساب متعاون له صلاحية إدارة الأسرار، ويُشغّل من Git Bash): `bash scripts/setup-github-env.sh <server-ip>`. يُستخدم أيضًا عند تغيير مفتاح النشر.
 
-| الاسم | الوصف |
-|---|---|
-| `EXPO_TOKEN` | توكن حساب Expo لتشغيل EAS من CI |
+**القيم حسب البيئة (ليست أسرارًا، تُكتب في ملفات النشر):**
+
+| | staging (`develop`) | production (`main`) |
+|---|---|---|
+| مجلد الخلفية | `/var/www/bana-staging/api` | `/var/www/bana-production/api` |
+| مجلد الويب | `/var/www/bana-staging/web` | `/var/www/bana-production/web` |
+| عنوان الـ API | `https://bana-api-staging.quansoft.org` | `https://bana-api.quansoft.org` |
 
 **أسرار التطبيق لا توضع في GitHub:** قاعدة البيانات، توكن واتساب، مفاتيح S3، `APP_KEY`. كلها في `shared/.env` على كل سيرفر، ويديرها شخص مخوّل مباشرة على السيرفر.
 

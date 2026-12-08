@@ -47,6 +47,7 @@
 | 2026-12-09 | OTP عبر واتساب (WhatsApp Cloud API من Meta)، واجهة قنوات قابلة لإضافة SMS لاحقًا (SRS §8) |
 | 2026-12-09 | طريقة العمل: monorepo، فروع `main` (إنتاج) + `develop` (staging) + `feature/*`، PR بمراجعة واحدة + Squash، Conventional Commits بالإنجليزي، فريق 2–3 (CONTRIBUTING.md) |
 | 2026-12-09 | النشر: develop→staging و main→production تلقائيًا؛ الخلفية بـ Deployer (بدون توقف)، الويب ملفات ثابتة على VPS، الجوال EAS Update/Build (DEPLOYMENT.md) |
+| 2026-12-09 | أسرار النشر: 5 Repository secrets (SSH فقط) بدل GitHub Environments؛ المسارات وعناوين الـ API تُكتب في ملفات النشر حسب الفرع (DEPLOYMENT.md §4) |
 | 2026-12-09 | المراجعة الطبية: أطباء متعاونون من خارج الشركة → حسابات بصلاحيات محدودة بالحالات المسندة لهم فقط |
 
 ## سجل الجلسات
