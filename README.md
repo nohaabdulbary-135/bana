@@ -9,7 +9,7 @@
 ## التشغيل
 
 ```bash
-cd mobile
+cd client
 npm ci
 npx expo start
 ```

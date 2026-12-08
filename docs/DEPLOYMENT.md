@@ -1,6 +1,6 @@
 # النشر (CI/CD)
 
-> الحالة: **السيرفر والأسرار والـ workflows جاهزة، والنشر مطفأ.** يُفعّل بمتغير المستودع `DEPLOY_ENABLED` بعد إعادة هيكلة `mobile/` وإنشاء `backend/`، حتى يكون أول نشر حقيقيًا:
+> الحالة: **السيرفر والأسرار والـ workflows جاهزة، والنشر مطفأ.** يُفعّل بمتغير المستودع `DEPLOY_ENABLED` بعد إعادة هيكلة `client/` وإنشاء `backend/`، حتى يكون أول نشر حقيقيًا:
 > `gh variable set DEPLOY_ENABLED -R nohaabdulbary-135/bana --body true` (وللإيقاف: `--body false`).
 
 ## 1. البيئات
@@ -32,7 +32,7 @@ PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──�
 **قواعد الـ pipeline:**
 - النشر لا يبدأ إلا بعد نجاح الاختبارات في نفس التشغيل.
 - `concurrency` لكل بيئة: لا يعمل نشران على نفس البيئة في نفس الوقت.
-- كل جزء ينشر فقط إذا تغيّرت ملفاته (`backend/**` أو `mobile/**`).
+- كل جزء ينشر فقط إذا تغيّرت ملفاته (`backend/**` أو `client/**`).
 
 ## 3. التفاصيل حسب الجزء
 
@@ -142,9 +142,9 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 | الخطوة | متى |
 |---|---|
 | تجهيز السيرفر + إضافة أسرار SSH | ✅ تم |
-| workflow نشر الويب (`mobile.yml`) والخلفية (`backend.yml`) | ✅ تم، ومطفأ بـ `DEPLOY_ENABLED` |
-| فحص ثغرات المكتبات: `npm audit --audit-level=high` (يفشل على high/critical) | ✅ تم لـ mobile |
+| workflow نشر الويب (`client.yml`) والخلفية (`backend.yml`) | ✅ تم، ومطفأ بـ `DEPLOY_ENABLED` |
+| فحص ثغرات المكتبات: `npm audit --audit-level=high` (يفشل على high/critical) | ✅ تم لـ client |
 | CI للخلفية (اختبارات + Pint + `composer audit`) | مع إنشاء `backend/` |
-| `eas.json` + EAS Update | مع إعادة هيكلة `mobile/` |
+| `eas.json` + EAS Update | مع إعادة هيكلة `client/` |
 | Supervisor (queue + Reverb) و Cron على السيرفر | مع أول نشر للخلفية |
 | تفعيل `DEPLOY_ENABLED` | بعد الهيكلة — أول نشر حقيقي |
