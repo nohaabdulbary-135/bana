@@ -23,7 +23,8 @@ bana/
 │   ├── SRS.md         ← المتطلبات التقنية المعتمدة (المرجع)
 │   ├── PROJECT.md     ← مسودة الفكرة الأولية (غير معتمدة)
 │   ├── STATUS.md      ← الحالة، القرارات، سجل الجلسات (حدّثه في نهاية كل جلسة)
-│   └── CONTRIBUTING.md ← الفروع، الـ PR، صيغة الـ commit
+│   ├── CONTRIBUTING.md ← الفروع، الـ PR، صيغة الـ commit
+│   └── DEPLOYMENT.md  ← CI/CD، البيئات، الأسرار، تجهيز السيرفر
 ├── .github/           ← CI وقالب PR
 ├── backend/           ← Laravel + Filament (لم يُنشأ بعد)
 ├── main.pdf           ← وثيقة الإدارة الأصلية
