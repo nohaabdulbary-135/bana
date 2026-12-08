@@ -70,7 +70,8 @@ PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──�
 
 ## 4. الأسرار والقيم (تُضاف لاحقًا)
 
-**GitHub → Settings → Environments.** أنشئ بيئتين `staging` و `production`، وأضف في كل واحدة:
+**GitHub → Settings → Environments.** أنشئ بيئتين `staging` و `production`، وأضف في كل واحدة الأسرار التالية.
+السكربت [`scripts/setup-github-env.sh`](../scripts/setup-github-env.sh) يسوي هذا كله دفعة واحدة (يحتاج صلاحية admin على المستودع، ويُشغّل من Git Bash): `bash scripts/setup-github-env.sh <server-ip>`. يُستخدم أيضًا عند تغيير مفتاح النشر.
 
 | الاسم | الوصف | مثال |
 |---|---|---|
