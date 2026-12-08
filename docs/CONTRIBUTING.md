@@ -9,7 +9,7 @@
 ```
 bana/
 ├── .github/        CI وقالب PR
-├── backend/        Laravel + Filament (الخلفية ولوحة التحكم) — لم يُنشأ بعد
+├── backend/        Laravel + Filament (الخلفية ولوحة التحكم)
 ├── client/         Expo (تطبيق العميل: iPhone + Android + Web)
 ├── docs/           SRS، STATUS، هذا الملف
 ├── AGENTS.md       دليل الوكلاء
@@ -64,7 +64,7 @@ docs: update SRS pricing section
 | الجزء | الأوامر (من داخل المجلد) |
 |---|---|
 | `client/` | `npm run typecheck` و `npm run lint` و `npm audit --audit-level=high` |
-| `backend/` | تُضاف عند إنشائه (`php artisan test`، Pint، `composer audit`) |
+| `backend/` | `vendor/bin/pest` و `vendor/bin/pint --test` و `composer audit` |
 
 **ثغرات المكتبات:** الـ CI يفشل إذا وُجدت ثغرة بمستوى high أو critical. الثغرات moderate تظهر في التقرير فقط (بعضها داخل Expo نفسه ولا حل لها من جهتنا).
 

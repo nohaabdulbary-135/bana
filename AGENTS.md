@@ -27,7 +27,8 @@ bana/
 │   └── DEPLOYMENT.md  ← CI/CD، البيئات، الأسرار، تجهيز السيرفر
 ├── .github/workflows/ ← client.yml (فحوصات + نشر الويب)، backend.yml (نشر الخلفية)
 ├── scripts/           ← server-deploy.sh (bana-deploy)، setup-github-env.sh
-├── backend/           ← Laravel + Filament (لم يُنشأ بعد)
+├── backend/           ← Laravel 13 + Filament 5 (API بـ Sanctum، لوحة التحكم على /admin)
+│   └── AGENTS.md      ← قواعد Laravel من Laravel Boost — اقرأه قبل لمس أي كود في backend/
 ├── main.pdf           ← وثيقة الإدارة الأصلية
 └── client/            ← تطبيق Expo (iPhone + Android + Web)
     ├── AGENTS.md      ← قواعد Expo الخاصة — اقرأه قبل لمس أي كود في client/
@@ -51,7 +52,20 @@ npx expo install <pkg>     # إضافة حزمة — لا تستخدم npm insta
 npx expo-doctor            # تشخيص توافق الاعتماديات
 ```
 
-الإصدارات: Expo SDK 58، React Native 0.88، React 19.3، TypeScript 6 (strict). Node 22.
+## الأوامر (من داخل `backend/`)
+
+```bash
+composer install                 # تثبيت الاعتماديات (أول مرة، ثم cp .env.example .env && php artisan key:generate)
+php artisan serve                # خادم التطوير (اللوحة: /admin)
+vendor/bin/pest                  # الاختبارات — إلزامي
+vendor/bin/pint                  # تنسيق الكود — إلزامي (CI يشغّل pint --test)
+composer audit                   # ثغرات المكتبات
+php artisan make:filament-user   # إنشاء حساب للوحة التحكم
+```
+
+محليًا SQLite افتراضيًا (أو MySQL حق WAMP)، والاختبارات في CI على MariaDB 10.6 مثل السيرفر.
+
+الإصدارات: Expo SDK 58، React Native 0.88، React 19.3، TypeScript 6 (strict)، Node 22، PHP 8.3، Laravel 13، Filament 5، Pest 4.
 
 ## قواعد العمل
 
@@ -62,6 +76,7 @@ npx expo-doctor            # تشخيص توافق الاعتماديات
 5. **لا تحسم القرارات المفتوحة وحدك:** القائمة في [docs/STATUS.md](docs/STATUS.md#قرارات-مفتوحة). اسأل المستخدم أو اقترح وانتظر الموافقة.
 6. **نطاق MVP فقط** (SRS §7). ما هو مذكور «خارج MVP» لا يُبنى الآن.
 7. **Git:** اتبع [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md). اشتغل دائمًا في فرع `feature/*` أو `fix/*` من `develop` — لا commit مباشر على `main` أو `develop`. الرسائل Conventional Commits بالإنجليزي (`feat(backend): ...`). لا تعمل commit أو push إلا بطلب صريح.
+8. **النشر:** فقط حسب [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (VPS + `bana-deploy`). تجاهل أي اقتراح لـ Laravel Cloud في ملفات Boost داخل `backend/`.
 
 ## تسليم الجلسة
 
