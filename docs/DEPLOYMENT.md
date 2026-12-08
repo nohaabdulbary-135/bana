@@ -1,6 +1,7 @@
 # النشر (CI/CD)
 
-> الحالة: **التصميم معتمد، والتنفيذ لم يبدأ.** ملفات الـ workflows و `deploy.php` تُضاف عند إنشاء `backend/`، والقيم الحقيقية تُضاف في GitHub Secrets (القسم 4).
+> الحالة: **السيرفر والأسرار والـ workflows جاهزة، والنشر مطفأ.** يُفعّل بمتغير المستودع `DEPLOY_ENABLED` بعد إعادة هيكلة `mobile/` وإنشاء `backend/`، حتى يكون أول نشر حقيقيًا:
+> `gh variable set DEPLOY_ENABLED -R nohaabdulbary-135/bana --body true` (وللإيقاف: `--body false`).
 
 ## 1. البيئات
 
@@ -11,7 +12,6 @@
 
 - النشر **تلقائي** في البيئتين. الحماية الوحيدة للإنتاج هي أن `main` لا يتغير إلا بـ PR مُراجَع (CONTRIBUTING.md).
 - **البيئتان على نفس الـ VPS** (سيرفر مشترك عليه مواقع أخرى)، ومعزولتان: مستخدم النظام `bana`، ومجلدان `/var/www/bana-staging` و `/var/www/bana-production`، وقاعدتا بيانات ونطاقان منفصلان، و PHP-FPM pool خاص. لا يُعدَّل أي إعداد عام يخص المواقع الأخرى.
-- كل بيئة لها أسرارها الخاصة في GitHub، فنقل الإنتاج لسيرفر آخر لاحقًا لا يغيّر الـ workflows.
 - الـ tags (`vX.Y.Z`) للتوثيق فقط، ولا تُطلق نشرًا.
 
 ## 2. خط سير العمل
@@ -25,7 +25,8 @@ PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──�
           نشر staging                     main (بعد PR من develop)
     ┌────────────┼────────────┐                │
  backend      web         mobile               ▼
- (Deployer)  (rsync)    (eas update)      نشر production (نفس الخطوات)
+ (ssh →      (rsync)    (eas update)      نشر production (نفس الخطوات)
+ bana-deploy)
 ```
 
 **قواعد الـ pipeline:**
@@ -35,7 +36,9 @@ PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──�
 
 ## 3. التفاصيل حسب الجزء
 
-### الخلفية (Laravel) — Deployer، بدون توقف
+### الخلفية (Laravel) — `bana-deploy`، بدون توقف
+
+سكربت واحد للنشر [`scripts/server-deploy.sh`](../scripts/server-deploy.sh) يعمل على السيرفر باسم `bana-deploy`. الـ workflow [`backend.yml`](../.github/workflows/backend.yml) يرفعه للسيرفر ويشغّله عبر SSH، والسكربت يسحب الكود من GitHub وينشره. (استُبدلت أداة Deployer به حتى تكون طريقة النشر واحدة: تلقائية أو يدوية.)
 
 ```
 /var/www/bana-<env>/api/
@@ -52,9 +55,7 @@ PR ──► CI (اختبارات + فحوصات) ──► مراجعة ──�
 5. إعادة تشغيل الـ queue workers و Reverb (`php artisan queue:restart` و `reverb:restart`).
 6. يُحتفظ بآخر 5 إصدارات.
 
-**الرجوع:** `dep rollback <env>` يعيد `current` للإصدار السابق.
-
-**بديل يدوي من السيرفر:** [`scripts/server-deploy.sh`](../scripts/server-deploy.sh) ينفّذ نفس الخطوات بسحب الكود من GitHub مباشرة (المستودع عام، فلا يحتاج أسرارًا). يُستخدم إذا تعطّل الـ CI أو للنشر اليدوي:
+**النشر اليدوي والرجوع** (من السيرفر مباشرة، إذا تعطّل الـ CI):
 
 ```bash
 # تثبيت (مرة واحدة، على السيرفر)
@@ -140,7 +141,10 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 
 | الخطوة | متى |
 |---|---|
-| `deploy.php` (Deployer) + workflow نشر الخلفية | مع إنشاء `backend/` |
-| CI للخلفية (اختبارات + Pint) | مع إنشاء `backend/` |
-| `eas.json` + workflow الويب و EAS Update | مع إعداد أساس تطبيق العميل |
-| تجهيز السيرفرات + إضافة الأسرار | قبل أول نشر — مسؤولية الفريق |
+| تجهيز السيرفر + إضافة أسرار SSH | ✅ تم |
+| workflow نشر الويب (`mobile.yml`) والخلفية (`backend.yml`) | ✅ تم، ومطفأ بـ `DEPLOY_ENABLED` |
+| فحص ثغرات المكتبات: `npm audit --audit-level=high` (يفشل على high/critical) | ✅ تم لـ mobile |
+| CI للخلفية (اختبارات + Pint + `composer audit`) | مع إنشاء `backend/` |
+| `eas.json` + EAS Update | مع إعادة هيكلة `mobile/` |
+| Supervisor (queue + Reverb) و Cron على السيرفر | مع أول نشر للخلفية |
+| تفعيل `DEPLOY_ENABLED` | بعد الهيكلة — أول نشر حقيقي |

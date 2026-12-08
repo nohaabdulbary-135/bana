@@ -46,14 +46,17 @@
 | 2026-12-09 | نموذج البيانات معتمد؛ التسعير بالعملات: **هجين** (تحويل تلقائي + سعر يدوي اختياري يلغيه) + قاعدة تقريب لكل عملة (SRS §9) |
 | 2026-12-09 | OTP عبر واتساب (WhatsApp Cloud API من Meta)، واجهة قنوات قابلة لإضافة SMS لاحقًا (SRS §8) |
 | 2026-12-09 | طريقة العمل: monorepo، فروع `main` (إنتاج) + `develop` (staging) + `feature/*`، PR بمراجعة واحدة + Squash، Conventional Commits بالإنجليزي، فريق 2–3 (CONTRIBUTING.md) |
-| 2026-12-09 | النشر: develop→staging و main→production تلقائيًا؛ الخلفية بـ Deployer (بدون توقف)، الويب ملفات ثابتة على VPS، الجوال EAS Update/Build (DEPLOYMENT.md) |
+| 2026-12-09 | النشر: develop→staging و main→production تلقائيًا؛ الخلفية بـ `bana-deploy` على السيرفر يشغّله Actions عبر SSH (بدل Deployer، بدون توقف)، الويب ملفات ثابتة على VPS، الجوال EAS Update/Build (DEPLOYMENT.md) |
 | 2026-12-09 | أسرار النشر: 5 Repository secrets (SSH فقط) بدل GitHub Environments؛ المسارات وعناوين الـ API تُكتب في ملفات النشر حسب الفرع (DEPLOYMENT.md §4) |
+| 2026-12-09 | فحص ثغرات المكتبات في CI: يفشل على high/critical (`npm audit --audit-level=high`، و `composer audit` لاحقًا) |
+| 2026-12-09 | النشر **مطفأ** (`DEPLOY_ENABLED`) حتى تُعاد هيكلة `mobile/` ويُنشأ `backend/`، ليكون أول نشر حقيقيًا |
 | 2026-12-09 | المراجعة الطبية: أطباء متعاونون من خارج الشركة → حسابات بصلاحيات محدودة بالحالات المسندة لهم فقط |
 
 ## سجل الجلسات
 
 اكتب الأحدث في الأعلى: التاريخ — ما أُنجز — ما تبقى.
 
+- **2026-12-09 (8)** — أسرار SSH أُضيفت، و PR #1 دُمج. workflows النشر (`mobile.yml` للويب، `backend.yml`) مكتوبة ومطفأة، وفحص الثغرات مضاف. دعم الويب أُضيف لـ `mobile/` (`expo export -p web` يعمل). **التالي: إعادة هيكلة `mobile/`** (Expo Router في `src/app/`، RTL، i18n، اسم التطبيق و bundle id) **ثم إنشاء `backend/`**، ثم تفعيل النشر.
 - **2026-12-09 (7)** — تجهيز السيرفر (DEPLOYMENT.md §5): المستخدم ومفتاح النشر، PHP-FPM pools، Composer، MariaDB، `.env`، Nginx، SSL — كلها تمت. النطاقات الأربعة تعمل بـ HTTPS (الويب يعرض صفحة مؤقتة، والـ API يرجع 404 حتى أول نشر). المتبقي: Supervisor و Cron مع أول نشر، الأسرار في GitHub، النسخ الاحتياطي.
 - **2026-12-09 (6)** — تصميم CI/CD في `docs/DEPLOYMENT.md`. المتبقي: المستخدم يضيف القيم في GitHub Environments؛ الـ workflows تُنفّذ مع إنشاء `backend/` وأساس التطبيق.
 - **2026-12-09 (5)** — تخطيط العمل الجماعي: `docs/CONTRIBUTING.md`، قالب PR، CI لـ mobile (tsc). المتبقي: إنشاء `develop` وحماية الفروع على GitHub، و CI لـ backend عند إنشائه، وإعداد ESLint لـ mobile.

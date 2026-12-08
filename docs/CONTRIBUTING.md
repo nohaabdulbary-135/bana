@@ -63,8 +63,10 @@ docs: update SRS pricing section
 
 | الجزء | الأوامر (من داخل المجلد) |
 |---|---|
-| `mobile/` | `npx tsc --noEmit` و `npx expo lint` |
-| `backend/` | تُضاف عند إنشائه (`php artisan test`، Pint) |
+| `mobile/` | `npx tsc --noEmit` و `npm audit --audit-level=high` |
+| `backend/` | تُضاف عند إنشائه (`php artisan test`، Pint، `composer audit`) |
+
+**ثغرات المكتبات:** الـ CI يفشل إذا وُجدت ثغرة بمستوى high أو critical. الثغرات moderate تظهر في التقرير فقط (بعضها داخل Expo نفسه ولا حل لها من جهتنا).
 
 ## قواعد عامة
 
