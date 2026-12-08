@@ -21,7 +21,7 @@
 
 | الجزء | التقنية | المجلد |
 |---|---|---|
-| تطبيق العميل (iPhone + Android + Web) | Expo (React Native + TypeScript) | `mobile/` |
+| تطبيق العميل (iPhone + Android + Web) | Expo (React Native + TypeScript) | `client/` |
 | الخلفية و API | Laravel (Sanctum للمصادقة، Queues للمهام الطويلة، Reverb للمحادثة الفورية) | `backend/` |
 | لوحة التحكم | Filament (داخل مشروع Laravel) | `backend/` |
 | قاعدة البيانات | **MySQL** | — |

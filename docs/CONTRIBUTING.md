@@ -10,7 +10,7 @@
 bana/
 ├── .github/        CI وقالب PR
 ├── backend/        Laravel + Filament (الخلفية ولوحة التحكم) — لم يُنشأ بعد
-├── mobile/         Expo (تطبيق العميل: iPhone + Android + Web)
+├── client/         Expo (تطبيق العميل: iPhone + Android + Web)
 ├── docs/           SRS، STATUS، هذا الملف
 ├── AGENTS.md       دليل الوكلاء
 └── README.md
@@ -52,18 +52,18 @@ bana/
 <type>(<scope>): <description>
 
 feat(backend): add OTP login via WhatsApp
-fix(mobile): correct RTL layout on cart screen
+fix(client): correct RTL layout on cart screen
 docs: update SRS pricing section
 ```
 
 - **type:** `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`
-- **scope:** `backend`, `mobile`, `docs`, `ci` (أو اتركه فارغًا إن شمل أكثر من جزء)
+- **scope:** `backend`, `client`, `docs`, `ci` (أو اتركه فارغًا إن شمل أكثر من جزء)
 
 ## الفحوصات قبل الـ PR
 
 | الجزء | الأوامر (من داخل المجلد) |
 |---|---|
-| `mobile/` | `npx tsc --noEmit` و `npm audit --audit-level=high` |
+| `client/` | `npm run typecheck` و `npm run lint` و `npm audit --audit-level=high` |
 | `backend/` | تُضاف عند إنشائه (`php artisan test`، Pint، `composer audit`) |
 
 **ثغرات المكتبات:** الـ CI يفشل إذا وُجدت ثغرة بمستوى high أو critical. الثغرات moderate تظهر في التقرير فقط (بعضها داخل Expo نفسه ولا حل لها من جهتنا).

@@ -1,28 +1,29 @@
-name: mobile
+name: client
 
 on:
   pull_request:
     branches: [develop, main]
-    paths: ['mobile/**', '.github/workflows/mobile.yml']
+    paths: ['client/**', '.github/workflows/client.yml']
   push:
     branches: [develop, main]
-    paths: ['mobile/**', '.github/workflows/mobile.yml']
+    paths: ['client/**', '.github/workflows/client.yml']
 
 jobs:
   check:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: mobile
+        working-directory: client
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: mobile/package-lock.json
+          cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npx expo lint
       # Fails on high/critical vulnerabilities; moderate ones are reported only.
       - run: npm audit --audit-level=high
 
@@ -40,14 +41,14 @@ jobs:
       EXPO_PUBLIC_API_URL: ${{ github.ref_name == 'main' && 'https://bana-api.quansoft.org' || 'https://bana-api-staging.quansoft.org' }}
     defaults:
       run:
-        working-directory: mobile
+        working-directory: client
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: mobile/package-lock.json
+          cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npx expo export --platform web
       - name: Configure SSH

@@ -9,7 +9,7 @@
 ## Scope
 
 - [ ] backend
-- [ ] mobile
+- [ ] client
 - [ ] docs
 
 ## Checklist
