@@ -1,0 +1,42 @@
+name: backend
+
+# Triggers only on backend changes, so it stays idle until backend/ exists.
+on:
+  push:
+    branches: [develop, main]
+    paths: ['backend/**']
+
+jobs:
+  # TODO(backend setup): add a `check` job (php artisan test, Pint, composer audit)
+  # here, also on pull_request, and make `deploy` need it.
+
+  # develop -> staging, main -> production via scripts/server-deploy.sh on the server.
+  # Off until the repo variable DEPLOY_ENABLED is set to "true".
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-backend-${{ github.ref_name }}
+      cancel-in-progress: false
+    env:
+      TARGET: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+      - name: Deploy ${{ env.TARGET }}
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          # keep the server's deploy script in sync with the repo, then run it
+          scp -P "$SSH_PORT" scripts/server-deploy.sh "$SSH_USER@$SSH_HOST:bin/bana-deploy"
+          ssh -p "$SSH_PORT" "$SSH_USER@$SSH_HOST" "chmod +x bin/bana-deploy && bin/bana-deploy $TARGET"

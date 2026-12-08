@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Pull-based backend deploy, run manually on the server as user `bana`.
-# shortcut: temporary until GitHub Actions + Deployer are set up (needs repo admin), see docs/DEPLOYMENT.md.
+# Pull-based zero-downtime backend deploy, run on the server as user `bana`.
+# Called by .github/workflows/backend.yml over SSH, or manually. See docs/DEPLOYMENT.md.
 #
 # Usage:  bana-deploy <staging|production>             deploy latest develop|main
 #         bana-deploy <staging|production> --rollback  switch back to the previous release
