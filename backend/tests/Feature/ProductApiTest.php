@@ -117,3 +117,13 @@ it('returns 404 for unknown, inactive or unlisted products', function () {
     $this->getJson('/api/v1/products/'.$inactive->slug)->assertNotFound();
     $this->getJson('/api/v1/products/'.$noVariants->slug)->assertNotFound();
 });
+
+it('builds image URLs from the host the client used, not APP_URL', function () {
+    $product = Product::factory()->create();
+    ProductVariant::factory()->for($product)->create(['image_path' => 'products/01.png']);
+    config(['app.url' => 'http://localhost:8000']);
+
+    $this->getJson("http://192.168.0.50:8001/api/v1/products/{$product->slug}")
+        ->assertOk()
+        ->assertJsonPath('data.variants.0.image_url', 'http://192.168.0.50:8001/storage/products/01.png');
+});
