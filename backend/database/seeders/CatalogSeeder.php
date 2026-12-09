@@ -36,7 +36,7 @@ class CatalogSeeder extends Seeder
     ];
 
     /**
-     * Prices are in the smallest currency unit (YER × 100). Image NN.png matches the product number.
+     * Prices are in the smallest currency unit (e.g. SAR × 100 = halalas). Image NN.png matches the product number.
      *
      * @var list<array{brand: string, slug: string, name: string, shape: string, material: string, size: array{int, int, int}, categories: list<string>, variants: list<array{sku: string, color: string, hex: string, price: int, compare_at?: int, image?: string}>}>
      */

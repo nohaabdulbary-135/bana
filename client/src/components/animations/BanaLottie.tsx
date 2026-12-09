@@ -63,6 +63,7 @@ const animations = {
   cartSuccess: { source: require('../../../assets/lottie/cart-success.json'), loop: false, ratio: 1 },
   eyeRx: { source: require('../../../assets/lottie/eye-rx.json'), loop: true, ratio: 96 / 80 },
   lensLayers: { source: require('../../../assets/lottie/lens-layers.json'), loop: true, ratio: 1.5 },
+  bellRing: { source: require('../../../assets/lottie/bell-ring.json'), loop: true, ratio: 1 },
 } as const;
 
 type Name = keyof typeof animations;
@@ -192,3 +193,4 @@ export const ComingSoonAnim = ({ size = 200 }: IconAnimationProps) => <BanaLotti
 export const CartSuccess = ({ size = 140 }: IconAnimationProps) => <BanaLottie source="cartSuccess" size={size} />;
 export const EyeRx = ({ size = 72 }: IconAnimationProps) => <BanaLottie source="eyeRx" size={size} />;
 export const LensLayers = ({ size = 72 }: IconAnimationProps) => <BanaLottie source="lensLayers" size={size} />;
+export const BellRing = ({ size = 120 }: IconAnimationProps) => <BanaLottie source="bellRing" size={size} />;

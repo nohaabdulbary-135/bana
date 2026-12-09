@@ -3,9 +3,13 @@
 namespace App\Filament\Resources\Orders\Pages;
 
 use App\Filament\Resources\Orders\OrderResource;
+use App\Filament\Resources\Prescriptions\Pages\ViewPrescription;
+use App\Models\AuditLog;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\PaymentMethod;
 use App\Models\Prescription;
+use App\Models\User;
 use App\Notifications\OrderStatusNotification;
 use App\Services\OrderPlacer;
 use Filament\Actions\Action;
@@ -19,6 +23,38 @@ use Filament\Schemas\Schema;
 class ViewOrder extends ViewRecord
 {
     protected static string $resource = OrderResource::class;
+
+    /**
+     * Prescription values typed or picked at checkout are shown only to reviewers, and each page load that shows them is audited.
+     */
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        $revealed = $this->getRecord()->items->filter(fn (OrderItem $item): bool => self::canSeePrescription($item))->pluck('id');
+
+        if ($revealed->isNotEmpty()) {
+            AuditLog::record('order.prescription_viewed', $this->getRecord(), meta: ['order_item_ids' => $revealed->values()->all()]);
+        }
+    }
+
+    /**
+     * A saved prescription follows its own review rule (assigned or review-all); values typed at checkout have no
+     * assignee, so only review-all may see them.
+     */
+    public static function canSeePrescription(OrderItem $item): bool
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        if ($item->prescription === null) {
+            return false;
+        }
+
+        return $item->prescriptionRecord !== null
+            ? $user->canReviewPrescription($item->prescriptionRecord)
+            : $user->hasPermission('prescriptions.review_all');
+    }
 
     /**
      * One button per status the order can move to next.
@@ -46,24 +82,16 @@ class ViewOrder extends ViewRecord
 
     private function moveOrder(Order $order, string $status): void
     {
-        if (! $order->canMoveTo($status)) {
+        $moved = app(OrderPlacer::class)->transition($order, $status);
+        $order->refresh();
+
+        if ($moved === null) {
             Notification::make()->title('لا يمكن نقل الطلب إلى هذه الحالة.')->danger()->send();
 
             return;
         }
 
-        $order->update([
-            'status' => $status,
-            'cancelled_at' => $status === 'cancelled' ? now() : $order->cancelled_at,
-            'completed_at' => $status === 'completed' ? now() : $order->completed_at,
-        ]);
-
-        // Cancel frees the held units; completion also takes them out of the branch stock.
-        if (in_array($status, ['cancelled', 'completed'], true)) {
-            app(OrderPlacer::class)->release($order, consume: $status === 'completed');
-        }
-
-        $order->customer->notify(new OrderStatusNotification($order));
+        $moved->customer->notify(new OrderStatusNotification($moved));
 
         Notification::make()->title('تم تحديث حالة الطلب.')->success()->send();
     }
@@ -99,6 +127,11 @@ class ViewOrder extends ViewRecord
                         'later' => 'ستُرسل لاحقًا',
                         default => 'لا يوجد',
                     }),
+                    TextEntry::make('rx_values')->label('قيم الوصفة')->columnSpanFull()
+                        ->visible(fn (OrderItem $record): bool => self::canSeePrescription($record))
+                        ->state(fn (OrderItem $record): string => 'اليمنى: '.ViewPrescription::eye($record->prescription['right'] ?? null)
+                            .' | اليسرى: '.ViewPrescription::eye($record->prescription['left'] ?? null)
+                            .' | PD: '.($record->prescription['pd'] ?? '-')),
                 ]),
             ]),
         ]);

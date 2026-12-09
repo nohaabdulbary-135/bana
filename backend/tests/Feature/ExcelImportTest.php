@@ -8,6 +8,7 @@ use App\Models\BranchStock;
 use App\Models\Currency;
 use App\Models\ImportRun;
 use App\Models\ProductVariant;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -133,4 +134,31 @@ it('renders the preview step with changes and rejected rows', function () {
     $preview = (new ReflectionMethod($page, 'previewHtml'))->invoke($page, 'stock', [$file])->toHtml();
 
     expect($preview)->toContain('FR-001 — فرع عدن')->toContain('الصنف «NOPE» غير موجود');
+});
+
+it('limits a branch-restricted importer to their own branch and prices to catalog managers', function () {
+    Currency::factory()->base()->create(['decimals' => 2]);
+    ProductVariant::factory()->create(['sku' => 'FR-001', 'price' => 100]);
+    $own = Branch::factory()->create(['name' => 'فرع الرياض']);
+    Branch::factory()->create(['name' => 'فرع جدة']);
+    Role::where('key', 'branch_staff')->update(['permissions' => ['stock.manage', 'imports.manage']]);
+    $staff = User::factory()->withRole('branch_staff')->create(['branch_id' => $own->id]);
+    $importer = app(CatalogSheetImporter::class);
+
+    $plan = $importer->analyze('stock', sheet([['sku', 'الفرع', 'الكمية'], ['FR-001', 'فرع الرياض', 4], ['FR-001', 'فرع جدة', 9]]), 'csv', $staff);
+    expect($plan['created'])->toBe(1)
+        ->and($plan['failures'])->toHaveCount(1)
+        ->and($plan['failures'][0]['reason'])->toContain('فرع جدة');
+
+    $importer->apply($plan, 'stock.csv', $staff);
+    expect(BranchStock::pluck('branch_id')->all())->toBe([$own->id]);
+
+    $prices = $importer->analyze('prices', sheet([['sku', 'السعر'], ['FR-001', '500']]), 'csv', $staff);
+    expect($prices['changes'])->toBe([])->and($prices['failures'][0]['reason'])->toContain('صلاحية');
+
+    $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'tpl-'.uniqid().'.xlsx';
+    $importer->writeTemplate('stock', $path, $staff);
+    $template = $importer->analyze('stock', $path, 'xlsx', $staff);
+    unlink($path);
+    expect($template['changes'])->toHaveCount(1)->and($template['changes'][0]['branch_id'])->toBe($own->id);
 });

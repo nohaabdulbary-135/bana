@@ -26,7 +26,7 @@ class BranchesTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make()->hidden(fn (Branch $record): bool => $record->stocks()->exists()),
+                DeleteAction::make()->hidden(fn (Branch $record): bool => $record->isInUse()),
             ]);
     }
 }

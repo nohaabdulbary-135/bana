@@ -48,6 +48,17 @@ class Product extends Model
     }
 
     /**
+     * Order lines and stock holds keep their variant (restrictOnDelete), so such a product can only be deactivated.
+     */
+    public function hasOrderHistory(): bool
+    {
+        $variantIds = ProductVariant::query()->where('product_id', $this->getKey())->select('id');
+
+        return OrderItem::query()->whereIn('product_variant_id', $variantIds)->exists()
+            || StockHold::query()->whereIn('product_variant_id', $variantIds)->exists();
+    }
+
+    /**
      * @param  Builder<Product>  $query
      */
     public function scopeActive(Builder $query): void

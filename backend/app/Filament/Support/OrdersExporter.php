@@ -82,10 +82,11 @@ class OrdersExporter
     }
 
     /**
-     * Stop spreadsheet formula injection: a customer-typed value starting with = + - @ would run as a formula in Excel.
+     * Stop formula injection. OpenSpout turns only strings starting with `=` into formula cells (Cell::fromValue);
+     * every other string is written as a typed text cell, so `+966…` phones stay intact.
      */
     private function safe(string|int|float $value): string|int|float
     {
-        return is_string($value) && preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
+        return is_string($value) && str_starts_with($value, '=') ? "'".$value : $value;
     }
 }

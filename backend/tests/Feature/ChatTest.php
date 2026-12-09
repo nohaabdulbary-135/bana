@@ -103,3 +103,19 @@ it('lets a technician assign a thread to a doctor', function () {
 
     expect($conversation->refresh()->assigned_to)->toBe($doctor->id);
 });
+
+it('loads the latest 100 messages oldest first, then polls forward', function () {
+    $conversation = Conversation::create(['customer_id' => $this->customer->id]);
+    foreach (range(1, 120) as $i) {
+        $conversation->messages()->create(['sender' => 'customer', 'body' => "رسالة {$i}"]);
+    }
+    $this->actingAs($this->customer, 'customer');
+
+    $response = $this->getJson('/api/v1/me/chat')->assertOk()->assertJsonCount(100, 'data')
+        ->assertJsonPath('data.0.body', 'رسالة 21')
+        ->assertJsonPath('data.99.body', 'رسالة 120');
+
+    $first = Message::where('body', 'رسالة 1')->value('id');
+    $this->getJson("/api/v1/me/chat?after={$first}")->assertJsonCount(100, 'data')->assertJsonPath('data.0.body', 'رسالة 2');
+    expect($response->json('data.99.id'))->toBeGreaterThan($response->json('data.0.id'));
+});

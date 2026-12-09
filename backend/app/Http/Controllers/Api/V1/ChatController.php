@@ -30,9 +30,10 @@ class ChatController extends Controller
         // Opening the thread marks the team's messages as read.
         $conversation->messages()->where('sender', 'staff')->whereNull('read_at')->update(['read_at' => now()]);
 
-        $messages = $conversation->messages()
-            ->when($request->integer('after') > 0, fn ($query) => $query->where('id', '>', $request->integer('after')))
-            ->orderBy('id')->limit(100)->get();
+        // Polling (`after`) gets the next messages in order; the first load gets the latest 100, oldest first.
+        $messages = $request->integer('after') > 0
+            ? $conversation->messages()->where('id', '>', $request->integer('after'))->orderBy('id')->limit(100)->get()
+            : $conversation->messages()->orderByDesc('id')->limit(100)->get()->reverse();
 
         return response()->json([
             'data' => $messages->map(fn (Message $message): array => $this->payload($message))->values(),

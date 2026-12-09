@@ -27,6 +27,16 @@ class Branch extends Model
     }
 
     /**
+     * Stock rows, orders and stock holds all restrict deleting the branch; such a branch can only be deactivated.
+     */
+    public function isInUse(): bool
+    {
+        return $this->stocks()->exists()
+            || Order::query()->where('branch_id', $this->getKey())->exists()
+            || StockHold::query()->where('branch_id', $this->getKey())->exists();
+    }
+
+    /**
      * @param  Builder<Branch>  $query
      */
     public function scopeActive(Builder $query): void

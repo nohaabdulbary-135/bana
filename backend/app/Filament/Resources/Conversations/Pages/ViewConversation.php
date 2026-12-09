@@ -44,7 +44,7 @@ class ViewConversation extends ViewRecord
                 ->color('primary')
                 ->schema([
                     Textarea::make('body')->label('الرسالة')->maxLength(Message::MAX_BODY)->rows(4),
-                    FileUpload::make('image')->label('صورة (اختياري)')->image()->maxSize(5120)->disk('local')->directory('chat')->visibility('private'),
+                    FileUpload::make('image')->label('صورة (اختياري)')->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])->maxSize(5120)->disk('local')->directory('chat')->visibility('private'),
                 ])
                 ->action(function (array $data): void {
                     if (blank($data['body'] ?? null) && blank($data['image'] ?? null)) {
@@ -80,9 +80,10 @@ class ViewConversation extends ViewRecord
         $conversation->update(['last_message_at' => now()]);
 
         // One alert is enough until the customer reads it, so a burst of replies does not flood their inbox.
-        $alreadyWaiting = $conversation->customer->unreadNotifications()->where('type', ChatReplyNotification::class)->exists();
+        // Counted per thread, so a waiting technician reply does not hide a new reply from the doctor.
+        $alreadyWaiting = $conversation->customer->unreadNotifications()->where('type', ChatReplyNotification::class)->where('data->data->topic', $conversation->topic)->exists();
         if (! $alreadyWaiting) {
-            $conversation->customer->notify(new ChatReplyNotification);
+            $conversation->customer->notify(new ChatReplyNotification($conversation->topic));
         }
 
         Notification::make()->title('تم إرسال الرد.')->success()->send();

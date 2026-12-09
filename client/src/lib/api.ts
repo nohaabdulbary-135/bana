@@ -125,6 +125,12 @@ export const setTokenProvider = (provider: () => string | null) => {
   tokenProvider = provider;
 };
 
+/** Set by lib/auth: called with the token the server just rejected (401), so an expired session signs out. */
+let unauthorizedHandler: (token: string) => void = () => undefined;
+export const setUnauthorizedHandler = (handler: (token: string) => void) => {
+  unauthorizedHandler = handler;
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = tokenProvider();
   const res = await fetch(`${API_URL}/api/v1${path}`, {
@@ -137,6 +143,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) {
+    if (res.status === 401 && token) unauthorizedHandler(token);
     const body = (await res.json().catch(() => null)) as { errors?: Record<string, string[]>; message?: string; retry_after?: number; code?: string } | null;
     // Path only: query strings never carry medical data, and request bodies are never echoed.
     throw new ApiError(res.status, `${init?.method ?? 'GET'} /api/v1${path.split('?')[0]} failed: ${res.status}`, {
@@ -233,7 +240,9 @@ export async function createPrescription(input: PrescriptionInput): Promise<Pres
 
 export type AppNotification = { id: string; title: string; body: string; data: { type?: 'order' | 'prescription' | 'chat'; number?: string; id?: number }; read: boolean; created_at: string };
 export const getNotifications = () => request<{ data: AppNotification[]; meta: { unread: number } }>('/me/notifications');
-export const markNotificationsRead = (id?: string) => request<void>(id ? `/me/notifications/${id}/read` : '/me/notifications/read', { method: 'POST' });
+/** Badge count only: `per_page=0` returns no rows, just `meta.unread`. */
+export const getUnreadCount = () => request<{ meta: { unread: number } }>('/me/notifications?per_page=0').then((r) => r.meta.unread);
+export const markNotificationsRead =(id?: string) => request<void>(id ? `/me/notifications/${id}/read` : '/me/notifications/read', { method: 'POST' });
 
 export type ChatMessage = { id: number; from: 'customer' | 'staff'; body: string | null; has_image: boolean; read: boolean; created_at: string };
 /** Which thread: the technician's or the doctor's. */

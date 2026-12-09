@@ -4,12 +4,14 @@ namespace App\Filament\Resources\Users\Schemas;
 
 use App\Models\Role;
 use App\Models\User;
+use Closure;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 
 class UserForm
 {
@@ -32,7 +34,15 @@ class UserForm
                             ->helperText(fn (?User $record): ?string => $record ? 'اتركها فارغة للإبقاء على الحالية.' : null),
                         Select::make('role_id')
                             ->label('الدور')
-                            ->relationship('role', 'name')
+                            // Only a super user may hand out (or keep editing an account with) the all-permissions role.
+                            ->relationship('role', 'name', fn (Builder $query): Builder => self::actorIsSuper() ? $query : $query->where('is_super', false))
+                            ->rules([
+                                fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                    if (Role::find($value)?->is_super && ! self::actorIsSuper()) {
+                                        $fail('لا يمكنك منح هذا الدور.');
+                                    }
+                                },
+                            ])
                             ->preload()
                             ->required()
                             ->live(),
@@ -50,5 +60,13 @@ class UserForm
                             ->disabled(fn (?User $record): bool => $record?->is(auth()->user()) ?? false),
                     ]),
             ]);
+    }
+
+    private static function actorIsSuper(): bool
+    {
+        /** @var User|null $actor */
+        $actor = auth()->user();
+
+        return (bool) $actor?->role?->is_super;
     }
 }

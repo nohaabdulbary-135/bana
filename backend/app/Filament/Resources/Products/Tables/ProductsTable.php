@@ -63,7 +63,7 @@ class ProductsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->authorizeIndividualRecords(fn (Product $record): bool => ! $record->hasOrderHistory()),
                 ]),
             ]);
     }

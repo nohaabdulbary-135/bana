@@ -92,6 +92,39 @@ it('locks the number after five wrong codes, even for the right one', function (
     expect(Customer::count())->toBe(0);
 });
 
+it('counts wrong codes per phone so a new code does not reset the lock', function () {
+    $this->postJson('/api/v1/auth/otp', ['phone' => '0501234567'])->assertStatus(202);
+
+    foreach (range(1, 4) as $_) {
+        $this->postJson('/api/v1/auth/otp/verify', ['phone' => '0501234567', 'code' => '000000'])->assertUnprocessable();
+    }
+
+    $this->travel(61)->seconds();
+    $this->postJson('/api/v1/auth/otp', ['phone' => '0501234567'])->assertStatus(202);
+    $this->postJson('/api/v1/auth/otp/verify', ['phone' => '0501234567', 'code' => '000000'])->assertStatus(429);
+
+    $this->postJson('/api/v1/auth/otp', ['phone' => '0501234567'])->assertStatus(429)->assertHeader('Retry-After');
+    $this->postJson('/api/v1/auth/otp/verify', ['phone' => '0501234567', 'code' => '123456'])->assertStatus(429);
+
+    $this->travel(16)->minutes();
+    $this->postJson('/api/v1/auth/otp', ['phone' => '0501234567'])->assertStatus(202);
+    $this->postJson('/api/v1/auth/otp/verify', ['phone' => '0501234567', 'code' => '123456'])->assertOk();
+});
+
+it('ignores the fixed development code in production', function () {
+    $this->app['env'] = 'production';
+
+    // The only channel is `log`, which delivers nothing, so without the fixed code sending is refused.
+    $this->postJson('/api/v1/auth/otp', ['phone' => '0501234567'])->assertStatus(503);
+    expect(OtpCode::count())->toBe(0);
+
+    // With a real channel a random code is sent instead, so the fixed one does not sign in.
+    config(['bana.otp.channel' => 'sms']);
+    $this->postJson('/api/v1/auth/otp', ['phone' => '0501234567'])->assertStatus(202);
+    expect(Hash::check('123456', OtpCode::latestFor('+966501234567')->code_hash))->toBeFalse();
+    $this->postJson('/api/v1/auth/otp/verify', ['phone' => '0501234567', 'code' => '123456'])->assertUnprocessable();
+});
+
 it('requires a token for the customer endpoints and ignores staff tokens', function () {
     $this->getJson('/api/v1/me')->assertUnauthorized();
     $this->getJson('/api/v1/me/addresses')->assertUnauthorized();

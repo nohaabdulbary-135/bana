@@ -13,7 +13,7 @@ class EditBranch extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make()->hidden(fn (): bool => $this->getRecord()->stocks()->exists()),
+            DeleteAction::make()->hidden(fn (): bool => $this->getRecord()->isInUse()),
         ];
     }
 }

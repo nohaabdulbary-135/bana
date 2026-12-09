@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -23,7 +24,8 @@ class OtpController extends Controller
     public function send(SendOtpRequest $request): JsonResponse
     {
         $phone = $this->phone($request->validated('phone'));
-        $fixedCode = config('bana.otp.fixed_code');
+        // A fixed code in production would let anyone sign in to any number, so it is ignored there whatever the env says.
+        $fixedCode = app()->isProduction() ? null : config('bana.otp.fixed_code');
 
         // `log` delivers nothing: without a fixed code nobody could ever receive a code, so refuse instead of pretending.
         if (blank($fixedCode) && config('bana.otp.channel') === 'log') {
@@ -41,11 +43,11 @@ class OtpController extends Controller
             return response()->json(['message' => 'لديك حساب بهذا الرقم، سجّل الدخول بدلًا من ذلك.', 'code' => 'account_exists'], 409);
         }
 
-        $latest = OtpCode::latestFor($phone);
-
-        if ($latest?->isLocked()) {
-            return $this->tooManyRequests('تم إيقاف المحاولات مؤقتًا، حاول لاحقًا.', (int) now()->diffInSeconds($latest->locked_until, false));
+        if (RateLimiter::tooManyAttempts($this->lockKey($phone), 1)) {
+            return $this->tooManyRequests('تم إيقاف المحاولات مؤقتًا، حاول لاحقًا.', RateLimiter::availableIn($this->lockKey($phone)));
         }
+
+        $latest = OtpCode::latestFor($phone);
 
         if ($latest && $latest->created_at->addSeconds(OtpCode::RESEND_SECONDS)->isFuture()) {
             return $this->tooManyRequests('انتظر قليلًا قبل طلب رمز جديد.', (int) now()->diffInSeconds($latest->created_at->addSeconds(OtpCode::RESEND_SECONDS), false));
@@ -68,31 +70,31 @@ class OtpController extends Controller
     {
         $phone = $this->phone($request->validated('phone'));
 
-        $result = DB::transaction(function () use ($phone, $request): array {
+        $lockKey = $this->lockKey($phone);
+
+        if (RateLimiter::tooManyAttempts($lockKey, 1)) {
+            return $this->tooManyRequests('تم إيقاف المحاولات مؤقتًا، حاول لاحقًا.', RateLimiter::availableIn($lockKey));
+        }
+
+        $result = DB::transaction(function () use ($phone, $request, $lockKey): array {
             $otp = OtpCode::query()->where('phone', $phone)->usable()->latest('id')->lockForUpdate()->first();
 
-            if ($otp === null) {
+            if ($otp === null || ! Hash::check($request->validated('code'), $otp->code_hash)) {
+                // Wrong tries are counted per phone, not per code, so asking for a new code does not reset them.
+                $failKey = 'otp-fail:'.$phone;
+                RateLimiter::hit($failKey, OtpCode::LOCK_MINUTES * 60);
+
+                if (RateLimiter::attempts($failKey) >= OtpCode::MAX_ATTEMPTS) {
+                    RateLimiter::clear($failKey);
+                    RateLimiter::hit($lockKey, OtpCode::LOCK_MINUTES * 60);
+
+                    return ['status' => 'locked', 'retry_after' => OtpCode::LOCK_MINUTES * 60];
+                }
+
                 return ['status' => 'invalid'];
             }
 
-            if ($otp->isLocked()) {
-                return ['status' => 'locked', 'retry_after' => (int) now()->diffInSeconds($otp->locked_until, false)];
-            }
-
-            if (! Hash::check($request->validated('code'), $otp->code_hash)) {
-                $otp->attempts++;
-
-                if ($otp->attempts >= OtpCode::MAX_ATTEMPTS) {
-                    $otp->locked_until = now()->addMinutes(OtpCode::LOCK_MINUTES);
-                }
-
-                $otp->save();
-
-                return $otp->isLocked()
-                    ? ['status' => 'locked', 'retry_after' => OtpCode::LOCK_MINUTES * 60]
-                    : ['status' => 'invalid'];
-            }
-
+            RateLimiter::clear('otp-fail:'.$phone);
             $otp->update(['consumed_at' => now()]);
 
             $customer = Customer::firstOrCreate(['phone' => $phone], ['phone_verified_at' => now(), 'name' => $request->validated('name')]);
@@ -120,6 +122,14 @@ class OtpController extends Controller
     {
         return Customer::normalizePhone($input)
             ?? throw ValidationException::withMessages(['phone' => 'رقم الجوال غير صحيح.']);
+    }
+
+    /**
+     * Set for LOCK_MINUTES after MAX_ATTEMPTS wrong codes; blocks both sending and verifying for the phone.
+     */
+    private function lockKey(string $phone): string
+    {
+        return 'otp-lock:'.$phone;
     }
 
     private function tooManyRequests(string $message, int $retryAfter): JsonResponse

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Animated, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Image, Platform, StyleSheet, View } from 'react-native';
 import Text from '@/components/Text';
 
 import { BannerSparkles } from '@/components/animations/BanaLottie';
@@ -55,38 +55,49 @@ export default function HeroBanner({ banner, wide, delay = 0, style }: { banner:
 
   return (
     <FadeInUp delay={delay} distance={24} style={[{ marginTop: above + 8 }, style]}>
-      <View
-        style={[
-          styles.card,
-          wide ? styles.cardWide : { paddingTop: imageHeight - above + 12 },
-          wide && { minHeight: imageHeight + 24 },
-        ]}>
-        <View style={[styles.glow, wide && styles.glowWide, insetStart(wide ? -20 : -40)]} />
-        <View style={[styles.sparkles, insetStart(0), { width: imageWidth + 40, height: wide ? imageHeight + 40 : imageHeight }]} pointerEvents="none">
-          <BannerSparkles width={imageWidth + 40} height={wide ? imageHeight + 40 : imageHeight} />
-        </View>
-        <View style={[styles.shadow, { width: imageWidth * 0.7, top: imageHeight - above - 6 }, insetStart(16 + imageWidth * 0.15)]} />
+      {/*
+        Tapping the offer itself does what its button does, with press feedback on the whole banner.
+        With a visible button, the banner is not a second (duplicate) button for screen readers or keyboard.
+      */}
+      <PressableScale
+        onPress={open}
+        disabled={!open}
+        accessible={Boolean(open && !ctaLabel)}
+        focusable={Boolean(open && !ctaLabel)}
+        importantForAccessibility={open && !ctaLabel ? 'yes' : 'no'}
+        accessibilityRole={open && !ctaLabel ? 'button' : undefined}
+        accessibilityLabel={open && !ctaLabel ? title : undefined}>
+        <View
+          style={[
+            styles.card,
+            wide ? styles.cardWide : { paddingTop: imageHeight - above + 12 },
+            wide && { minHeight: imageHeight + 24 },
+          ]}>
+          <View style={[styles.glow, wide && styles.glowWide, insetStart(wide ? -20 : -40)]} />
+          <View style={[styles.sparkles, insetStart(0), { width: imageWidth + 40, height: wide ? imageHeight + 40 : imageHeight }]} pointerEvents="none">
+            <BannerSparkles width={imageWidth + 40} height={wide ? imageHeight + 40 : imageHeight} />
+          </View>
+          <View style={[styles.shadow, { width: imageWidth * 0.7, top: imageHeight - above - 6 }, insetStart(16 + imageWidth * 0.15)]} />
 
-        {wide && <View style={{ width: imageWidth + 8 }} />}
-        <View style={styles.copy}>
-          {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
-          <Text style={[styles.title, wide && styles.titleWide]}>{title}</Text>
-          {ctaLabel ? (
-            <PressableScale style={styles.cta} onPress={open} accessibilityRole="button">
-              <Text style={styles.ctaText}>{ctaLabel}</Text>
-            </PressableScale>
-          ) : null}
+          {wide && <View style={{ width: imageWidth + 8 }} />}
+          <View style={styles.copy}>
+            {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
+            <Text style={[styles.title, wide && styles.titleWide]}>{title}</Text>
+            {ctaLabel ? (
+              <PressableScale style={styles.cta} onPress={open} accessibilityRole="button">
+                <Text style={styles.ctaText}>{ctaLabel}</Text>
+              </PressableScale>
+            ) : null}
+          </View>
         </View>
-        {/* Tapping the offer itself does what its button does; the button stays above this layer. */}
-        {open ? <Pressable style={styles.tapArea} onPress={open} accessibilityRole="button" accessibilityLabel={title} /> : null}
-      </View>
 
-      {/* The product sits outside the card so it can break past the card's top edge. */}
-      <Animated.View style={[styles.product, { top: -above, width: imageWidth, height: imageHeight }, insetStart(16), dropStyle]} pointerEvents="none">
-        <Float distance={wide ? 8 : 6} rotate={2}>
-          <Image source={source} style={[styles.image, { width: imageWidth, height: imageHeight }]} resizeMode="contain" />
-        </Float>
-      </Animated.View>
+        {/* The product sits outside the card so it can break past the card's top edge. */}
+        <Animated.View style={[styles.product, { top: -above, width: imageWidth, height: imageHeight }, insetStart(16), dropStyle]} pointerEvents="none">
+          <Float distance={wide ? 8 : 6} rotate={2}>
+            <Image source={source} style={[styles.image, { width: imageWidth, height: imageHeight }]} resizeMode="contain" />
+          </Float>
+        </Animated.View>
+      </PressableScale>
     </FadeInUp>
   );
 }
@@ -112,7 +123,6 @@ const styles = StyleSheet.create({
   sparkles: { position: 'absolute', top: 0 },
   shadow: { position: 'absolute', height: 10, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.28)' },
   copy: { flex: 1, zIndex: 2 },
-  tapArea: { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, zIndex: 1 },
   eyebrow: { fontSize: 12, fontWeight: '500', color: colors.teal },
   title: { fontSize: 18, fontWeight: '700', color: colors.background, marginTop: 4, marginBottom: 12, lineHeight: 28 },
   titleWide: { fontSize: 28, lineHeight: 42 },

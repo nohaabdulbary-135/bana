@@ -5,6 +5,7 @@ import Text from '@/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BlinkEmpty, ChatTyping, GlassesLoader, ScanPrescription, TruckDrive } from '@/components/animations/BanaLottie';
+import { BOT_CLEARANCE } from '@/components/bot/BotAssistant';
 import BrandIntro, { introDelay } from '@/components/BrandIntro';
 import HeroBanner from '@/components/HeroBanner';
 import { router } from 'expo-router';
@@ -61,7 +62,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <FocusFade>
-        <ScrollView contentContainerStyle={[styles.content, breakpoint !== 'phone' && styles.contentWide]}>
+        <ScrollView contentContainerStyle={[styles.content, !desktop && { paddingBottom: BOT_CLEARANCE }, breakpoint !== 'phone' && styles.contentWide]}>
           <View style={styles.inner}>
             {/* On desktop the top navigation bar already shows the logo, bell and cart. */}
             {!desktop && (
@@ -77,7 +78,7 @@ export default function HomeScreen() {
                 </FadeInUp>
                 <View style={styles.headerIcons}>
                   <FadeInUp delay={base + 80} fromScale={0.6} distance={0}>
-                    <PressableScale style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('home.notifications')}>
+                    <PressableScale style={styles.iconBtn} onPress={() => router.push('/notifications')} accessibilityRole="button" accessibilityLabel={t('home.notifications')}>
                       <BellIcon size={20} />
                     </PressableScale>
                   </FadeInUp>
@@ -105,7 +106,12 @@ export default function HomeScreen() {
             </FadeInUp>
 
             <View style={[styles.heroArea, desktop && styles.heroRow]}>
-              {state.status !== 'loading' && (
+              {state.status === 'loading' ? (
+                // Same footprint as the banner, so the page doesn't jump when the offer arrives.
+                <FadeInUp delay={base + 280} style={[desktop ? styles.heroDesktop : styles.heroPhone, styles.heroSkeletonWrap]}>
+                  <Skeleton style={[styles.heroSkeleton, desktop && styles.heroSkeletonWide]} />
+                </FadeInUp>
+              ) : (
                 <HeroBanner banner={state.status === 'ready' ? state.home.banner : null} wide={desktop} delay={base + 280} style={desktop ? styles.heroDesktop : styles.heroPhone} />
               )}
 
@@ -304,6 +310,10 @@ const styles = StyleSheet.create({
   heroRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 16, marginBottom: 32 },
   heroPhone: { marginBottom: 16 },
   heroDesktop: { flex: 2 },
+  // HeroBanner's top margin (the product's overhang) and its card height, phone / desktop.
+  heroSkeletonWrap: { marginTop: 45 },
+  heroSkeleton: { height: 196, borderRadius: 20 },
+  heroSkeletonWide: { marginTop: 26, height: 210 },
   quick: { flexDirection: 'row', gap: 10 },
   quickDesktop: { flex: 1, flexDirection: 'column' },
   quickCell: { flex: 1 },

@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-import { getMe, logoutRequest, setTokenProvider, type Customer } from './api';
+import { getMe, logoutRequest, setTokenProvider, setUnauthorizedHandler, type Customer } from './api';
 
 const KEY = 'bana.customer.token';
 
@@ -22,18 +22,19 @@ const emit = (next: State) => {
   listeners.forEach((l) => l());
 };
 setTokenProvider(() => state.token);
+// Any request rejected with 401 ends the session once; a stale request carrying an older token is ignored.
+setUnauthorizedHandler((token) => {
+  if (state.token === token) void auth.clear();
+});
 
 export const auth = {
-  /** Restore the saved session on app start; a rejected token (401) signs out, a network error keeps the token. */
+  /** Restore the saved session on app start; a rejected token (401) signs out via the handler above, a network error keeps the token. */
   async restore() {
     const token = await storage.get().catch(() => null);
     if (!token) return emit({ status: 'signedOut', token: null, customer: null });
     emit({ status: 'signedIn', token, customer: null });
-    try {
-      emit({ status: 'signedIn', token, customer: await getMe() });
-    } catch (e) {
-      if ((e as { status?: number }).status === 401) await auth.clear();
-    }
+    const customer = await getMe().catch(() => null);
+    if (customer && state.token === token) emit({ status: 'signedIn', token, customer });
   },
   async signIn(token: string, customer: Customer) {
     await storage.set(token);
@@ -45,8 +46,9 @@ export const auth = {
     await auth.clear();
   },
   async clear() {
-    await storage.clear().catch(() => undefined);
+    // Signed out first, so concurrent 401s see no token and don't clear twice.
     emit({ status: 'signedOut', token: null, customer: null });
+    await storage.clear().catch(() => undefined);
   },
 };
 

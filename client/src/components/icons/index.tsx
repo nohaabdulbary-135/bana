@@ -254,6 +254,137 @@ export const InfoIcon = (p: IconProps) => (
   </Icon>
 );
 
+// ── Chat, notifications and prescriptions ────────────────────────────────────
+
+/** Send: paper plane pointing in the reading direction (left in Arabic), teal fold line. Mirror it for LTR. */
+export const ChatSendIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="m3 4 18 7.5-7 2.5-2.5 7z" />
+    <Path d="m3 4 11 10" stroke={teal} />
+  </Icon>
+);
+
+/** Attach a photo: picture frame with a teal sun. */
+export const ChatAttachIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x={3.5} y={5} width={17} height={14} rx={2} />
+    <Path d="m4 17 5-5 4 4 2.5-2.5L20 18" />
+    <Circle cx={15.5} cy={9.5} r={1.6} fill={teal} stroke="none" />
+  </Icon>
+);
+
+/** Optical technician: person with a teal screwdriver. */
+export const TechnicianIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={10} cy={8} r={3.6} />
+    <Path d="M3.5 20.5a6.5 6.5 0 0 1 11.6-4" />
+    <Path d="m15.5 20.5 4.5-4.5M19 14.5l2 2" stroke={teal} strokeWidth={2} />
+  </Icon>
+);
+
+/** Doctor: person with a teal medical cross. */
+export const DoctorIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={10} cy={8} r={3.6} />
+    <Path d="M3.5 20.5a6.5 6.5 0 0 1 10-5.5" />
+    <Path d="M18 13.5v7M14.5 17h7" stroke={teal} strokeWidth={2.2} />
+  </Icon>
+);
+
+/** A prescription saved in the account: sheet with a teal bookmark. */
+export const SavedRxIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" />
+    <Path d="M9 12h6M9 16h4" />
+    <Path d="M15 3h5v7l-2.5-1.8L15 10z" fill={teal} stroke={teal} strokeWidth={1.2} />
+  </Icon>
+);
+
+/** Waiting for review: clock with teal hands. */
+export const ClockIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={12} cy={12} r={9} />
+    <Path d="M12 7v5l3.5 2" stroke={teal} strokeWidth={2} />
+  </Icon>
+);
+
+/** One eye (prescription form sections): almond outline + teal iris. */
+export const EyeIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <Circle cx={12} cy={12} r={3.2} fill={teal} stroke="none" />
+  </Icon>
+);
+
+// ── Account, checkout and orders ─────────────────────────────────────────────
+
+/** Saved address: pin with a teal center. */
+export const MapPinIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" />
+    <Circle cx={12} cy={10} r={2.4} fill={teal} stroke="none" />
+  </Icon>
+);
+
+/** Sign out: door with a teal arrow leaving toward the reading end (left in Arabic). */
+export const SignOutIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M13 4h5a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 18 20h-5" />
+    <Path d="M15 12H4M7.5 8.5 4 12l3.5 3.5" stroke={teal} />
+  </Icon>
+);
+
+/** Sign in with an existing account: key with a teal bow. */
+export const KeyIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={8} cy={12} r={4} />
+    <Path d="M12 12h9M18 12v3M21 12v2" />
+    <Circle cx={8} cy={12} r={1.3} fill={teal} stroke="none" />
+  </Icon>
+);
+
+/** New account: person with a teal plus. */
+export const UserPlusIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={10} cy={8} r={4} />
+    <Path d="M3 21a7 7 0 0 1 14 0" />
+    <Path d="M19 6v6M16 9h6" stroke={teal} />
+  </Icon>
+);
+
+/** Pickup from a branch: shop front with a teal door. */
+export const ShopFrontIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M4 10v10h16V10M3 10l2-6h14l2 6z" />
+    <Path d="M10 20v-5h4v5" stroke={teal} />
+  </Icon>
+);
+
+/** Payment method: wallet with a teal clasp. */
+export const WalletIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5v10A2.5 2.5 0 0 0 6.5 20H20V8H6.5A2.5 2.5 0 0 1 4 7.5" />
+    <Circle cx={16} cy={14} r={1.4} fill={teal} stroke="none" />
+  </Icon>
+);
+
+/** Order date: calendar with a teal day. */
+export const CalendarIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x={3.5} y={5} width={17} height={15} rx={2} />
+    <Path d="M3.5 10h17M8 3v4M16 3v4" />
+    <Circle cx={15.5} cy={15} r={1.4} fill={teal} stroke="none" />
+  </Icon>
+);
+
+/** Row affordance pointing forward (left in Arabic): navy chevron + teal dot. Mirror it for LTR. */
+export const ChevronForwardIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="m15 5-7 7 7 7" />
+    <Circle cx={18} cy={12} r={1.3} fill={teal} stroke="none" />
+  </Icon>
+);
+
 // ── Frame shapes (filter chips + product page). Keys match the backend's shape keys. ─────────────────
 
 const Bridge = () => <Path d="M10.3 11.6a2.2 2.2 0 0 1 3.4 0" stroke={teal} />;

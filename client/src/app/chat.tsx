@@ -1,144 +1,487 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  AppState,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BlinkEmpty, ChatTyping } from '@/components/animations/BanaLottie';
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
-import Field from '@/components/Field';
-import Text from '@/components/Text';
-import { CONTENT_MAX_WIDTH } from '@/hooks/useBreakpoint';
+import { ChatAttachIcon, ChatSendIcon, CloseIcon, DoctorIcon, TechnicianIcon, type IconProps } from '@/components/icons';
+import { FadeInUp, PressableScale, Skeleton, stagger } from '@/components/motion';
+import Text, { FONT_FAMILY } from '@/components/Text';
+import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { chatImageUrl, getChat, sendChatMessage, type ChatMessage, type ChatTopic } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { colors } from '@/theme/colors';
 
 const POLL_MS = 5000;
+const NEAR_BOTTOM_PX = 120;
+const TOPICS: { key: ChatTopic; Icon: ComponentType<IconProps> }[] = [
+  { key: 'technician', Icon: TechnicianIcon },
+  { key: 'doctor', Icon: DoctorIcon },
+];
 
-/** The customer's single thread with the team. New messages arrive by polling while this screen is focused. */
+type Phase = 'loading' | 'error' | 'ready';
+type Picked = { uri: string; name: string; type: string };
+
+// Polling only makes sense while someone is looking at the thread.
+const appVisible = () => AppState.currentState === 'active' && !(Platform.OS === 'web' && typeof document !== 'undefined' && document.hidden);
+
+const timeOf = (iso: string) => {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** The customer's threads with the team (technician / doctor). New messages arrive by polling while the screen is focused and visible. */
 export default function ChatScreen() {
   const { t } = useTranslation();
-  const { status, token } = useAuth();
+  const { status } = useAuth();
+  const desktop = useBreakpoint() === 'desktop';
   const params = useLocalSearchParams<{ with?: string }>();
   const topic: ChatTopic = params.with === 'doctor' ? 'doctor' : 'technician';
+
+  if (status === 'signedOut') {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={[styles.page, styles.header]}>
+          <BackButton fallback="/account" />
+          <Text style={styles.title}>{t(`chat.title_${topic}`)}</Text>
+        </View>
+        <FadeInUp style={styles.center}>
+          <ChatTyping size={120} />
+          <Text style={styles.stateTitle}>{t('chat.loginTitle')}</Text>
+          <Text style={styles.stateText}>{t(`chat.loginNeeded_${topic}`)}</Text>
+          <Button label={t('checkout.login')} onPress={() => router.replace('/account')} style={styles.cappedBtn} />
+        </FadeInUp>
+      </SafeAreaView>
+    );
+  }
+
+  const thread = <Thread key={topic} topic={topic} desktop={desktop} />;
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {desktop ? (
+          <View style={[styles.page, styles.flex, styles.desktopPage]}>
+            <FadeInUp style={styles.header}>
+              <BackButton fallback="/account" />
+              <Text style={styles.title}>{t('chat.threads')}</Text>
+            </FadeInUp>
+            <View style={[styles.flex, styles.desktopRow]}>
+              <View style={styles.sideList}>
+                {TOPICS.map(({ key, Icon }, i) => {
+                  const selected = key === topic;
+                  return (
+                    <FadeInUp key={key} delay={stagger(i, 80)} axis="start" distance={16}>
+                      <PressableScale
+                        style={[styles.threadCard, selected && styles.threadCardOn]}
+                        onPress={() => router.setParams({ with: key })}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected }}>
+                        <View style={[styles.avatar, selected && styles.avatarOn]}>
+                          <Icon size={24} />
+                        </View>
+                        <View style={styles.flex}>
+                          <Text style={styles.threadTitle}>{t(`chat.with_${key}`)}</Text>
+                          <Text style={styles.threadHint}>{t(`chat.threadHint_${key}`)}</Text>
+                        </View>
+                      </PressableScale>
+                    </FadeInUp>
+                  );
+                })}
+                <Text style={styles.disclaimer}>{t('chat.disclaimer')}</Text>
+              </View>
+              <FadeInUp style={[styles.flex, styles.pane]} delay={120}>
+                {thread}
+              </FadeInUp>
+            </View>
+          </View>
+        ) : (
+          <View style={[styles.flex, styles.phonePage]}>{thread}</View>
+        )}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+/** One thread: header, messages and the composer. Remounted per topic, so switching starts clean. */
+function Thread({ topic, desktop }: { topic: ChatTopic; desktop: boolean }) {
+  const { t } = useTranslation();
+  const { token } = useAuth();
+  const [phase, setPhase] = useState<Phase>('loading');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [assignee, setAssignee] = useState<string | null>(null);
   const [text, setText] = useState('');
-  const [image, setImage] = useState<{ uri: string; name: string; type: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [image, setImage] = useState<Picked | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  const seen = useRef(new Set<number>());
   const lastId = useRef(0);
+  const [firstBatchMax, setFirstBatchMax] = useState(0); // messages after the first load animate in
+  const inFlight = useRef(false);
+  const stick = useRef(true); // follow new messages only while the reader is near the bottom
   // Only the scroll method is needed; a callback ref keeps this independent of RN's internal instance type.
   const scroller = useRef<{ scrollToEnd: (options?: { animated?: boolean }) => void } | null>(null);
 
-  const refresh = useCallback(async (full = false) => {
-    try {
-      const res = await getChat(topic, full ? undefined : lastId.current || undefined);
-      setAssignee(res.meta.assignee);
-      if (full) setMessages(res.data);
-      else if (res.data.length) setMessages((cur) => [...cur, ...res.data.filter((m) => !cur.some((c) => c.id === m.id))]);
-      lastId.current = Math.max(lastId.current, ...res.data.map((m) => m.id));
-      if (res.data.length) setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 50);
-    } catch {
-      // Polling failures are silent; the next tick retries.
+  const merge = useCallback((incoming: ChatMessage[]) => {
+    const fresh = incoming.filter((m) => !seen.current.has(m.id));
+    for (const m of incoming) {
+      seen.current.add(m.id);
+      lastId.current = Math.max(lastId.current, m.id);
     }
-  }, [topic]);
+    if (fresh.length) setMessages((cur) => [...cur, ...fresh].sort((a, b) => a.id - b.id));
+  }, []);
+
+  // First load: the server returns the latest 100, oldest first.
+  useEffect(() => {
+    if (!token) return; // session still restoring
+    let current = true;
+    getChat(topic).then(
+      (res) => {
+        if (!current) return;
+        seen.current = new Set();
+        lastId.current = 0;
+        merge(res.data);
+        setFirstBatchMax(lastId.current);
+        setAssignee(res.meta.assignee);
+        stick.current = true;
+        setPhase('ready');
+      },
+      () => current && setPhase('error'),
+    );
+    return () => {
+      current = false;
+    };
+  }, [topic, attempt, merge, token]);
+
+  const poll = useCallback(async () => {
+    if (inFlight.current || !appVisible()) return;
+    inFlight.current = true;
+    try {
+      const res = await getChat(topic, lastId.current || undefined);
+      setAssignee(res.meta.assignee);
+      merge(res.data);
+    } catch {
+      // A failed tick is retried by the next one.
+    } finally {
+      inFlight.current = false;
+    }
+  }, [topic, merge]);
 
   useFocusEffect(
     useCallback(() => {
-      if (status !== 'signedIn') return;
-      lastId.current = 0;
-      setMessages([]);
-      void refresh(true);
-      const timer = setInterval(() => void refresh(), POLL_MS);
+      if (phase !== 'ready') return;
+      const timer = setInterval(() => void poll(), POLL_MS);
       return () => clearInterval(timer);
-    }, [status, refresh]),
+    }, [phase, poll]),
   );
 
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    stick.current = contentSize.height - (contentOffset.y + layoutMeasurement.height) < NEAR_BOTTOM_PX;
+  };
+
+  // shortcut: picked photos stay in the picker's cache dir on native (expo-file-system isn't installed to delete them); the OS clears that cache.
   const pick = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
     const asset = res.canceled ? null : res.assets[0];
     if (asset) setImage({ uri: asset.uri, name: asset.fileName ?? 'photo.jpg', type: asset.mimeType ?? 'image/jpeg' });
   };
 
+  const canSend = !sending && (text.trim() !== '' || image !== null);
   const send = async () => {
-    if (!text.trim() && !image) return;
-    setBusy(true);
-    setError(null);
+    if (!canSend) return;
+    setSending(true);
+    setSendError(false);
+    stick.current = true;
     try {
-      await sendChatMessage({ topic, body: text.trim() || undefined, image: image ?? undefined });
+      const sent = await sendChatMessage({ topic, body: text.trim() || undefined, image: image ?? undefined });
       setText('');
       setImage(null);
-      await refresh();
+      // Not counted in lastId: a staff reply older than this message must still arrive on the next poll.
+      if (!seen.current.has(sent.id)) {
+        seen.current.add(sent.id);
+        setMessages((cur) => [...cur, sent].sort((a, b) => a.id - b.id));
+      }
     } catch {
-      setError(t('chat.error'));
+      setSendError(true);
     } finally {
-      setBusy(false);
+      setSending(false);
     }
   };
 
-  if (status === 'signedOut') {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.column}>
-          <BackButton fallback="/account" />
-          <Text style={styles.muted}>{t('chat.loginNeeded')}</Text>
-          <Button label={t('checkout.login')} onPress={() => router.replace('/account')} />
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const Icon = topic === 'doctor' ? DoctorIcon : TechnicianIcon;
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[styles.column, styles.flex]}>
-          <BackButton fallback="/account" />
-          <Text style={styles.title}>{t(`chat.title_${topic}`)}</Text>
-          <Text style={styles.muted}>{assignee ? t('chat.assignedTo', { name: assignee }) : t(`chat.intro_${topic}`)}</Text>
-          <ScrollView ref={(node) => { scroller.current = node; }} style={styles.flex} contentContainerStyle={styles.list}>
-            {messages.length === 0 ? <Text style={styles.muted}>{t('chat.empty')}</Text> : null}
-            {messages.map((m) => (
-              <View key={m.id} style={[styles.bubble, m.from === 'customer' ? styles.mine : styles.theirs]}>
-                <Text style={styles.who}>{m.from === 'customer' ? t('chat.you') : t('chat.team')}</Text>
-                {m.body ? <Text style={styles.body}>{m.body}</Text> : null}
-                {m.has_image ? (
-                  Platform.OS === 'web' ? (
-                    <Text style={styles.muted}>{t('chat.imageSent')}</Text>
-                  ) : (
-                    <Image source={{ uri: chatImageUrl(m.id), headers: { Authorization: `Bearer ${token}` } }} style={styles.photo} resizeMode="cover" accessibilityLabel={t('chat.imageSent')} />
-                  )
-                ) : null}
-              </View>
-            ))}
-          </ScrollView>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          {image ? <Text style={styles.muted}>{t('chat.imageChosen')}</Text> : null}
-          <Field label={t('chat.placeholder')} value={text} onChangeText={setText} multiline maxLength={2000} />
-          <View style={styles.row}>
-            <Button variant="secondary" label={image ? t('chat.removeImage') : t('chat.attach')} onPress={image ? () => setImage(null) : pick} style={styles.flex} />
-            <Button label={t('chat.send')} onPress={send} disabled={busy || (!text.trim() && !image)} style={styles.flex} />
-          </View>
+    <View style={styles.flex}>
+      <View style={[styles.threadHeader, desktop && styles.threadHeaderDesktop]}>
+        {!desktop && <BackButton fallback="/account" />}
+        <View style={styles.avatar}>
+          <Icon size={24} />
         </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        <View style={styles.flex}>
+          <Text style={styles.threadName}>{t(`chat.title_${topic}`)}</Text>
+          <Text style={styles.threadHint} numberOfLines={1}>
+            {assignee ? t('chat.assignedTo', { name: assignee }) : t(`chat.threadHint_${topic}`)}
+          </Text>
+        </View>
+      </View>
+
+      <ScrollView
+        ref={(node) => {
+          scroller.current = node;
+        }}
+        style={styles.flex}
+        contentContainerStyle={[styles.list, (phase !== 'ready' || messages.length === 0) && styles.listCentered]}
+        onScroll={onScroll}
+        scrollEventThrottle={64}
+        onContentSizeChange={() => stick.current && scroller.current?.scrollToEnd({ animated: phase === 'ready' && lastId.current > firstBatchMax })}
+        keyboardShouldPersistTaps="handled">
+        {phase === 'loading' ? (
+          <BubbleSkeletons />
+        ) : phase === 'error' ? (
+          <FadeInUp style={styles.center}>
+            <BlinkEmpty size={140} />
+            <Text style={styles.stateText}>{t('chat.loadError')}</Text>
+            <Button variant="secondary" label={t('common.retry')} onPress={() => {
+                setPhase('loading');
+                setAttempt((a) => a + 1);
+              }} style={styles.cappedBtn} />
+          </FadeInUp>
+        ) : messages.length === 0 && !sending ? (
+          <FadeInUp style={styles.center}>
+            <ChatTyping size={120} />
+            <Text style={styles.stateTitle}>{t('chat.emptyTitle')}</Text>
+            <Text style={styles.stateText}>{t(`chat.emptyHint_${topic}`)}</Text>
+            <Text style={styles.disclaimerCenter}>{t('chat.disclaimer')}</Text>
+          </FadeInUp>
+        ) : (
+          <FadeInUp style={styles.bubbles}>
+            {messages.map((m) => (
+              <Bubble key={m.id} message={m} token={token} animate={m.id > firstBatchMax} />
+            ))}
+            {sending && (
+              <FadeInUp distance={8} style={[styles.bubble, styles.mine, styles.sendingBubble]}>
+                <ChatTyping size={32} />
+                <Text style={styles.sendingText}>{t('chat.sending')}</Text>
+              </FadeInUp>
+            )}
+          </FadeInUp>
+        )}
+      </ScrollView>
+
+      {sendError && (
+        <Text style={styles.error} accessibilityLiveRegion="polite" role="alert">
+          {t('chat.error')}
+        </Text>
+      )}
+      {image && (
+        <FadeInUp distance={8} style={styles.preview}>
+          <Image source={{ uri: image.uri }} style={styles.previewThumb} accessibilityLabel={t('chat.imageChosen')} />
+          <Text style={[styles.flex, styles.threadHint]}>{t('chat.imageChosen')}</Text>
+          <PressableScale style={styles.iconBtn} onPress={() => setImage(null)} accessibilityRole="button" accessibilityLabel={t('chat.removeImage')}>
+            <CloseIcon size={18} />
+          </PressableScale>
+        </FadeInUp>
+      )}
+      <View style={[styles.composer, desktop && styles.composerDesktop]}>
+        <PressableScale style={styles.iconBtn} onPress={pick} disabled={phase !== 'ready'} accessibilityRole="button" accessibilityLabel={t('chat.attach')}>
+          <ChatAttachIcon size={22} />
+        </PressableScale>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder={t('chat.placeholder')}
+          placeholderTextColor={colors.muted}
+          accessibilityLabel={t('chat.placeholder')}
+          multiline
+          numberOfLines={1}
+          maxLength={2000}
+          editable={phase === 'ready'}
+          style={styles.input}
+        />
+        <PressableScale
+          style={[styles.sendBtn, !canSend && styles.sendOff]}
+          onPress={send}
+          disabled={!canSend}
+          accessibilityRole="button"
+          accessibilityLabel={t('chat.send')}
+          accessibilityState={{ disabled: !canSend, busy: sending }}>
+          <ChatSendIcon size={22} color={colors.background} />
+        </PressableScale>
+      </View>
+    </View>
+  );
+}
+
+function Bubble({ message: m, token, animate }: { message: ChatMessage; token: string | null; animate: boolean }) {
+  const { t } = useTranslation();
+  const mine = m.from === 'customer';
+  const body = (
+    <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+      {!mine && <Text style={styles.who}>{t('chat.team')}</Text>}
+      {m.has_image ? <ChatImage id={m.id} token={token} /> : null}
+      {m.body ? <Text style={[styles.body, mine && styles.bodyMine]}>{m.body}</Text> : null}
+      <Text style={[styles.time, mine && styles.timeMine]}>{timeOf(m.created_at)}</Text>
+    </View>
+  );
+  return animate ? (
+    <FadeInUp distance={10} axis="y" fromScale={0.96} style={mine ? styles.alignMine : styles.alignTheirs}>
+      {body}
+    </FadeInUp>
+  ) : (
+    <View style={mine ? styles.alignMine : styles.alignTheirs}>{body}</View>
+  );
+}
+
+/** Chat photos live behind auth. Native sends the header with the image request; the web can't, so it fetches a blob URL. */
+function ChatImage({ id, token }: { id: number; token: string | null }) {
+  const { t } = useTranslation();
+  const [src, setSrc] = useState<string | null>(Platform.OS === 'web' ? null : chatImageUrl(id));
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !token) return;
+    let url: string | null = null;
+    let current = true;
+    fetch(chatImageUrl(id), { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => (res.ok ? res.blob() : Promise.reject(new Error(String(res.status)))))
+      .then((blob) => {
+        url = URL.createObjectURL(blob);
+        if (current) setSrc(url);
+        else URL.revokeObjectURL(url);
+      })
+      .catch(() => current && setFailed(true));
+    return () => {
+      current = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [id, token]);
+
+  if (failed) {
+    return (
+      <View style={[styles.photo, styles.photoFallback]}>
+        <ChatAttachIcon size={28} />
+        <Text style={styles.threadHint}>{t('chat.imageSent')}</Text>
+      </View>
+    );
+  }
+  if (!src) return <Skeleton style={styles.photo} />;
+  return (
+    <Image
+      source={Platform.OS === 'web' ? { uri: src } : { uri: src, headers: { Authorization: `Bearer ${token}` } }}
+      style={styles.photo}
+      resizeMode="cover"
+      onError={() => setFailed(true)}
+      accessibilityLabel={t('chat.imageSent')}
+    />
+  );
+}
+
+/** Loading placeholder shaped like a conversation. */
+function BubbleSkeletons() {
+  const { t } = useTranslation();
+  const rows = [
+    { mine: false, w: 220 },
+    { mine: true, w: 160 },
+    { mine: false, w: 260 },
+    { mine: true, w: 200 },
+  ];
+  return (
+    <View style={styles.bubbles} accessibilityLabel={t('animations.loading')} accessible>
+      {rows.map((r, i) => (
+        <FadeInUp key={i} delay={stagger(i, 70)} style={r.mine ? styles.alignMine : styles.alignTheirs}>
+          <Skeleton style={{ width: r.w, height: 52, borderRadius: 18 }} />
+        </FadeInUp>
+      ))}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', padding: 20, gap: 10 },
-  list: { gap: 8, paddingVertical: 8 },
-  title: { fontSize: 22, fontWeight: '700', color: colors.navy, textAlign: 'auto' },
-  muted: { fontSize: 14, color: colors.muted, textAlign: 'auto' },
-  error: { fontSize: 14, color: colors.danger },
-  row: { flexDirection: 'row', gap: 8 },
-  bubble: { maxWidth: '85%', gap: 4, padding: 10, borderRadius: 12 },
-  mine: { alignSelf: 'flex-start', backgroundColor: 'rgba(75,195,198,0.18)' },
-  theirs: { alignSelf: 'flex-end', backgroundColor: colors.surface },
-  who: { fontSize: 12, color: colors.muted },
-  body: { fontSize: 15, color: colors.foreground, textAlign: 'auto' },
-  photo: { width: 200, height: 200, borderRadius: 8, backgroundColor: colors.border },
+  page: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 16 },
+  phonePage: { paddingHorizontal: 16 },
+  desktopPage: { paddingHorizontal: 24, paddingBottom: 24 },
+  desktopRow: { flexDirection: 'row', gap: 20, alignItems: 'stretch' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  title: { fontSize: 22, fontWeight: '700', color: colors.navy },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 24, paddingHorizontal: 16 },
+  stateTitle: { fontSize: 18, fontWeight: '700', color: colors.navy, textAlign: 'center' },
+  stateText: { fontSize: 14, lineHeight: 24, color: colors.muted, textAlign: 'center', maxWidth: 360 },
+  cappedBtn: { alignSelf: 'center', minWidth: 200, maxWidth: 360, marginTop: 6 },
+  // Desktop side list of the two threads.
+  sideList: { width: 300, gap: 10 },
+  threadCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
+  threadCardOn: { borderColor: colors.teal, backgroundColor: 'rgba(75,195,198,0.08)' },
+  threadTitle: { fontSize: 16, fontWeight: '600', color: colors.navy },
+  disclaimer: { fontSize: 12, lineHeight: 20, color: colors.muted, marginTop: 6 },
+  disclaimerCenter: { fontSize: 12, lineHeight: 20, color: colors.muted, textAlign: 'center', maxWidth: 360, marginTop: 4 },
+  pane: { maxWidth: 760, borderRadius: 20, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', backgroundColor: colors.background },
+  // Thread
+  threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  threadHeaderDesktop: { paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
+  avatarOn: { borderColor: colors.teal, backgroundColor: colors.background },
+  threadName: { fontSize: 17, fontWeight: '700', color: colors.navy },
+  threadHint: { fontSize: 13, color: colors.muted },
+  list: { flexGrow: 1, paddingVertical: 12, paddingHorizontal: 4 },
+  listCentered: { justifyContent: 'center' },
+  bubbles: { gap: 10, paddingHorizontal: 8 },
+  alignMine: { alignSelf: 'flex-start', maxWidth: '82%' },
+  alignTheirs: { alignSelf: 'flex-end', maxWidth: '82%' },
+  bubble: { gap: 4, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18 },
+  // Start side (right in RTL) = the customer, navy; the team answers from the end side on the surface tone.
+  mine: { backgroundColor: colors.navy, borderTopStartRadius: 6 },
+  theirs: { backgroundColor: colors.surface, borderTopEndRadius: 6 },
+  sendingBubble: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, opacity: 0.85 },
+  sendingText: { fontSize: 13, color: colors.background },
+  who: { fontSize: 12, fontWeight: '500', color: colors.teal },
+  body: { fontSize: 15, lineHeight: 24, color: colors.foreground },
+  bodyMine: { color: colors.background },
+  time: { fontSize: 11, color: colors.muted, writingDirection: 'ltr', alignSelf: 'flex-end' },
+  timeMine: { color: 'rgba(255,255,255,0.7)' },
+  photo: { width: 220, height: 220, borderRadius: 12, backgroundColor: colors.border },
+  photoFallback: { alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: colors.surface, height: 120 },
+  error: { fontSize: 13, color: colors.danger, paddingHorizontal: 16, paddingBottom: 4, textAlign: 'center' },
+  preview: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginBottom: 6, padding: 8, borderRadius: 14, backgroundColor: colors.surface },
+  previewThumb: { width: 44, height: 44, borderRadius: 10, backgroundColor: colors.border },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background },
+  composerDesktop: { paddingHorizontal: 14 },
+  iconBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
+    paddingTop: 11,
+    paddingBottom: 11,
+    fontSize: 15,
+    fontFamily: FONT_FAMILY.regular,
+    color: colors.foreground,
+    textAlign: 'auto',
+  },
+  sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
+  sendOff: { opacity: 0.4 },
 });
