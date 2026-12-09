@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, TextInput, View, type NativeScrollEvent, type N
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BlinkEmpty, GlassesLoader } from '@/components/animations/BanaLottie';
+import { BOT_CLEARANCE } from '@/components/bot/BotAssistant';
 import Button from '@/components/Button';
 import Chip from '@/components/Chip';
 import { CategoryIcon, CloseIcon, SearchIcon, ShapeIcon, SortIcon } from '@/components/icons';
@@ -218,7 +219,7 @@ export default function StoreScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <FocusFade>
         <ScrollView
-          contentContainerStyle={[styles.content, breakpoint !== 'phone' && styles.contentWide]}
+          contentContainerStyle={[styles.content, breakpoint !== 'desktop' && { paddingBottom: BOT_CLEARANCE }, breakpoint !== 'phone' && styles.contentWide]}
           onScroll={onScroll}
           scrollEventThrottle={200}
           keyboardShouldPersistTaps="handled">

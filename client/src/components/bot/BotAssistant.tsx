@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import { router, usePathname, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -18,7 +18,16 @@ import BotMascot, { type BotAction } from './BotMascot';
 const PROMPTS = ['prescription', 'track', 'browse', 'technician', 'doctor'] as const;
 const FIRST_PROMPT_MS = 2500;
 const PROMPT_EVERY_MS = 8000;
+const BUBBLE_MS = 5000; // a prompt hides itself; it never waits on the customer to close it
 const TAB_BAR_HEIGHT = 72; // matches TabBar's bottom bar
+const BOT_SIZE = { phone: 48, desktop: 64 };
+const PHONE_GAP = 12; // between the tab bar and the bot
+
+/** Bottom padding a phone tab screen's scroll content needs so its last row can scroll clear of the bot. */
+export const BOT_CLEARANCE = PHONE_GAP + BOT_SIZE.phone * 1.1 + 24;
+
+// Task screens: the customer is filling something in or talking to the team, so the bot steps aside.
+const TASK_SCREENS = [/^\/checkout/, /^\/chat/, /^\/prescriptions/, /^\/addresses/, /^\/notifications/, /^\/product\/[^/]+\/lenses/];
 const useNative = Platform.OS !== 'web';
 
 const CHIPS: { key: 'prescription' | 'track' | 'technician' | 'doctor' | 'browse'; href: Href }[] = [
@@ -40,6 +49,11 @@ export default function BotAssistant() {
   const insets = useSafeAreaInsets();
   const desktop = useBreakpoint() === 'desktop';
   const reduced = useReducedMotion();
+  const pathname = usePathname();
+  const hidden = TASK_SCREENS.some((r) => r.test(pathname));
+  // Prompt bubbles only on home: on store, cart and account they would sit over cards and rows.
+  const canPrompt = pathname === '/';
+  const botSize = desktop ? BOT_SIZE.desktop : BOT_SIZE.phone;
 
   const [prompt, setPrompt] = useState<(typeof PROMPTS)[number] | null>(null);
   const [action, setAction] = useState<BotAction>('idle');
@@ -55,9 +69,9 @@ export default function BotAssistant() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Rotate prompts while the panel is closed; stop after one pass so the bot doesn't nag.
+  // Show the next prompt once the last one is gone; stop after one pass so the bot doesn't nag.
   useEffect(() => {
-    if (!ready || open || dismissed.current || shown.current >= PROMPTS.length) return;
+    if (!ready || open || !canPrompt || prompt || dismissed.current || shown.current >= PROMPTS.length) return;
     const timer = setTimeout(
       () => {
         setPrompt(PROMPTS[shown.current]);
@@ -67,7 +81,7 @@ export default function BotAssistant() {
       shown.current === 0 ? FIRST_PROMPT_MS : PROMPT_EVERY_MS,
     );
     return () => clearTimeout(timer);
-  }, [ready, open, prompt]);
+  }, [ready, open, prompt, canPrompt]);
 
   // After waving, keep talking while the bubble is up; go quiet when it's gone.
   useEffect(() => {
@@ -76,15 +90,15 @@ export default function BotAssistant() {
     return () => clearTimeout(timer);
   }, [action, prompt, open]);
 
-  // Hide the last prompt after a while.
+  // Each prompt hides itself after a few seconds, or at once when the customer leaves home.
   useEffect(() => {
-    if (!prompt || shown.current < PROMPTS.length) return;
+    if (!prompt || !canPrompt) return;
     const timer = setTimeout(() => {
       setPrompt(null);
       setAction('idle');
-    }, PROMPT_EVERY_MS);
+    }, BUBBLE_MS);
     return () => clearTimeout(timer);
-  }, [prompt]);
+  }, [prompt, canPrompt]);
 
   const dismissBubble = () => {
     dismissed.current = true;
@@ -116,9 +130,9 @@ export default function BotAssistant() {
   // Always on the reading-start side (right in RTL), on web and native alike.
   const anchor = desktop
     ? { bottom: 24, ...insetStart(24) }
-    : { bottom: TAB_BAR_HEIGHT + insets.bottom + 12, ...insetStart(16) };
+    : { bottom: TAB_BAR_HEIGHT + insets.bottom + PHONE_GAP, ...insetStart(16) };
 
-  if (!ready) return null;
+  if (!ready || hidden) return null;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -161,12 +175,12 @@ export default function BotAssistant() {
 
       {!open && (
         <View style={[styles.anchor, anchor]} pointerEvents="box-none">
-          {prompt && (
-            <Bubble key={prompt} text={t(`bot.prompts.${prompt}`)} reduced={reduced} onDismiss={dismissBubble} dismissLabel={t('bot.dismiss')} onPress={openPanel} />
+          {prompt && canPrompt && (
+            <Bubble key={prompt} text={t(`bot.prompts.${prompt}`)} reduced={reduced} onDismiss={dismissBubble} dismissLabel={t('bot.dismiss')} onPress={openPanel} bottom={botSize * 1.1 + 8} />
           )}
           <FadeInUp fromScale={0.5} distance={12}>
             <Pressable onPress={openPanel} accessibilityRole="button" accessibilityLabel={t('bot.a11yOpen')} style={styles.botButton}>
-              <BotMascot size={64} action={action} />
+              <BotMascot size={botSize} action={action} />
             </Pressable>
           </FadeInUp>
         </View>
@@ -176,7 +190,7 @@ export default function BotAssistant() {
 }
 
 /** Speech bubble above the bot; pops in with a small spring. */
-function Bubble({ text, reduced, onDismiss, dismissLabel, onPress }: { text: string; reduced: boolean; onDismiss: () => void; dismissLabel: string; onPress: () => void }) {
+function Bubble({ text, reduced, onDismiss, dismissLabel, onPress, bottom }: { text: string; reduced: boolean; onDismiss: () => void; dismissLabel: string; onPress: () => void; bottom: number }) {
   const pop = useAnimValue(reduced ? 1 : 0);
 
   useEffect(() => {
@@ -190,6 +204,7 @@ function Bubble({ text, reduced, onDismiss, dismissLabel, onPress }: { text: str
       style={[
         styles.bubble,
         {
+          bottom,
           opacity: pop,
           transform: [
             { translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
@@ -262,7 +277,7 @@ const styles = StyleSheet.create({
   anchor: { position: 'absolute' },
   botButton: {},
   // Absolute above the bot so its width never shifts the bot (flex alignment flips with page direction on web).
-  bubble: { position: 'absolute', bottom: 64 * 1.1 + 8, ...insetStart(0), width: 220, backgroundColor: colors.background, borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingVertical: 10, ...bubbleSidePadding, ...shadow },
+  bubble: { position: 'absolute', ...insetStart(0), width: 220, backgroundColor: colors.background, borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingVertical: 10, ...bubbleSidePadding, ...shadow },
   // Pinned to the bubble's reading-end top corner, whatever the message length.
   bubbleClose: { position: 'absolute', top: 6, ...insetEnd(6), padding: 4 },
   bubbleText: { fontSize: 14, lineHeight: 22, color: colors.navy, fontWeight: '500', textAlign: 'right' },

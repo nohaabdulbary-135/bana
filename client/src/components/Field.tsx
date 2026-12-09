@@ -16,7 +16,11 @@ export default function Field({ label, error, style, ...props }: Props) {
         {...props}
         style={[styles.input, error ? styles.inputError : null, style]}
       />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? (
+        <Text style={styles.error} accessibilityLiveRegion="polite" role="alert">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }

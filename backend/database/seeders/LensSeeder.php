@@ -9,7 +9,7 @@ use Illuminate\Database\Seeder;
 /**
  * Demo lens settings: lens types with power-based price bands, and addons.
  * Idempotent (upserts by slug, price bands are replaced), so it is safe to re-run on staging.
- * Prices are in the smallest currency unit (YER × 100).
+ * Prices are in the smallest currency unit (e.g. SAR × 100 = halalas).
  */
 class LensSeeder extends Seeder
 {
@@ -21,14 +21,14 @@ class LensSeeder extends Seeder
     private const TYPES = [
         'no-prescription' => [
             'name' => 'بدون مقاس',
-            'description' => 'تشتي الإطار بس؟ يجيك بعدساته العادية من غير مقاس، وتقدر تركّب عدساتك بعدين.',
+            'description' => 'تريد الإطار فقط؟ يصلك بعدساته العادية دون مقاس، ويمكنك تركيب عدسات طبية لاحقًا.',
             'rx' => false,
             'icon' => 'none',
             'prices' => [[null, null, null, null, 0]],
         ],
         'single-vision' => [
             'name' => 'نظر أحادي البؤرة',
-            'description' => 'للبعيد أو للقريب، على مقاسك بالضبط. السعر على حسب قوة النظر.',
+            'description' => 'للرؤية البعيدة أو القريبة، على مقاسك تمامًا. يختلف السعر حسب قوة النظر.',
             'rx' => true,
             'icon' => 'single',
             'prices' => [
@@ -40,7 +40,7 @@ class LensSeeder extends Seeder
         ],
         'progressive' => [
             'name' => 'متعدد البؤر (بروجرسف)',
-            'description' => 'عدسة وحدة تشوف بها البعيد والقريب والكمبيوتر، من غير ما تغيّر نظارتك.',
+            'description' => 'عدسة واحدة ترى بها البعيد والقريب والكمبيوتر، دون أن تغيّر نظارتك.',
             'rx' => true,
             'icon' => 'progressive',
             'prices' => [
@@ -51,7 +51,7 @@ class LensSeeder extends Seeder
         ],
         'reading' => [
             'name' => 'نظارة قراءة',
-            'description' => 'للقراءة والجوال من قريب، مريحة للعين وخفيفة على الجيب.',
+            'description' => 'للقراءة واستخدام الجوال عن قرب، مريحة للعين وبسعر مناسب.',
             'rx' => true,
             'icon' => 'reading',
             'prices' => [
@@ -61,7 +61,7 @@ class LensSeeder extends Seeder
         ],
         'blue-light' => [
             'name' => 'حماية من الشاشات بدون مقاس',
-            'description' => 'قاعد طول اليوم قدّام الجوال والكمبيوتر؟ هذي تريّح عيونك من الضوء الأزرق.',
+            'description' => 'تقضي يومك أمام الجوال والكمبيوتر؟ هذه العدسة تريح عينيك من الضوء الأزرق.',
             'rx' => false,
             'icon' => 'blue',
             'prices' => [[null, null, null, null, 600000]],
@@ -73,23 +73,23 @@ class LensSeeder extends Seeder
      */
     private const ADDONS = [
         'anti-reflective' => ['name' => 'طبقة مضادة للانعكاس', 'group' => 'coating', 'price' => 400000,
-            'description' => 'تخفف لمعة الأضواء على العدسة، وتشوف أوضح خاصة بالليل.'],
+            'description' => 'تخفف انعكاس الأضواء على العدسة لرؤية أوضح، خاصة في الليل.'],
         'blue-filter' => ['name' => 'فلتر الضوء الأزرق', 'group' => 'coating', 'price' => 500000,
-            'description' => 'لعيونك لو انت على الشاشات كثير.'],
+            'description' => 'مناسب لعينيك إذا كنت تستخدم الشاشات كثيرًا.'],
         'scratch-resistant' => ['name' => 'مقاومة للخدش', 'group' => 'coating', 'price' => 200000,
-            'description' => 'تحمي العدسة من الخدوش اليومية وتعيش معك أطول.'],
+            'description' => 'تحمي العدسة من الخدوش اليومية وتدوم معك أطول.'],
         'thickness-156' => ['name' => 'عادية 1.56', 'group' => 'thickness', 'price' => 0,
-            'description' => 'السماكة العادية، تمام للمقاسات الخفيفة.'],
+            'description' => 'السماكة العادية، مناسبة للمقاسات الخفيفة.'],
         'thickness-161' => ['name' => 'رفيعة 1.61', 'group' => 'thickness', 'price' => 600000,
-            'description' => 'أخف وأرفع، أحسن لو مقاسك متوسط.'],
+            'description' => 'أخف وأرفع، الأفضل للمقاسات المتوسطة.'],
         'thickness-167' => ['name' => 'رفيعة جدًا 1.67', 'group' => 'thickness', 'price' => 1200000,
-            'description' => 'لو مقاسك عالي، هذي تخلي العدسة رفيعة وشكلها حالي.'],
+            'description' => 'إذا كان مقاسك عاليًا، تجعل العدسة رفيعة وبمظهر أجمل.'],
         'tint-none' => ['name' => 'بدون', 'group' => 'tint', 'price' => 0,
             'description' => 'عدسة شفافة عادية.'],
-        'photochromic' => ['name' => 'فوتوكروميك تتغمّق بالشمس', 'group' => 'tint', 'price' => 1500000,
-            'description' => 'تتغمّق لحالها برّع في الشمس وترجع شفافة جوّا البيت.'],
+        'photochromic' => ['name' => 'فوتوكروميك تتلوّن في الشمس', 'group' => 'tint', 'price' => 1500000,
+            'description' => 'تصبح داكنة تلقائيًا في الشمس وتعود شفافة داخل المنزل.'],
         'sun-tint' => ['name' => 'تظليل شمسي', 'group' => 'tint', 'price' => 800000,
-            'description' => 'تظليل ثابت يحمي عيونك من شمس الظهر.'],
+            'description' => 'تظليل ثابت يحمي عينيك من أشعة الشمس القوية.'],
     ];
 
     /**

@@ -17,6 +17,7 @@ use Filament\Schemas\Components\Wizard\Step;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class ListBranchStocks extends ListRecords
@@ -46,8 +47,8 @@ class ListBranchStocks extends ListRecords
                 Select::make('type')->label('نوع القالب')->options(ImportRun::TYPES)->default('stock')->required(),
             ])
             ->action(function (array $data) {
-                $path = tempnam(sys_get_temp_dir(), 'bana-template-').'.xlsx';
-                app(CatalogSheetImporter::class)->writeTemplate($data['type'], $path);
+                $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'bana-template-'.Str::uuid().'.xlsx';
+                app(CatalogSheetImporter::class)->writeTemplate($data['type'], $path, auth()->user());
 
                 return response()->download($path, "bana-{$data['type']}.xlsx")->deleteFileAfterSend();
             });
@@ -96,7 +97,7 @@ class ListBranchStocks extends ListRecords
             ->action(function (array $data): void {
                 $file = $this->uploadedFile($data['file'] ?? null);
                 $importer = app(CatalogSheetImporter::class);
-                $plan = $importer->analyze($data['type'], $file->getRealPath(), $file->getClientOriginalExtension());
+                $plan = $importer->analyze($data['type'], $file->getRealPath(), $file->getClientOriginalExtension(), auth()->user());
 
                 $run = $importer->apply($plan, $file->getClientOriginalName(), auth()->user());
 
@@ -117,7 +118,7 @@ class ListBranchStocks extends ListRecords
             return new HtmlString('<p>ارفع ملفًا في الخطوة السابقة.</p>');
         }
 
-        $plan = app(CatalogSheetImporter::class)->analyze($type, $file->getRealPath(), $file->getClientOriginalExtension());
+        $plan = app(CatalogSheetImporter::class)->analyze($type, $file->getRealPath(), $file->getClientOriginalExtension(), auth()->user());
         $actions = ['create' => 'جديد', 'update' => 'تحديث', 'unchanged' => 'بدون تغيير'];
 
         $html = "<p><strong>جديد:</strong> {$plan['created']} &nbsp; <strong>تحديث:</strong> {$plan['updated']} &nbsp; <strong>بدون تغيير:</strong> {$plan['unchanged']} &nbsp; <strong>مرفوض:</strong> ".count($plan['failures']).'</p>';

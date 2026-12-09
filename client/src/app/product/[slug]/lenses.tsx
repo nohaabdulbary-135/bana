@@ -9,14 +9,15 @@ import { BlinkEmpty, EyeRx, GlassesLoader, LensLayers } from '@/components/anima
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import Chip from '@/components/Chip';
-import { BackIcon, CameraIcon, CheckIcon, FrameIcon, InfoIcon, LensTypeIcon, MinusIcon, PencilIcon, PhoneIcon, PlusIcon } from '@/components/icons';
+import { BackIcon, CheckIcon, FrameIcon, InfoIcon, LensTypeIcon, PencilIcon, PhoneIcon, SavedRxIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
+import Stepper from '@/components/Stepper';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { getLenses, getPrescriptions, getProduct, quoteLens, type Prescription as SavedPrescription, type LensAddon, type LensQuote, type Lenses, type LensType, type ProductDetail } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cart, type Prescription } from '@/lib/cart';
-import { estimateLensPrice, formatPower } from '@/lib/lens';
+import { estimateLensPrice } from '@/lib/lens';
 import { formatPrice } from '@/lib/money';
 import { colors } from '@/theme/colors';
 
@@ -244,7 +245,7 @@ export default function LensesScreen() {
               [
                 { key: 'manual', Icon: PencilIcon, title: 'rxManual', hint: 'rxManualHint' },
                 { key: 'later', Icon: PhoneIcon, title: 'rxLater', hint: 'rxLaterHint' },
-                { key: 'saved', Icon: CameraIcon, title: 'rxSaved', hint: 'rxSavedHint' },
+                { key: 'saved', Icon: SavedRxIcon, title: 'rxSaved', hint: 'rxSavedHint' },
               ] as const
             ).map(({ key, Icon, title, hint }, i) => (
               <FadeInUp key={key} delay={stagger(i, 70)} style={desktop ? styles.cardThird : undefined}>
@@ -588,27 +589,6 @@ function Field({ label, error, children }: { label: string; error?: string; chil
   );
 }
 
-function Stepper({ value, min, max, label, onChange }: { value: number; min: number; max: number; label: string; onChange: (v: number) => void }) {
-  const { t } = useTranslation();
-  // Quarter-diopter steps; rounding keeps float drift out of the value.
-  const step = (d: number) => onChange(Math.min(max, Math.max(min, Math.round((value + d) * 4) / 4)));
-  return (
-    <View style={styles.stepper} accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: formatPower(value) }}>
-      <PressableScale style={styles.stepBtn} onPress={() => step(0.25)} disabled={value >= max} accessibilityRole="button" accessibilityLabel={t('lenses.increase', { field: label })}>
-        <PlusIcon size={18} />
-      </PressableScale>
-      <View style={styles.stepValueBox}>
-        <FadeInUp key={value} distance={4} duration={160}>
-          <Text style={styles.stepValue}>{formatPower(value)}</Text>
-        </FadeInUp>
-      </View>
-      <PressableScale style={styles.stepBtn} onPress={() => step(-0.25)} disabled={value <= min} accessibilityRole="button" accessibilityLabel={t('lenses.decrease', { field: label })}>
-        <MinusIcon size={18} />
-      </PressableScale>
-    </View>
-  );
-}
-
 function SummaryCard({
   product,
   imageUrl,
@@ -736,10 +716,6 @@ const styles = StyleSheet.create({
   inputOff: { opacity: 0.5 },
   inputError: { borderColor: colors.danger },
   pdInput: { maxWidth: 160 },
-  stepper: { flexDirection: 'row', alignItems: 'center', height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  stepBtn: { width: 40, height: 42, alignItems: 'center', justifyContent: 'center' },
-  stepValueBox: { flex: 1, alignItems: 'center' },
-  stepValue: { fontSize: 15, fontWeight: '600', color: colors.navy, writingDirection: 'ltr' },
   helpBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingVertical: 4 },
   link: { fontSize: 14, fontWeight: '500', color: colors.navy, textDecorationLine: 'underline' },
   note: { backgroundColor: colors.surface, borderRadius: 12, padding: 14, gap: 6 },

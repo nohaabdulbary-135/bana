@@ -111,7 +111,7 @@ class ViewPrescription extends ViewRecord
     /**
      * @param  array<string, mixed>|null  $eye
      */
-    private static function eye(?array $eye): string
+    public static function eye(?array $eye): string
     {
         if (! is_array($eye)) {
             return 'لم تُدخل القيم (انظر الصورة)';

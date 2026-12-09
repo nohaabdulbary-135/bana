@@ -420,6 +420,17 @@ def lens_layers():
     return comp("lens-layers", 120, 80, op, [layer(1, [glint], op), layer(2, layers, op), layer(3, [lens], op)])
 
 
+def bell_ring():
+    """Notifications empty state: the bell swings, its teal clapper follows a beat later, then it rests (loops)."""
+    op = 84
+    swing = anim((0, 0), (8, 16), (16, -13), (24, 9), (32, -5), (40, 0), (op, 0))
+    lag = anim((0, 0), (3, 0), (11, -20), (19, 16), (27, -10), (35, 6), (44, 0), (op, 0))
+    body = group(path([(15, 33, Z, Z), (15, 22, Z, (0, -7)), (24, 12, (-7, 0), (7, 0)), (33, 22, (0, -7), Z), (33, 33, Z, Z)]),
+                 line((10, 33), (38, 33)), line((24, 8), (24, 12)), stroke(NAVY, 3), transform=tr(p=(24, 8), a=(24, 8), r=swing))
+    clapper = group(group(ellipse(24, 38, 7), fill(TEAL)), transform=tr(p=(24, 8), a=(24, 8), r=lag))
+    return comp("bell-ring", 48, 48, op, [layer(1, [body], op), layer(2, [clapper], op)])
+
+
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 builders = [
@@ -428,6 +439,7 @@ builders = [
     ("chat-typing", chat_typing), ("truck-drive", truck_drive), ("coming-soon", coming_soon),
     ("tab-home", tab_home), ("tab-store", tab_store), ("tab-cart", tab_cart), ("tab-orders", tab_orders), ("tab-account", tab_account),
     ("cart-success", cart_success), ("eye-rx", eye_rx), ("lens-layers", lens_layers),
+    ("bell-ring", bell_ring),
 ]
 for name, build in builders:
     data = build()

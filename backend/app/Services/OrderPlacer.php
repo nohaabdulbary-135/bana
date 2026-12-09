@@ -69,6 +69,37 @@ class OrderPlacer
     }
 
     /**
+     * Move an order to a new status under a row lock, re-checking the move against the stored status so two staff
+     * (or staff and the customer) acting on a stale screen cannot both win. Returns the updated order, or null
+     * when the move is no longer allowed.
+     *
+     * @param  (callable(Order): bool)|null  $allowed  Defaults to Order::canMoveTo($status).
+     */
+    public function transition(Order $order, string $status, ?callable $allowed = null): ?Order
+    {
+        return DB::transaction(function () use ($order, $status, $allowed): ?Order {
+            $fresh = Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! ($allowed !== null ? $allowed($fresh) : $fresh->canMoveTo($status))) {
+                return null;
+            }
+
+            $fresh->update([
+                'status' => $status,
+                'cancelled_at' => $status === 'cancelled' ? now() : $fresh->cancelled_at,
+                'completed_at' => $status === 'completed' ? now() : $fresh->completed_at,
+            ]);
+
+            // Cancel frees the held units; completion also takes them out of the branch stock.
+            if (in_array($status, ['cancelled', 'completed'], true)) {
+                $this->release($fresh, consume: $status === 'completed');
+            }
+
+            return $fresh;
+        });
+    }
+
+    /**
      * Cancel or complete: release the holds, and on completion take the units out of the branch stock.
      */
     public function release(Order $order, bool $consume): void

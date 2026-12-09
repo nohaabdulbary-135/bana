@@ -94,3 +94,16 @@ it('exports only the branch of branch staff', function () {
 
     expect($rows)->toBe(1);
 });
+
+it('keeps international phone numbers intact while neutralizing formulas', function () {
+    $order = makeOrder(Branch::factory()->create());
+    $order->customer->update(['phone' => '+966501234567']);
+
+    $path = tempnam(sys_get_temp_dir(), 'x').'.xlsx';
+    app(OrdersExporter::class)->write(Order::query(), $path);
+    $sheet = readSheet($path);
+    unlink($path);
+
+    expect($sheet[1][4])->toBe('+966501234567')
+        ->and($sheet[1][3])->toBe("'=HYPERLINK(\"x\")");
+});

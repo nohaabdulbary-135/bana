@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Resources\Orders\Pages\ViewOrder;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\BranchStock;
 use App\Models\Currency;
@@ -11,8 +12,10 @@ use App\Models\LensType;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ProductVariant;
+use App\Models\Role;
 use App\Models\StockHold;
 use App\Models\User;
+use App\Services\OrderPlacer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 
@@ -195,4 +198,49 @@ it('limits branch staff to their own branch orders', function () {
 
     $mine = User::factory()->withRole('branch_staff')->create(['branch_id' => $this->branch->id]);
     $this->actingAs($mine, 'web')->get('/admin/orders/'.Order::first()->id)->assertOk();
+});
+
+it('shows checkout prescription values only to prescription reviewers and audits each reveal', function () {
+    $type = LensType::factory()->create();
+    LensPrice::factory()->for($type)->create(['price' => 500000]);
+    $rx = ['mode' => 'manual', 'prescription' => ['right' => ['sph' => -2.75, 'cyl' => -0.5, 'axis' => 90], 'left' => ['sph' => -1.25], 'pd' => 62]];
+    $this->postJson('/api/v1/orders', pickupPayload($this->variant, $this->branch, ['lens' => ['type_id' => $type->id, 'rx' => $rx]]))->assertCreated();
+    $order = Order::first();
+
+    Role::where('key', 'content_manager')->update(['permissions' => ['orders.manage']]);
+    $this->actingAs(User::factory()->withRole('content_manager')->create(), 'web')->get("/admin/orders/{$order->id}")->assertOk()->assertDontSee('-2.75');
+    expect(AuditLog::where('action', 'order.prescription_viewed')->count())->toBe(0);
+
+    // Assigned-only reviewers cannot see typed values: they have no assignee.
+    Role::where('key', 'content_manager')->update(['permissions' => ['orders.manage', 'prescriptions.review']]);
+    $this->actingAs(User::factory()->withRole('content_manager')->create(), 'web')->get("/admin/orders/{$order->id}")->assertOk()->assertDontSee('-2.75');
+    expect(AuditLog::where('action', 'order.prescription_viewed')->count())->toBe(0);
+
+    Role::where('key', 'content_manager')->update(['permissions' => ['orders.manage', 'prescriptions.review_all']]);
+    $reviewer = User::factory()->withRole('content_manager')->create();
+    $this->actingAs($reviewer, 'web')->get("/admin/orders/{$order->id}")->assertOk()->assertSee('SPH -2.75');
+    $this->get("/admin/orders/{$order->id}")->assertOk();
+
+    $logs = AuditLog::where('action', 'order.prescription_viewed')->get();
+    expect($logs)->toHaveCount(2)
+        ->and($logs->first()->user_id)->toBe($reviewer->id)
+        ->and($logs->first()->subject_id)->toBe($order->id)
+        ->and(json_encode($logs->first()->meta))->not->toContain('2.75');
+});
+
+it('rejects a status change made on a stale order', function () {
+    $this->postJson('/api/v1/orders', pickupPayload($this->variant, $this->branch))->assertCreated();
+    $stale = Order::first();
+    Order::whereKey($stale->id)->update(['status' => 'cancelled']);
+
+    expect(app(OrderPlacer::class)->transition($stale, 'confirmed'))->toBeNull()
+        ->and($stale->fresh()->status)->toBe('cancelled');
+
+    // Staff confirmed it while the customer's screen still said pending.
+    $this->postJson('/api/v1/orders', pickupPayload($this->variant, $this->branch))->assertCreated();
+    $pending = Order::latest('id')->first();
+    app(OrderPlacer::class)->transition($pending, 'confirmed');
+    expect(app(OrderPlacer::class)->transition($pending, 'cancelled', fn (Order $fresh): bool => $fresh->isCancellableByCustomer()))->toBeNull()
+        ->and($pending->fresh()->status)->toBe('confirmed')
+        ->and($pending->holds()->whereNull('released_at')->count())->toBe(1);
 });

@@ -1,20 +1,27 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import BackButton from '@/components/BackButton';
+import { GlassesLoader } from '@/components/animations/BanaLottie';
 import Button from '@/components/Button';
-import Chip from '@/components/Chip';
 import Field from '@/components/Field';
+import { FrameIcon, MapPinIcon, PlusIcon, ShopFrontIcon, TruckIcon, WalletIcon } from '@/components/icons';
+import { FadeInUp, PressableScale, stagger } from '@/components/motion';
+import ScreenHeader from '@/components/ScreenHeader';
+import SelectCard from '@/components/SelectCard';
+import StateView from '@/components/StateView';
 import Text from '@/components/Text';
-import { CONTENT_MAX_WIDTH } from '@/hooks/useBreakpoint';
+import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { ApiError, getAddresses, getCheckoutOptions, placeOrder, type Address, type CheckoutOptions, type OrderItemInput } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cart, lineUnitTotal, useCart, type CartLine } from '@/lib/cart';
 import { formatPrice } from '@/lib/money';
 import { colors } from '@/theme/colors';
+
+// The web summary column stays in view while the options scroll (react-native-web passes `sticky` through).
+const sticky = (Platform.OS === 'web' ? { position: 'sticky', top: 16 } : {}) as ViewStyle;
 
 const rxPayload = (rx: NonNullable<NonNullable<CartLine['lens']>['rx']>): NonNullable<NonNullable<OrderItemInput['lens']>['rx']> =>
   rx.mode === 'later' ? { mode: 'later' } : rx.mode === 'saved' ? { mode: 'saved', prescription_id: rx.prescriptionId } : { mode: 'manual', prescription: rx.prescription };
@@ -34,12 +41,14 @@ const toItem = (line: CartLine): OrderItemInput => ({
     : {}),
 });
 
+type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; options: CheckoutOptions; addresses: Address[] };
+
 export default function CheckoutScreen() {
   const { t } = useTranslation();
   const { status } = useAuth();
+  const desktop = useBreakpoint() === 'desktop';
   const lines = useCart();
-  const [options, setOptions] = useState<CheckoutOptions | null>(null);
-  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [fulfillment, setFulfillment] = useState<'delivery' | 'pickup'>('delivery');
   const [addressId, setAddressId] = useState<number | null>(null);
   const [branchId, setBranchId] = useState<number | null>(null);
@@ -47,26 +56,49 @@ export default function CheckoutScreen() {
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const knownIds = useRef<Set<number> | null>(null);
 
-  useEffect(() => {
-    if (status !== 'signedIn') return;
+  const fetchAll = useCallback(() => {
     void Promise.all([getCheckoutOptions(), getAddresses()]).then(
-      ([opts, list]) => {
-        setOptions(opts);
-        setAddresses(list);
-        setAddressId(list.find((a) => a.is_default)?.id ?? list[0]?.id ?? null);
-        setBranchId(opts.branches[0]?.id ?? null);
+      ([options, addresses]) => {
+        setLoad({ status: 'ready', options, addresses });
+        // An address added on the addresses screen is picked on return; otherwise keep the choice, else the default.
+        const added = knownIds.current ? addresses.filter((a) => !knownIds.current?.has(a.id)) : [];
+        knownIds.current = new Set(addresses.map((a) => a.id));
+        setAddressId((current) =>
+          added.length > 0
+            ? added[added.length - 1].id
+            : addresses.some((a) => a.id === current)
+              ? current
+              : (addresses.find((a) => a.is_default)?.id ?? addresses[0]?.id ?? null),
+        );
+        setBranchId((current) => (options.branches.some((b) => b.id === current) ? current : (options.branches[0]?.id ?? null)));
       },
-      () => setError(t('checkout.error')),
+      () => setLoad((cur) => (cur.status === 'ready' ? cur : { status: 'error' })),
     );
-  }, [status, t]);
+  }, []);
+
+  // Reload on every focus: coming back from "add address" must show the new address at once.
+  useFocusEffect(
+    useCallback(() => {
+      if (status === 'signedIn') fetchAll();
+    }, [status, fetchAll]),
+  );
+
+  const retry = () => {
+    setLoad({ status: 'loading' });
+    fetchAll();
+  };
 
   const currency = lines[0]?.currency;
+  const count = lines.reduce((n, l) => n + l.quantity, 0);
   const total = lines.reduce((sum, l) => sum + lineUnitTotal(l) * l.quantity, 0);
   const estimated = lines.some((l) => l.estimated);
+  const options = load.status === 'ready' ? load.options : null;
+  const addresses = load.status === 'ready' ? load.addresses : [];
   const methods = (options?.payment_methods ?? []).filter((m) => m.fulfillment === null || m.fulfillment === fulfillment);
   const chosen = methods.find((m) => m.key === method) ?? methods[0];
-  const canPlace = !busy && lines.length > 0 && chosen && (fulfillment === 'delivery' ? addressId !== null : branchId !== null);
+  const canPlace = !busy && lines.length > 0 && Boolean(chosen) && (fulfillment === 'delivery' ? addressId !== null : branchId !== null);
 
   const submit = async () => {
     if (!chosen) return;
@@ -89,87 +121,260 @@ export default function CheckoutScreen() {
     }
   };
 
-  if (status === 'signedOut') {
+  const header = <ScreenHeader title={t('checkout.title')} back="/cart" />;
+
+  if (status !== 'signedIn' || lines.length === 0 || load.status !== 'ready') {
     return (
       <SafeAreaView style={styles.safe}>
-        <View style={styles.column}>
-          <BackButton fallback="/cart" />
-          <Text style={styles.muted}>{t('checkout.loginNeeded')}</Text>
-          <Button label={t('checkout.login')} onPress={() => router.replace('/account')} />
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.inner}>
+            {header}
+            {status === 'signedOut' ? (
+              <StateView
+                title={t('checkout.loginNeeded')}
+                action={{ label: t('checkout.login'), onPress: () => router.replace({ pathname: '/account', params: { next: '/checkout' } }) }}
+              />
+            ) : lines.length === 0 ? (
+              <StateView title={t('cart.empty')} hint={t('cart.emptyHint')} action={{ label: t('cart.browse'), onPress: () => router.replace('/store') }} />
+            ) : load.status === 'error' ? (
+              <StateView title={t('common.loadError')} action={{ label: t('common.retry'), onPress: retry }} />
+            ) : (
+              <View style={styles.loader}>
+                <GlassesLoader size={140} />
+                <Text style={styles.muted}>{t('animations.loading')}</Text>
+              </View>
+            )}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  const fulfillments = [
+    { key: 'delivery', Icon: TruckIcon, title: t('checkout.delivery'), hint: t('checkout.deliveryHint') },
+    { key: 'pickup', Icon: ShopFrontIcon, title: t('checkout.pickup'), hint: t('checkout.pickupHint') },
+  ] as const;
+
+  const form = (
+    <View style={styles.form}>
+      <Section title={t('checkout.fulfillment')} delay={60}>
+        <View style={[styles.cards, desktop && styles.cardsRow]}>
+          {fulfillments.map(({ key, Icon, title, hint }) => (
+            <View key={key} style={desktop ? styles.flex : undefined}>
+              <SelectCard selected={fulfillment === key} onPress={() => setFulfillment(key)} icon={<Icon size={28} />}>
+                <Text style={styles.cardTitle}>{title}</Text>
+                <Text style={styles.small}>{hint}</Text>
+              </SelectCard>
+            </View>
+          ))}
         </View>
+      </Section>
+
+      <Section title={t(fulfillment === 'delivery' ? 'checkout.address' : 'checkout.branch')} delay={120}>
+        {/* Keyed by method so switching slides the new list in. */}
+        <FadeInUp key={fulfillment} axis="start" distance={24} duration={300} style={[styles.cards, desktop && styles.cardsRow]}>
+          {fulfillment === 'delivery' ? (
+            <>
+              {addresses.length === 0 ? <Text style={[styles.muted, styles.full]}>{t('checkout.noAddress')}</Text> : null}
+              {addresses.map((a, i) => (
+                <FadeInUp key={a.id} delay={stagger(i, 50)} style={desktop ? styles.half : undefined}>
+                  <SelectCard compact selected={a.id === addressId} onPress={() => setAddressId(a.id)} icon={<MapPinIcon size={26} />}>
+                    <Text style={styles.cardTitle}>{a.label || a.city}</Text>
+                    <Text style={styles.small} numberOfLines={2}>
+                      {[a.city, a.district, a.street].filter(Boolean).join('، ')}
+                    </Text>
+                  </SelectCard>
+                </FadeInUp>
+              ))}
+              <View style={desktop ? styles.half : undefined}>
+                <PressableScale style={styles.addCard} onPress={() => router.push('/addresses')} accessibilityRole="button">
+                  <View style={styles.addIcon}>
+                    <PlusIcon size={22} />
+                  </View>
+                  <Text style={styles.addText}>{t('checkout.addAddress')}</Text>
+                </PressableScale>
+              </View>
+            </>
+          ) : (
+            options?.branches.map((b, i) => (
+              <FadeInUp key={b.id} delay={stagger(i, 50)} style={desktop ? styles.half : undefined}>
+                <SelectCard compact selected={b.id === branchId} onPress={() => setBranchId(b.id)} icon={<ShopFrontIcon size={26} />}>
+                  <Text style={styles.cardTitle}>{b.name}</Text>
+                  {[b.city, b.address].some(Boolean) ? <Text style={styles.small}>{[b.city, b.address].filter(Boolean).join('، ')}</Text> : null}
+                  {b.working_hours ? <Text style={styles.small}>{b.working_hours}</Text> : null}
+                </SelectCard>
+              </FadeInUp>
+            ))
+          )}
+        </FadeInUp>
+      </Section>
+
+      <Section title={t('checkout.payment')} delay={180}>
+        <View style={[styles.cards, desktop && styles.cardsRow]}>
+          {methods.map((m, i) => (
+            <FadeInUp key={m.key} delay={stagger(i, 50)} style={desktop ? styles.half : undefined}>
+              <SelectCard compact selected={m.key === chosen?.key} onPress={() => setMethod(m.key)} icon={<WalletIcon size={26} />}>
+                <Text style={styles.cardTitle}>{m.name}</Text>
+                {m.deposit_percent > 0 ? <Text style={styles.tag}>{t('checkout.deposit', { percent: m.deposit_percent })}</Text> : null}
+              </SelectCard>
+            </FadeInUp>
+          ))}
+        </View>
+      </Section>
+
+      <FadeInUp delay={240}>
+        <Field label={t('checkout.notes')} value={notes} onChangeText={setNotes} maxLength={500} multiline style={styles.notes} />
+      </FadeInUp>
+    </View>
+  );
+
+  const totalValue = currency ? formatPrice(total, currency) : '';
+
+  const summary = (
+    <View style={styles.summary}>
+      <View style={styles.summaryHead}>
+        <Text style={styles.sectionTitle}>{t('checkout.summary')}</Text>
+        <Text style={styles.small}>{t('cart.count', { count })}</Text>
+      </View>
+      {lines.map((line) => (
+        <View key={line.id} style={styles.line}>
+          <View style={styles.thumb}>
+            {line.variant.image_url ? <Image source={{ uri: line.variant.image_url }} style={styles.thumbImage} resizeMode="contain" /> : <FrameIcon size={40} />}
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.lineName} numberOfLines={1}>
+              {line.product.name}
+            </Text>
+            <Text style={styles.small} numberOfLines={1}>
+              {[line.variant.color_name, line.lens ? line.lens.typeName : t('cart.frameOnly')].join(' · ')} × {line.quantity}
+            </Text>
+          </View>
+          <Text style={styles.linePrice}>{formatPrice(lineUnitTotal(line) * line.quantity, line.currency)}</Text>
+        </View>
+      ))}
+      <View style={styles.divider} />
+      <View style={styles.totalRow}>
+        <Text style={styles.sectionTitle}>{t('checkout.total')}</Text>
+        <Text style={styles.total}>{totalValue}</Text>
+      </View>
+      {estimated ? <Text style={styles.small}>{t('checkout.estimatedNote')}</Text> : null}
+      <Text style={styles.small}>{t('checkout.paymentNote')}</Text>
+    </View>
+  );
+
+  const errorLine = error ? (
+    <FadeInUp distance={4} duration={200}>
+      <Text style={styles.error}>{error}</Text>
+    </FadeInUp>
+  ) : null;
+  const confirm = <Button label={busy ? t('checkout.placing') : t('checkout.place')} onPress={submit} disabled={!canPlace} style={desktop ? undefined : styles.flex} />;
+
+  if (desktop) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <ScrollView contentContainerStyle={[styles.content, styles.contentWide]} keyboardShouldPersistTaps="handled">
+          <View style={styles.inner}>
+            {header}
+            <View style={styles.desktopRow}>
+              <View style={styles.flex}>{form}</View>
+              <FadeInUp axis="start" distance={24} delay={120} style={[styles.aside, sticky]}>
+                {summary}
+                {errorLine}
+                {confirm}
+              </FadeInUp>
+            </View>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.column}>
-          <BackButton fallback="/cart" />
-          <Text style={styles.title}>{t('checkout.title')}</Text>
-          {!options && !error ? <ActivityIndicator color={colors.navy} /> : null}
-          {options ? (
-            <>
-              <Text style={styles.label}>{t('checkout.fulfillment')}</Text>
-              <View style={styles.row}>
-                <Chip label={t('checkout.delivery')} selected={fulfillment === 'delivery'} onPress={() => setFulfillment('delivery')} />
-                <Chip label={t('checkout.pickup')} selected={fulfillment === 'pickup'} onPress={() => setFulfillment('pickup')} />
-              </View>
-
-              {fulfillment === 'delivery' ? (
-                <>
-                  <Text style={styles.label}>{t('checkout.address')}</Text>
-                  {addresses.length === 0 ? <Text style={styles.muted}>{t('checkout.noAddress')}</Text> : null}
-                  {addresses.map((a) => (
-                    <Chip key={a.id} label={[a.label, a.city, a.street].filter(Boolean).join('، ')} selected={a.id === addressId} onPress={() => setAddressId(a.id)} />
-                  ))}
-                  <Button variant="secondary" label={t('checkout.addAddress')} onPress={() => router.push('/addresses')} />
-                </>
-              ) : (
-                <>
-                  <Text style={styles.label}>{t('checkout.branch')}</Text>
-                  {options.branches.map((b) => (
-                    <Chip key={b.id} label={[b.name, b.city].filter(Boolean).join('، ')} selected={b.id === branchId} onPress={() => setBranchId(b.id)} />
-                  ))}
-                </>
-              )}
-
-              <Text style={styles.label}>{t('checkout.payment')}</Text>
-              {methods.map((m) => (
-                <Chip key={m.key} label={m.deposit_percent > 0 ? `${m.name} (${t('checkout.deposit', { percent: m.deposit_percent })})` : m.name} selected={m.key === chosen?.key} onPress={() => setMethod(m.key)} />
-              ))}
-
-              <Field label={t('checkout.notes')} value={notes} onChangeText={setNotes} maxLength={500} multiline />
-
-              {currency ? (
-                <View style={styles.totalBox}>
-                  <View style={styles.totalRow}>
-                    <Text style={styles.label}>{t('checkout.total')}</Text>
-                    <Text style={styles.title}>{formatPrice(total, currency)}</Text>
-                  </View>
-                  {estimated ? <Text style={styles.muted}>{t('checkout.estimatedNote')}</Text> : null}
-                  <Text style={styles.muted}>{t('checkout.paymentNote')}</Text>
-                </View>
-              ) : null}
-            </>
-          ) : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <Button label={busy ? t('checkout.placing') : t('checkout.place')} onPress={submit} disabled={!canPlace} />
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <ScrollView contentContainerStyle={[styles.content, styles.contentPhone]} keyboardShouldPersistTaps="handled">
+        <View style={styles.inner}>
+          {header}
+          {form}
+          <FadeInUp delay={300}>{summary}</FadeInUp>
         </View>
       </ScrollView>
+      <View style={styles.bottomBar}>
+        {errorLine}
+        <View style={styles.barRow}>
+          <View>
+            <Text style={styles.small}>{t('checkout.total')}</Text>
+            <Text style={styles.total}>{totalValue}</Text>
+          </View>
+          {confirm}
+        </View>
+      </View>
     </SafeAreaView>
+  );
+}
+
+function Section({ title, delay, children }: { title: string; delay: number; children: ReactNode }) {
+  return (
+    <FadeInUp delay={delay} style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </FadeInUp>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 20, alignItems: 'center' },
-  column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, gap: 14, padding: 4 },
-  title: { fontSize: 22, fontWeight: '700', color: colors.navy, textAlign: 'auto' },
-  label: { fontSize: 15, fontWeight: '600', color: colors.navy, textAlign: 'auto' },
-  muted: { fontSize: 14, color: colors.muted, textAlign: 'auto' },
-  error: { fontSize: 14, color: colors.danger },
-  row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  totalBox: { gap: 6, padding: 16, borderRadius: 12, backgroundColor: colors.surface },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 },
+  contentWide: { paddingHorizontal: 24, paddingTop: 24 },
+  // Room for the sticky bottom bar.
+  contentPhone: { paddingBottom: 150 },
+  inner: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', gap: 16 },
+  loader: { alignItems: 'center', gap: 8, paddingVertical: 60 },
+  muted: { fontSize: 14, color: colors.muted, textAlign: 'center' },
+  small: { fontSize: 13, color: colors.muted },
+  error: { fontSize: 14, color: colors.danger, textAlign: 'center' },
+  form: { gap: 24 },
+  section: { gap: 12 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.navy },
+  cards: { gap: 10 },
+  cardsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  half: { width: '48.8%' },
+  full: { width: '100%' },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.foreground },
+  tag: { alignSelf: 'flex-start', marginTop: 4, fontSize: 12, color: colors.navy, backgroundColor: colors.surface, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  addCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, minHeight: 72 },
+  addIcon: { width: 52, height: 52, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  addText: { fontSize: 15, fontWeight: '500', color: colors.navy },
+  notes: { minHeight: 88, paddingTop: 12, textAlignVertical: 'top' },
+  summary: { gap: 12, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
+  summaryHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  thumb: { width: 56, height: 44, borderRadius: 10, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  thumbImage: { width: 50, height: 34 },
+  lineName: { fontSize: 14, fontWeight: '600', color: colors.foreground },
+  linePrice: { fontSize: 14, fontWeight: '600', color: colors.navy },
+  divider: { height: 1, backgroundColor: colors.border },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  total: { fontSize: 20, fontWeight: '700', color: colors.navy },
+  desktopRow: { flexDirection: 'row', gap: 32, alignItems: 'flex-start' },
+  aside: { width: 380, gap: 12 },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    gap: 8,
+    backgroundColor: colors.background,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    shadowColor: colors.navy,
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 8,
+  },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
 });

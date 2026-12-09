@@ -17,9 +17,11 @@ class NotificationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $customer = $this->customer($request);
+        // `per_page=0` returns only `meta.unread` (a cheap badge count); the list never exceeds 50.
+        $limit = min(max($request->integer('per_page', 50), 0), 50);
 
         return response()->json([
-            'data' => $customer->notifications()->latest()->limit(50)->get()->map(fn (DatabaseNotification $n): array => [
+            'data' => $customer->notifications()->latest()->limit($limit)->get()->map(fn (DatabaseNotification $n): array => [
                 'id' => $n->id,
                 'title' => $n->data['title'],
                 'body' => $n->data['body'],

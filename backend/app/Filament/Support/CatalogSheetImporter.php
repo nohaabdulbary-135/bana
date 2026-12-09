@@ -46,10 +46,18 @@ class CatalogSheetImporter
      *
      * @return array{type: string, changes: list<array<string, mixed>>, failures: list<array{row: int, reason: string}>, created: int, updated: int, unchanged: int}
      */
-    public function analyze(string $type, string $path, string $extension): array
+    public function analyze(string $type, string $path, string $extension, ?User $user = null): array
     {
-        $rows = $this->readRows($path, $extension);
         $plan = ['type' => $type, 'changes' => [], 'failures' => [], 'created' => 0, 'updated' => 0, 'unchanged' => 0];
+
+        // Prices are catalog data: importing them needs the same permission as editing them by hand.
+        if ($type === 'prices' && $user !== null && ! $user->hasPermission('catalog.manage')) {
+            $plan['failures'][] = ['row' => 1, 'reason' => 'لا تملك صلاحية تعديل الأسعار.'];
+
+            return $plan;
+        }
+
+        $rows = $this->readRows($path, $extension);
 
         $header = array_shift($rows);
         $columns = $this->mapColumns($header ?? []);
@@ -63,7 +71,7 @@ class CatalogSheetImporter
         }
 
         return $type === 'stock'
-            ? $this->analyzeStock($plan, $rows, $columns)
+            ? $this->analyzeStock($plan, $rows, $columns, $user?->restrictedBranchId())
             : $this->analyzePrices($plan, $rows, $columns);
     }
 
@@ -104,9 +112,10 @@ class CatalogSheetImporter
     }
 
     /**
-     * An .xlsx the admin can fill in and upload back: every variant (× every active branch for stock) with today's values.
+     * An .xlsx the admin can fill in and upload back: every variant (× every active branch for stock, or only the
+     * user's own branch when they are restricted to one) with today's values.
      */
-    public function writeTemplate(string $type, string $path): void
+    public function writeTemplate(string $type, string $path, ?User $user = null): void
     {
         $writer = new XlsxWriter;
         $writer->openToFile($path);
@@ -114,7 +123,8 @@ class CatalogSheetImporter
         $variants = ProductVariant::query()->with('product')->orderBy('product_id')->orderBy('sort_order')->get();
 
         if ($type === 'stock') {
-            $branches = Branch::active()->orderBy('sort_order')->get();
+            $restrictedBranchId = $user?->restrictedBranchId();
+            $branches = Branch::active()->when($restrictedBranchId !== null, fn ($query) => $query->whereKey($restrictedBranchId))->orderBy('sort_order')->get();
             $held = BranchStock::query()->get()->keyBy(fn (BranchStock $stock): string => "{$stock->product_variant_id}:{$stock->branch_id}");
 
             $writer->addRow(Row::fromValues(['sku', 'الفرع', 'الكمية', 'المنتج', 'اللون']));
@@ -148,7 +158,7 @@ class CatalogSheetImporter
      * @param  array<string, int>  $columns
      * @return array{type: string, changes: list<array<string, mixed>>, failures: list<array{row: int, reason: string}>, created: int, updated: int, unchanged: int}
      */
-    private function analyzeStock(array $plan, array $rows, array $columns): array
+    private function analyzeStock(array $plan, array $rows, array $columns, ?int $restrictedBranchId = null): array
     {
         $variants = ProductVariant::query()->get(['id', 'sku'])->keyBy(fn (ProductVariant $variant): string => $this->key($variant->sku));
         $branches = Branch::query()->get(['id', 'name'])->keyBy(fn (Branch $branch): string => $this->key($branch->name));
@@ -166,6 +176,7 @@ class CatalogSheetImporter
             $reason = match (true) {
                 $variant === null => "الصنف «{$sku}» غير موجود",
                 $branch === null => "الفرع «{$branchName}» غير موجود",
+                $restrictedBranchId !== null && $branch->id !== $restrictedBranchId => "لا يمكنك تعديل مخزون الفرع «{$branchName}»",
                 $quantity === null || $quantity < 0 => 'الكمية يجب أن تكون عددًا صحيحًا من صفر فأكثر',
                 isset($seen["{$variant->id}:{$branch->id}"]) => 'الصنف مكرر لنفس الفرع في الملف',
                 default => null,

@@ -23,6 +23,7 @@ class AuditLog extends Model
         'prescription.assigned' => 'أسند وصفة',
         'prescription.approved' => 'اعتمد وصفة',
         'prescription.rejected' => 'رفض وصفة',
+        'order.prescription_viewed' => 'اطّلع على وصفة في طلب',
     ];
 
     /**

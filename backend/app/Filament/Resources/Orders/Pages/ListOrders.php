@@ -10,6 +10,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Support\Str;
 
 class ListOrders extends ListRecords
 {
@@ -42,7 +43,7 @@ class ListOrders extends ListRecords
                     ->whereDate('created_at', '<=', $data['to'])
                     ->when($data['statuses'] ?? [], fn ($q, array $statuses) => $q->whereIn('status', $statuses));
 
-                $path = tempnam(sys_get_temp_dir(), 'bana-orders-').'.xlsx';
+                $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'bana-orders-'.Str::uuid().'.xlsx';
                 $rows = app(OrdersExporter::class)->write($query, $path);
 
                 if ($rows === 0) {

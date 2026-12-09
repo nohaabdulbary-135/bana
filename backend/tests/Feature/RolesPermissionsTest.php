@@ -4,6 +4,7 @@ use App\Filament\Resources\BranchStocks\Pages\ListBranchStocks;
 use App\Filament\Resources\Roles\Pages\CreateRole;
 use App\Filament\Resources\Roles\Pages\EditRole;
 use App\Filament\Resources\Users\Pages\CreateUser;
+use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\Branch;
 use App\Models\BranchStock;
@@ -115,4 +116,32 @@ it('refuses to delete a role that still has staff', function () {
     User::factory()->withRole('content_manager')->create();
 
     Livewire::test(EditRole::class, ['record' => $role->getKey()])->assertActionHidden('delete');
+});
+
+it('lets only a super user assign the super role', function () {
+    Role::where('key', 'content_manager')->update(['permissions' => ['users.manage']]);
+    $admin = User::factory()->withRole('content_manager')->create();
+    $super = Role::where('key', 'general_manager')->first();
+    $content = Role::where('key', 'content_manager')->first();
+    $this->actingAs($admin);
+
+    Livewire::test(CreateUser::class)
+        ->assertFormFieldExists('role_id', fn ($field): bool => ! array_key_exists($super->id, $field->getOptions()) && array_key_exists($content->id, $field->getOptions()))
+        ->fillForm(['name' => 'متسلل', 'email' => 'x@example.com', 'password' => 'secret-pass-1', 'role_id' => $super->id, 'is_active' => true])
+        ->call('create')
+        ->assertHasFormErrors(['role_id']);
+
+    Livewire::test(EditUser::class, ['record' => $admin->getKey()])
+        ->fillForm(['role_id' => $super->id])
+        ->call('save')
+        ->assertHasFormErrors(['role_id']);
+
+    expect(User::where('email', 'x@example.com')->exists())->toBeFalse()
+        ->and($admin->fresh()->role_id)->toBe($content->id);
+
+    $this->actingAs(User::factory()->create());
+    Livewire::test(CreateUser::class)
+        ->fillForm(['name' => 'مدير', 'email' => 'gm@example.com', 'password' => 'secret-pass-1', 'role_id' => $super->id, 'is_active' => true])
+        ->call('create')
+        ->assertHasNoFormErrors();
 });

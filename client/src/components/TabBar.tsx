@@ -1,4 +1,4 @@
-import type { Tabs } from 'expo-router';
+import { router, type Tabs } from 'expo-router';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -58,7 +58,7 @@ export default function TabBar({ state, descriptors, navigateToTab, insets }: Ta
         </View>
         <View style={styles.topItems}>{items}</View>
         <View style={styles.actions}>
-          <PressableScale style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('home.notifications')}>
+          <PressableScale style={styles.iconBtn} onPress={() => router.push('/notifications')} accessibilityRole="button" accessibilityLabel={t('home.notifications')}>
             <BellIcon size={20} />
           </PressableScale>
           {cart && (

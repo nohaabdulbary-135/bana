@@ -1,9 +1,11 @@
 <?php
 
+use App\Filament\Resources\Conversations\Pages\ViewConversation;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Filament\Resources\Prescriptions\Pages\ViewPrescription;
 use App\Models\Branch;
 use App\Models\BranchStock;
+use App\Models\Conversation;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Prescription;
@@ -13,6 +15,7 @@ use App\Models\User;
 use App\Notifications\PrescriptionReviewedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
@@ -95,4 +98,47 @@ it('does not break the action when the push service is down', function () {
     $this->customer->notify(new PrescriptionReviewedNotification(Prescription::factory()->create(['customer_id' => $this->customer->id, 'status' => 'approved'])));
 
     expect($this->customer->notifications()->count())->toBe(1);
+});
+
+it('returns only the unread count with per_page=0 and caps the list', function () {
+    foreach (range(1, 3) as $_) {
+        $this->customer->notify(new PrescriptionReviewedNotification(Prescription::factory()->create(['customer_id' => $this->customer->id, 'status' => 'approved'])));
+    }
+    $this->actingAs($this->customer, 'customer');
+
+    $this->getJson('/api/v1/me/notifications?per_page=0')->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('meta.unread', 3);
+    $this->getJson('/api/v1/me/notifications?per_page=1')->assertJsonCount(1, 'data')->assertJsonPath('meta.unread', 3);
+    $this->getJson('/api/v1/me/notifications')->assertJsonCount(3, 'data');
+});
+
+it('tells the app which chat thread a reply belongs to, without the message text', function () {
+    $conversation = Conversation::create(['customer_id' => $this->customer->id, 'topic' => 'doctor']);
+    $conversation->messages()->create(['sender' => 'customer', 'body' => 'سؤال']);
+
+    $page = Livewire::actingAs(User::factory()->create(), 'web')->test(ViewConversation::class, ['record' => $conversation->id]);
+    $page->callAction('reply', ['body' => 'نص طبي خاص']);
+
+    $technician = Conversation::create(['customer_id' => $this->customer->id, 'topic' => 'technician']);
+    Livewire::actingAs(User::factory()->create(), 'web')->test(ViewConversation::class, ['record' => $technician->id])->callAction('reply', ['body' => 'رد الفني']);
+
+    $response = $this->actingAs($this->customer, 'customer')->getJson('/api/v1/me/notifications')->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonFragment(['data' => ['type' => 'chat', 'topic' => 'doctor']])
+        ->assertJsonFragment(['data' => ['type' => 'chat', 'topic' => 'technician']]);
+    expect($response->getContent())->not->toContain('نص طبي خاص');
+});
+
+it('forgets push tokens that Expo reports as no longer registered', function () {
+    // Replace the beforeEach stub: the first matching fake wins.
+    Http::swap(new Factory);
+    Http::fake(['exp.host/*' => Http::response(['data' => [
+        ['status' => 'ok', 'id' => 'a'],
+        ['status' => 'error', 'message' => 'gone', 'details' => ['error' => 'DeviceNotRegistered']],
+    ]])]);
+    $this->customer->pushTokens()->create(['token' => 'ExponentPushToken[alive]']);
+    $this->customer->pushTokens()->create(['token' => 'ExponentPushToken[gone]']);
+
+    $this->customer->notify(new PrescriptionReviewedNotification(Prescription::factory()->create(['customer_id' => $this->customer->id, 'status' => 'approved'])));
+
+    expect($this->customer->pushTokens()->pluck('token')->all())->toBe(['ExponentPushToken[alive]']);
 });

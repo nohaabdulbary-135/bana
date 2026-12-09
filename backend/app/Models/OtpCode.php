@@ -39,11 +39,6 @@ class OtpCode extends Model
         $query->whereNull('consumed_at')->where('expires_at', '>', now());
     }
 
-    public function isLocked(): bool
-    {
-        return $this->locked_until !== null && $this->locked_until->isFuture();
-    }
-
     /**
      * @return array<string, string>
      */

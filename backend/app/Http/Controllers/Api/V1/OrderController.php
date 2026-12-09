@@ -67,12 +67,11 @@ class OrderController extends Controller
     {
         $order = $this->customer($request)->orders()->where('number', $number)->firstOrFail();
 
-        abort_unless($order->isCancellableByCustomer(), 422, 'لا يمكن إلغاء الطلب بعد تأكيده، تواصل معنا.');
+        $cancelled = $placer->transition($order, 'cancelled', fn (Order $fresh): bool => $fresh->isCancellableByCustomer());
 
-        $order->update(['status' => 'cancelled', 'cancelled_at' => now()]);
-        $placer->release($order, consume: false);
+        abort_if($cancelled === null, 422, 'لا يمكن إلغاء الطلب بعد تأكيده، تواصل معنا.');
 
-        return response()->json(['data' => (new OrderResource($order->load(['branch', 'items'])))->resolve($request)]);
+        return response()->json(['data' => (new OrderResource($cancelled->load(['branch', 'items'])))->resolve($request)]);
     }
 
     private function customer(Request $request): Customer
