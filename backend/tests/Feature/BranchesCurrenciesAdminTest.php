@@ -12,6 +12,9 @@ use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
 
+// The migrations seed SAR as the starting base currency; these tests start from an empty table.
+beforeEach(fn () => Currency::query()->delete());
+
 it('lists branches and currencies in the admin panel', function () {
     $this->actingAs(User::factory()->create());
     $branch = Branch::factory()->create();
@@ -70,4 +73,17 @@ it('serves the base currency to the app', function () {
 
     $this->getJson('/api/v1/home')->assertOk()->assertJsonPath('data.currency', ['code' => 'SAR', 'decimals' => 2]);
     $this->getJson('/api/v1/lenses')->assertOk()->assertJsonPath('data.currency', ['code' => 'SAR', 'decimals' => 2]);
+});
+
+it('seeds Saudi riyal as the base currency only when none exists', function () {
+    $migration = require database_path('migrations/2026_12_10_000006_seed_default_currency.php');
+
+    $migration->up();
+    expect(Currency::base())->toBe(['code' => 'SAR', 'decimals' => 2])
+        ->and(Currency::where('code', 'SAR')->first())->is_base->toBeTrue();
+
+    Currency::query()->delete();
+    Currency::factory()->base()->create(['code' => 'USD']);
+    $migration->up();
+    expect(Currency::where('code', 'SAR')->exists())->toBeFalse()->and(Currency::base()['code'])->toBe('USD');
 });

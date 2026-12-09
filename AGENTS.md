@@ -60,7 +60,7 @@ php artisan serve                # خادم التطوير (اللوحة: /admin
 vendor/bin/pest                  # الاختبارات — إلزامي
 vendor/bin/pint                  # تنسيق الكود — إلزامي (CI يشغّل pint --test)
 composer audit                   # ثغرات المكتبات
-php artisan make:filament-user   # إنشاء حساب للوحة التحكم
+php artisan bana:create-admin    # إنشاء حساب للوحة التحكم بدور (لا تستخدم make:filament-user: ينتج حسابًا بلا دور لا يدخل اللوحة)
 ```
 
 محليًا SQLite افتراضيًا (أو MySQL حق WAMP)، والاختبارات في CI على MariaDB 10.6 مثل السيرفر.

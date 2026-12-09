@@ -5,7 +5,6 @@ namespace App\Http\Resources;
 use App\Models\ProductVariant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * @mixin ProductVariant
@@ -22,7 +21,7 @@ class ProductVariantResource extends JsonResource
             'sku' => $this->sku,
             'color_name' => $this->color_name,
             'color_hex' => $this->color_hex,
-            'image_url' => $this->image_path ? Storage::disk('public')->url($this->image_path) : null,
+            'image_url' => PublicFileUrl::for($this->image_path),
             'price' => $this->price,
             'compare_at_price' => $this->compare_at_price,
             // True when active branches hold at least one unit (stock_total comes from Product::withCardRelations).
