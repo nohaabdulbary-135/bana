@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LensQuoteRequest;
+use App\Models\Currency;
 use App\Models\LensAddon;
 use App\Models\LensPrice;
 use App\Models\LensType;
@@ -20,7 +21,7 @@ class LensController extends Controller
         $addons = LensAddon::active()->orderBy('sort_order')->get();
 
         return response()->json(['data' => [
-            'currency' => config('bana.currency'),
+            'currency' => Currency::base(),
             'types' => $types->map(fn (LensType $type): array => [
                 'id' => $type->id,
                 'name' => $type->name,

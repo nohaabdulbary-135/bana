@@ -75,7 +75,10 @@ class Product extends Model
         $query->with([
             'brand',
             'categories' => fn ($categories) => $categories->active(),
-            'variants' => fn (HasMany $variants) => $variants->where('is_active', true),
+            'variants' => fn (HasMany $variants) => $variants->where('is_active', true)->withSum(
+                ['stocks as stock_total' => fn (Builder $stock) => $stock->whereHas('branch', fn (Builder $branch) => $branch->active())],
+                'quantity',
+            ),
         ]);
     }
 
