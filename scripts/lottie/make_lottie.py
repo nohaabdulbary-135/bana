@@ -373,6 +373,53 @@ def tab_account():
     return tab_comp("tab-account", op, [layer(1, [spark], op), layer(2, [head, shoulders], op)])
 
 
+# ── Store flow (lens configurator + cart) ─────────────────────────────────────────
+
+def cart_success():
+    """Played once after "add to cart": ring draws, teal check strokes in, a pop and sparkles; holds on the check."""
+    op = 60
+    ring = group(ellipse(60, 60, 84), trim(anim((0, 0), (16, 100))), stroke(NAVY, 6))
+    check = group(line((40, 61), (54, 75), (82, 46)), trim(anim((14, 0), (28, 100))), stroke(TEAL, 8))
+    pop = anim((0, [100, 100]), (28, [100, 100]), (32, [110, 110]), (38, [100, 100]))
+    body = group(ring, check, transform=tr(p=(60, 60), a=(60, 60), s=pop))
+    sparkles = []
+    for x, y, r, o in [(18, 26, 7, 28), (102, 22, 9, 30), (106, 96, 6, 33), (16, 92, 8, 31)]:
+        s = anim((0, [0, 0]), (o, [0, 0]), (o + 8, [100, 100]), (o + 18, [0, 0]))
+        sparkles.append(group(star(r), fill(TEAL), transform=tr(p=(x, y), s=s, r=anim((o, 0), (o + 18, 45)))))
+    return comp("cart-success", 120, 120, op, [layer(1, sparkles, op), layer(2, [body], op)])
+
+
+def eye_rx():
+    """Prescription step: an eye glances right and left, blinks, then a teal sparkle."""
+    op = 96
+    almond = path([(10, 40, (20, 22), (20, -22)), (86, 40, (-20, -22), (-20, 22))], closed=True)
+    look = anim((0, [48, 41]), (16, [48, 41]), (26, [41, 41]), (40, [41, 41]), (50, [55, 41]), (62, [55, 41]), (72, [48, 41]))
+    iris = group(group(ellipse(0, 0, 26), fill(TEAL)), group(ellipse(0, 0, 10), fill(NAVY)),
+                 group(ellipse(4, -4, 4), fill(WHITE)))
+    iris["it"][-1]["p"] = look
+    blink = anim((0, [100, 100]), (76, [100, 100]), (80, [100, 6]), (84, [100, 100]))
+    eye = group(iris, group(almond, stroke(NAVY, 5)), transform=tr(p=(48, 40), a=(48, 40), s=blink))
+    s = anim((0, [0, 0]), (84, [0, 0]), (89, [110, 110]), (95, [0, 0]))
+    spark = group(star(7), fill(TEAL), transform=tr(p=(84, 14), s=s, r=anim((84, 0), (95, 45))))
+    return comp("eye-rx", 96, 80, op, [layer(1, [spark], op), layer(2, [eye], op)])
+
+
+def lens_layers():
+    """Lens step headers: coating layers drop into the lens one by one, a glint sweeps, then they lift away (loops)."""
+    op = 96
+    lens = group(rect(60, 42, 76, 54, 20), stroke(NAVY, 5))
+    layers = []
+    for n in range(3):
+        d = n * 10
+        g = group(rect(0, 0, 76 - 14 * n, 54 - 10 * n, 20 - 3 * n), fill(TEAL, st(30)),
+                  transform=tr(o=anim((0, 0), (d + 4, 0), (d + 12, 100), (78, 100), (88, 0))))
+        g["it"][-1]["p"] = anim((d, [60, 4]), (d + 14, [60, 42]), (op, [60, 42]))
+        layers.append(g)
+    glint = group(path([(36, 34, Z, (2, -9)), (50, 24, (-9, 1), Z)]), trim(anim((40, 0), (50, 100))), stroke(WHITE, 4),
+                  transform=tr(o=anim((40, 100), (70, 100), (78, 0))))
+    return comp("lens-layers", 120, 80, op, [layer(1, [glint], op), layer(2, layers, op), layer(3, [lens], op)])
+
+
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 builders = [
@@ -380,6 +427,7 @@ builders = [
     ("heart-pop", heart_pop), ("banner-sparkles", banner_sparkles), ("scan-prescription", scan_prescription),
     ("chat-typing", chat_typing), ("truck-drive", truck_drive), ("coming-soon", coming_soon),
     ("tab-home", tab_home), ("tab-store", tab_store), ("tab-cart", tab_cart), ("tab-orders", tab_orders), ("tab-account", tab_account),
+    ("cart-success", cart_success), ("eye-rx", eye_rx), ("lens-layers", lens_layers),
 ]
 for name, build in builders:
     data = build()

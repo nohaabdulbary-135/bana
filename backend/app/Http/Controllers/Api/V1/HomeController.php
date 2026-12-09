@@ -10,7 +10,6 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,15 +22,11 @@ class HomeController extends Controller
 
     public function __invoke(Request $request): JsonResponse
     {
-        $activeProducts = fn (Builder $query) => $query->active()->whereHas('variants', fn (Builder $variant) => $variant->where('is_active', true));
+        $activeProducts = fn (Builder $query) => $query->listable();
 
         $newArrivals = Product::query()
-            ->tap($activeProducts)
-            ->with([
-                'brand',
-                'categories' => fn ($query) => $query->active(),
-                'variants' => fn (HasMany $query) => $query->where('is_active', true),
-            ])
+            ->listable()
+            ->withCardRelations()
             ->latest()
             ->limit(self::NEW_ARRIVALS_LIMIT)
             ->get();

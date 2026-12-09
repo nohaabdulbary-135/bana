@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Animated, Easing, Platform, StyleSheet, View } from "react-native";
@@ -51,6 +52,7 @@ export default function ProductCard({
     <View style={styles.wrap}>
       <PressableScale
         style={styles.card}
+        onPress={() => router.push({ pathname: "/product/[slug]", params: { slug: product.slug } })}
         accessibilityRole="button"
         accessibilityLabel={product.name}
       >

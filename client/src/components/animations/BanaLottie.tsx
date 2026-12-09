@@ -60,6 +60,9 @@ const animations = {
   tabCart: { source: require('../../../assets/lottie/tab-cart.json'), loop: false, ratio: 1 },
   tabOrders: { source: require('../../../assets/lottie/tab-orders.json'), loop: false, ratio: 1 },
   tabAccount: { source: require('../../../assets/lottie/tab-account.json'), loop: false, ratio: 1 },
+  cartSuccess: { source: require('../../../assets/lottie/cart-success.json'), loop: false, ratio: 1 },
+  eyeRx: { source: require('../../../assets/lottie/eye-rx.json'), loop: true, ratio: 96 / 80 },
+  lensLayers: { source: require('../../../assets/lottie/lens-layers.json'), loop: true, ratio: 1.5 },
 } as const;
 
 type Name = keyof typeof animations;
@@ -151,14 +154,17 @@ const tabAnimations: Record<string, Name> = { index: 'tabHome', store: 'tabStore
  * Tab bar icon: plays its activation animation once each time the tab becomes active.
  * First and last frames are the resting icon, so idle = frame 0 (dimmed when inactive).
  * Remounts per activation because the web player can't seek without playing.
+ * Playback starts a beat after activation: the tab switch itself can block the main thread, and the
+ * time-based player would otherwise skip straight to the end (seen as "only animates the 2nd time").
  */
 export function TabLottie({ route, focused, size = 28, fallback }: { route: string; focused: boolean; size?: number; fallback: ReactNode }) {
   const [plays, setPlays] = useState(0);
-  const [wasFocused, setWasFocused] = useState(focused);
-  if (focused !== wasFocused) {
-    setWasFocused(focused);
-    if (focused) setPlays(plays + 1);
-  }
+
+  useEffect(() => {
+    if (!focused) return;
+    const timer = setTimeout(() => setPlays((n) => n + 1), 120);
+    return () => clearTimeout(timer);
+  }, [focused]);
 
   const source = tabAnimations[route];
   if (!source) return fallback;
@@ -183,3 +189,6 @@ export const ScanPrescription = ({ size = 28 }: IconAnimationProps) => <BanaLott
 export const ChatTyping = ({ size = 28 }: IconAnimationProps) => <BanaLottie source="chatTyping" size={size} />;
 export const TruckDrive = ({ size = 28 }: IconAnimationProps) => <BanaLottie source="truckDrive" size={size} />;
 export const ComingSoonAnim = ({ size = 200 }: IconAnimationProps) => <BanaLottie source="comingSoon" size={size} />;
+export const CartSuccess = ({ size = 140 }: IconAnimationProps) => <BanaLottie source="cartSuccess" size={size} />;
+export const EyeRx = ({ size = 72 }: IconAnimationProps) => <BanaLottie source="eyeRx" size={size} />;
+export const LensLayers = ({ size = 72 }: IconAnimationProps) => <BanaLottie source="lensLayers" size={size} />;

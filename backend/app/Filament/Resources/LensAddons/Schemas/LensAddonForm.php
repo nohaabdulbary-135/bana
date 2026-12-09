@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Filament\Resources\LensAddons\Schemas;
+
+use App\Filament\Support\MoneyField;
+use App\Filament\Support\SlugField;
+use App\Models\LensAddon;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+
+class LensAddonForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('بيانات الإضافة')
+                    ->columns(2)
+                    ->schema([
+                        SlugField::source('name')->label('الاسم')->required()->maxLength(255),
+                        SlugField::slug(),
+                        Select::make('group')
+                            ->label('المجموعة')
+                            ->helperText('الطبقات يختار العميل منها أكثر من وحدة، والباقي وحدة بس.')
+                            ->options(LensAddon::GROUPS)
+                            ->in(array_keys(LensAddon::GROUPS))
+                            ->required(),
+                        MoneyField::make('price', 'السعر')->required()->default(0),
+                        TextInput::make('sort_order')
+                            ->label('الترتيب')
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(0)
+                            ->required(),
+                        Toggle::make('is_active')
+                            ->label('مفعّلة')
+                            ->default(true)
+                            ->inline(false),
+                        Textarea::make('description')
+                            ->label('الوصف للعميل')
+                            ->rows(2)
+                            ->columnSpanFull(),
+                    ]),
+            ]);
+    }
+}

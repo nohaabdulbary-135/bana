@@ -81,7 +81,7 @@ class CatalogSeeder extends Seeder
 
         $categories = collect(self::CATEGORIES)->map(fn (array $category, string $slug): Category => Category::updateOrCreate(
             ['slug' => $slug],
-            ['name' => $category['name'], 'sort_order' => $category['sort']],
+            ['name' => $category['name'], 'icon' => $slug, 'sort_order' => $category['sort']],
         ));
 
         foreach (self::PRODUCTS as $data) {

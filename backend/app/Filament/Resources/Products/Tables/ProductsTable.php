@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Filament\Resources\Products\Tables;
+
+use App\Filament\Resources\Products\Schemas\ProductForm;
+use App\Models\Product;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+class ProductsTable
+{
+    public static function configure(Table $table): Table
+    {
+        $factor = 10 ** config('bana.currency.decimals');
+
+        return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['variants', 'categories']))
+            ->defaultSort('created_at', 'desc')
+            ->columns([
+                ImageColumn::make('variants.image_path')
+                    ->label('الصور')
+                    ->disk('public')
+                    ->stacked()
+                    ->limit(3),
+                TextColumn::make('name')
+                    ->label('الاسم')
+                    ->description(fn (Product $record): string => ProductForm::SHAPES[$record->shape] ?? '')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('brand.name')
+                    ->label('الماركة')
+                    ->sortable(),
+                TextColumn::make('categories.name')
+                    ->label('الفئات')
+                    ->badge(),
+                TextColumn::make('price')
+                    ->label('يبدأ من')
+                    ->state(fn (Product $record): ?int => $record->variants->min('price'))
+                    ->formatStateUsing(fn (?int $state): string => $state === null ? '—' : number_format($state / $factor).' '.config('bana.currency.code')),
+                TextColumn::make('variants_count')
+                    ->label('الألوان')
+                    ->counts('variants'),
+                ToggleColumn::make('is_new')->label('جديد'),
+                ToggleColumn::make('is_bestseller')->label('عليه طلب'),
+                ToggleColumn::make('is_active')->label('مفعّل'),
+            ])
+            ->filters([
+                SelectFilter::make('brand')->label('الماركة')->relationship('brand', 'name'),
+                SelectFilter::make('categories')->label('الفئة')->relationship('categories', 'name'),
+                TernaryFilter::make('is_active')->label('مفعّل'),
+            ])
+            ->recordActions([
+                EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                ]),
+            ]);
+    }
+}
