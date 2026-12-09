@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import BotAssistant from '@/components/bot/BotAssistant';
-import { AccountIcon, CartIcon, HomeIcon, type IconProps, OrdersIcon, StoreIcon } from '@/components/icons';
+import { AccountIcon, CartIcon, HeartIcon, HomeIcon, type IconProps, OrdersIcon, StoreIcon } from '@/components/icons';
 import TabBar from '@/components/TabBar';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 
-const tabs: { name: string; title: 'home' | 'store' | 'cart' | 'orders' | 'account'; Icon: ComponentType<IconProps> }[] = [
+const tabs: { name: string; title: 'home' | 'store' | 'favorites' | 'cart' | 'orders' | 'account'; Icon: ComponentType<IconProps> }[] = [
   { name: 'index', title: 'home', Icon: HomeIcon },
   { name: 'store', title: 'store', Icon: StoreIcon },
+  { name: 'favorites', title: 'favorites', Icon: HeartIcon },
   { name: 'cart', title: 'cart', Icon: CartIcon },
   { name: 'orders', title: 'orders', Icon: OrdersIcon },
   { name: 'account', title: 'account', Icon: AccountIcon },

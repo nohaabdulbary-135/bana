@@ -15,18 +15,17 @@ import { colors } from '@/theme/colors';
 import BotMascot, { type BotAction } from './BotMascot';
 
 
-const PROMPTS = ['prescription', 'track', 'browse', 'technician'] as const;
+const PROMPTS = ['prescription', 'track', 'browse', 'technician', 'doctor'] as const;
 const FIRST_PROMPT_MS = 2500;
 const PROMPT_EVERY_MS = 8000;
 const TAB_BAR_HEIGHT = 72; // matches TabBar's bottom bar
 const useNative = Platform.OS !== 'web';
 
-// shortcut: prescription upload and technician chat screens don't exist yet; they land on the
-// orders/account placeholders until those screens are built.
-const CHIPS: { key: 'prescription' | 'track' | 'technician' | 'browse'; href: Href }[] = [
-  { key: 'prescription', href: '/orders' },
+const CHIPS: { key: 'prescription' | 'track' | 'technician' | 'doctor' | 'browse'; href: Href }[] = [
+  { key: 'prescription', href: { pathname: '/prescriptions', params: { new: '1' } } },
   { key: 'track', href: '/orders' },
-  { key: 'technician', href: '/chat' },
+  { key: 'technician', href: { pathname: '/chat', params: { with: 'technician' } } },
+  { key: 'doctor', href: { pathname: '/chat', params: { with: 'doctor' } } },
   { key: 'browse', href: '/store' },
 ];
 

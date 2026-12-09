@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -26,8 +26,10 @@ const hasValues = (f: Form) => f.right.sph.trim() !== '' && f.left.sph.trim() !=
 export default function PrescriptionsScreen() {
   const { t } = useTranslation();
   const { status } = useAuth();
+  const params = useLocalSearchParams<{ new?: string }>();
   const [items, setItems] = useState<Prescription[] | null>(null);
-  const [form, setForm] = useState<Form | null>(null);
+  // Arriving with ?new=1 (home button, lens step) opens the add form straight away, photo first.
+  const [form, setForm] = useState<Form | null>(params.new === '1' ? emptyForm : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -112,12 +114,12 @@ export default function PrescriptionsScreen() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
           {form ? (
             <View style={styles.gap}>
+              <Button label={form.image ? t('prescriptions.removeImage') : t('prescriptions.pickImage')} variant={form.image ? 'secondary' : 'primary'} onPress={form.image ? () => setForm({ ...form, image: null }) : pick} />
+              {form.image ? <Text style={styles.muted}>{t('prescriptions.imageChosen')}</Text> : <Text style={styles.muted}>{t('prescriptions.photoOrValues')}</Text>}
               <Field label={t('prescriptions.label')} value={form.label} onChangeText={(v) => setForm({ ...form, label: v })} />
               {eyeFields('right', form.right)}
               {eyeFields('left', form.left)}
               <Field label={t('prescriptions.pd')} value={form.pd} onChangeText={(v) => setForm({ ...form, pd: v })} keyboardType="numbers-and-punctuation" />
-              <Button variant="secondary" label={form.image ? t('prescriptions.removeImage') : t('prescriptions.pickImage')} onPress={form.image ? () => setForm({ ...form, image: null }) : pick} />
-              {form.image ? <Text style={styles.muted}>{t('prescriptions.imageChosen')}</Text> : null}
               <Text style={styles.muted}>{t('prescriptions.disclaimer')}</Text>
               <Button label={t('prescriptions.save')} onPress={save} disabled={busy} />
               <Button variant="secondary" label={t('addresses.cancel')} onPress={() => { setForm(null); setError(null); }} />

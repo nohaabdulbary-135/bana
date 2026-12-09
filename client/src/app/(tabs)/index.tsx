@@ -24,9 +24,10 @@ type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; ho
 const COLUMNS = { phone: 2, tablet: 3, desktop: 4 } as const;
 
 const quickActions = [
-  { key: 'uploadPrescription', Anim: ScanPrescription },
-  { key: 'talkToTechnician', Anim: ChatTyping },
-  { key: 'trackOrder', Anim: TruckDrive },
+  { key: 'uploadPrescription', Anim: ScanPrescription, open: () => router.push({ pathname: '/prescriptions', params: { new: '1' } }) },
+  { key: 'talkToTechnician', Anim: ChatTyping, open: () => router.push({ pathname: '/chat', params: { with: 'technician' } }) },
+  { key: 'talkToDoctor', Anim: ChatTyping, open: () => router.push({ pathname: '/chat', params: { with: 'doctor' } }) },
+  { key: 'trackOrder', Anim: TruckDrive, open: () => router.navigate('/orders') },
 ] as const;
 
 export default function HomeScreen() {
@@ -104,12 +105,14 @@ export default function HomeScreen() {
             </FadeInUp>
 
             <View style={[styles.heroArea, desktop && styles.heroRow]}>
-              <HeroBanner wide={desktop} delay={base + 280} style={desktop ? styles.heroDesktop : styles.heroPhone} />
+              {state.status !== 'loading' && (
+                <HeroBanner banner={state.status === 'ready' ? state.home.banner : null} wide={desktop} delay={base + 280} style={desktop ? styles.heroDesktop : styles.heroPhone} />
+              )}
 
               <View style={[styles.quick, desktop && styles.quickDesktop]}>
-                {quickActions.map(({ key, Anim }, i) => (
+                {quickActions.map(({ key, Anim, open }, i) => (
                   <FadeInUp key={key} delay={base + 360 + stagger(i, 80)} fromScale={0.85} style={[styles.quickCell, desktop && styles.quickCellDesktop]}>
-                    <PressableScale style={[styles.quickItem, desktop && styles.quickItemDesktop]} accessibilityRole="button">
+                    <PressableScale style={[styles.quickItem, desktop && styles.quickItemDesktop]} onPress={open} accessibilityRole="button">
                       <Anim size={28} />
                       <Text style={styles.quickText}>{t(`home.${key}`)}</Text>
                     </PressableScale>

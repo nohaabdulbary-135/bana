@@ -19,7 +19,7 @@ const PER_PAGE = 12;
 const SORTS: ProductSort[] = ['new', 'price_asc', 'price_desc'];
 const COLUMNS = { phone: 2, tablet: 3, desktop: 3 } as const;
 
-type Filters = { category: string | null; brand: string | null; shape: string | null; sort: ProductSort };
+type Filters = { category: string | null; brand: string | null; shape: string | null; sale: boolean; sort: ProductSort };
 /** `key` = the filters + search the list was loaded for; a list for other filters means "loading". */
 type List = { key: string; items: Product[]; page: number; lastPage: number; total: number };
 
@@ -29,10 +29,10 @@ export default function StoreScreen() {
   const { t } = useTranslation();
   const breakpoint = useBreakpoint();
   const desktop = breakpoint === 'desktop';
-  const params = useLocalSearchParams<{ category?: string; brand?: string }>();
+  const params = useLocalSearchParams<{ category?: string; brand?: string; sale?: string }>();
 
   const [meta, setMeta] = useState<Home | null>(null);
-  const [filters, setFilters] = useState<Filters>({ category: firstParam(params.category), brand: firstParam(params.brand), shape: null, sort: 'new' });
+  const [filters, setFilters] = useState<Filters>({ category: firstParam(params.category), brand: firstParam(params.brand), shape: null, sale: params.sale === '1', sort: 'new' });
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
   const [list, setList] = useState<List | null>(null);
@@ -42,11 +42,11 @@ export default function StoreScreen() {
   const [attempt, setAttempt] = useState(0);
 
   // Tabs stay mounted, so a deep link from home (category / brand) arrives as new params on this same screen.
-  const paramKey = `${params.category ?? ''}|${params.brand ?? ''}`;
+  const paramKey = `${params.category ?? ''}|${params.brand ?? ''}|${params.sale ?? ''}`;
   const [seenParams, setSeenParams] = useState(paramKey);
   if (paramKey !== seenParams) {
     setSeenParams(paramKey);
-    if (params.category || params.brand) setFilters((f) => ({ ...f, category: firstParam(params.category), brand: firstParam(params.brand) }));
+    if (params.category || params.brand || params.sale) setFilters((f) => ({ ...f, category: firstParam(params.category), brand: firstParam(params.brand), sale: params.sale === '1' }));
   }
 
   useEffect(() => {
@@ -63,7 +63,7 @@ export default function StoreScreen() {
   const key = JSON.stringify([filters, q]);
   const fetchPage = useCallback(
     (page: number) =>
-      getProducts({ category: filters.category ?? undefined, brand: filters.brand ?? undefined, shape: filters.shape ?? undefined, q, sort: filters.sort, page, per_page: PER_PAGE }),
+      getProducts({ category: filters.category ?? undefined, brand: filters.brand ?? undefined, shape: filters.shape ?? undefined, on_sale: filters.sale ? '1' : undefined, q, sort: filters.sort, page, per_page: PER_PAGE }),
     [filters, q],
   );
 
@@ -103,7 +103,7 @@ export default function StoreScreen() {
 
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
   const reset = () => {
-    setFilters({ category: null, brand: null, shape: null, sort: filters.sort });
+    setFilters({ category: null, brand: null, shape: null, sale: false, sort: filters.sort });
     setQuery('');
   };
   const retry = () => {
@@ -113,7 +113,8 @@ export default function StoreScreen() {
   };
   const nextSort = () => set({ sort: SORTS[(SORTS.indexOf(filters.sort) + 1) % SORTS.length] });
 
-  const categoryChips = meta
+  const saleChip = <Chip key="sale" label={t('store.onSale')} selected={filters.sale} onPress={() => set({ sale: !filters.sale })} />;
+  const categoryOnly = meta
     ? [{ slug: null, name: t('home.allCategories'), icon: 'all' as string | null }, ...meta.categories].map((c) => (
         <Chip
           key={c.slug ?? 'all'}
@@ -124,6 +125,8 @@ export default function StoreScreen() {
         />
       ))
     : [];
+  // The discount chip leads the row so an offer from home lands on a visibly selected filter.
+  const categoryChips = meta ? [saleChip, ...categoryOnly] : [];
   const brandChips = meta
     ? [{ slug: null, name: t('store.allBrands') }, ...meta.brands].map((b) => (
         <Chip key={b.slug ?? 'all'} label={b.name} selected={filters.brand === b.slug} onPress={() => set({ brand: b.slug })} />

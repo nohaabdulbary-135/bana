@@ -30,6 +30,17 @@ class OtpController extends Controller
             return response()->json(['message' => 'خدمة رمز التحقق غير مفعّلة حاليًا.'], 503);
         }
 
+        $exists = Customer::where('phone', $phone)->exists();
+        $intent = $request->validated('intent');
+
+        // The two forms in the app: a number with no account cannot "log in", and an existing one cannot "register".
+        if ($intent === 'login' && ! $exists) {
+            return response()->json(['message' => 'لا يوجد حساب بهذا الرقم، أنشئ حسابًا جديدًا.', 'code' => 'no_account'], 404);
+        }
+        if ($intent === 'register' && $exists) {
+            return response()->json(['message' => 'لديك حساب بهذا الرقم، سجّل الدخول بدلًا من ذلك.', 'code' => 'account_exists'], 409);
+        }
+
         $latest = OtpCode::latestFor($phone);
 
         if ($latest?->isLocked()) {
@@ -84,7 +95,7 @@ class OtpController extends Controller
 
             $otp->update(['consumed_at' => now()]);
 
-            $customer = Customer::firstOrCreate(['phone' => $phone], ['phone_verified_at' => now()]);
+            $customer = Customer::firstOrCreate(['phone' => $phone], ['phone_verified_at' => now(), 'name' => $request->validated('name')]);
             $customer->forceFill(['phone_verified_at' => $customer->phone_verified_at ?? now()])->save();
 
             return ['status' => 'ok', 'customer' => $customer];

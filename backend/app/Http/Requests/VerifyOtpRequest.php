@@ -20,6 +20,8 @@ class VerifyOtpRequest extends FormRequest
         return [
             'phone' => ['required', 'string', 'max:30'],
             'code' => ['required', 'string', 'digits:6'],
+            // Only used when the number is new (the registration form asks for it).
+            'name' => ['nullable', 'string', 'min:2', 'max:100'],
         ];
     }
 }

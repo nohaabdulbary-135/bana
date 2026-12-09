@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ApiError, getNotifications, sendOtp, updateMe, verifyOtp } from '@/lib/api';
+import { ApiError, getNotifications, sendOtp, type AuthIntent, updateMe, verifyOtp } from '@/lib/api';
 import { auth, useAuth } from '@/lib/auth';
 import Button from '@/components/Button';
 import Field from '@/components/Field';
@@ -46,9 +46,36 @@ function useAuthError() {
   };
 }
 
+/** First the customer says whether they already have an account; each choice has its own short form. */
 function Login() {
   const { t } = useTranslation();
+  const [intent, setIntent] = useState<AuthIntent | null>(null);
+
+  if (intent === null) {
+    return (
+      <View style={styles.gap}>
+        <Text style={styles.title}>{t('account.welcome')}</Text>
+        <Text style={styles.muted}>{t('account.welcomeHint')}</Text>
+        <View style={styles.choice}>
+          <Text style={styles.choiceTitle}>{t('account.registerTitle')}</Text>
+          <Text style={styles.muted}>{t('account.registerHint')}</Text>
+          <Button label={t('account.registerTitle')} onPress={() => setIntent('register')} />
+        </View>
+        <View style={styles.choice}>
+          <Text style={styles.choiceTitle}>{t('account.loginTitle')}</Text>
+          <Text style={styles.muted}>{t('account.loginHint')}</Text>
+          <Button variant="secondary" label={t('account.loginTitle')} onPress={() => setIntent('login')} />
+        </View>
+      </View>
+    );
+  }
+  return <LoginForm intent={intent} onSwitch={setIntent} onBack={() => setIntent(null)} />;
+}
+
+function LoginForm({ intent, onSwitch, onBack }: { intent: AuthIntent; onSwitch: (intent: AuthIntent) => void; onBack: () => void }) {
+  const { t } = useTranslation();
   const describe = useAuthError();
+  const [name, setName] = useState('');
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -66,12 +93,12 @@ function Login() {
     setBusy(true);
     setError(null);
     try {
-      const res = await sendOtp(phone);
+      const res = await sendOtp(phone, intent);
       setWait(res.resend_in);
       setStep('code');
     } catch (e) {
       if (e instanceof ApiError && e.status === 429 && e.retryAfter) setWait(e.retryAfter);
-      setError(describe(e, 'phone'));
+      setError(e instanceof ApiError && (e.code === 'no_account' || e.code === 'account_exists') ? (e.serverMessage ?? t('account.error')) : describe(e, 'phone'));
     } finally {
       setBusy(false);
     }
@@ -81,7 +108,7 @@ function Login() {
     setBusy(true);
     setError(null);
     try {
-      const res = await verifyOtp(phone, code);
+      const res = await verifyOtp(phone, code, intent === 'register' ? name.trim() || undefined : undefined);
       await auth.signIn(res.token, res.customer);
     } catch (e) {
       setError(describe(e, 'code'));
@@ -92,12 +119,18 @@ function Login() {
 
   return (
     <View style={styles.gap}>
-      <Text style={styles.title}>{t('account.welcome')}</Text>
-      <Text style={styles.muted}>{t('account.welcomeHint')}</Text>
+      <Text style={styles.title}>{t(intent === 'register' ? 'account.registerTitle' : 'account.loginTitle')}</Text>
       {step === 'phone' ? (
         <>
+          {intent === 'register' ? <Field label={t('account.nameOptional')} value={name} onChangeText={setName} autoComplete="name" textContentType="name" /> : null}
           <Field label={t('account.phone')} value={phone} onChangeText={setPhone} placeholder={t('account.phonePlaceholder')} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" error={error} />
           <Button label={t('account.sendCode')} onPress={send} disabled={busy || phone.trim().length < 8} />
+          <Button
+            variant="secondary"
+            label={t(intent === 'register' ? 'account.haveAccount' : 'account.noAccount')}
+            onPress={() => { setError(null); onSwitch(intent === 'register' ? 'login' : 'register'); }}
+          />
+          <Button variant="secondary" label={t('common.back')} onPress={onBack} />
         </>
       ) : (
         <>
@@ -151,7 +184,8 @@ function Profile() {
       {message ? <Text style={styles.ok}>{message}</Text> : null}
       <Button label={t('account.save')} onPress={save} disabled={busy || name.trim().length < 2} />
       <Button variant="secondary" label={unread > 0 ? t('notifications.withCount', { count: unread }) : t('account.notifications')} onPress={() => router.push('/notifications')} />
-      <Button variant="secondary" label={t('account.chat')} onPress={() => router.push('/chat')} />
+      <Button variant="secondary" label={t('account.chat')} onPress={() => router.push({ pathname: '/chat', params: { with: 'technician' } })} />
+      <Button variant="secondary" label={t('account.chatDoctor')} onPress={() => router.push({ pathname: '/chat', params: { with: 'doctor' } })} />
       <Button variant="secondary" label={t('account.addresses')} onPress={() => router.push('/addresses')} />
       <Button variant="secondary" label={t('account.prescriptions')} onPress={() => router.push('/prescriptions')} />
       <Button variant="secondary" label={t('account.signOut')} onPress={() => void auth.signOut()} />
@@ -160,6 +194,8 @@ function Profile() {
 }
 
 const styles = StyleSheet.create({
+  choice: { gap: 8, padding: 14, borderRadius: 14, backgroundColor: colors.surface },
+  choiceTitle: { fontSize: 16, fontWeight: '700', color: colors.navy, textAlign: 'auto' },
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   content: { padding: 20, alignItems: 'center' },

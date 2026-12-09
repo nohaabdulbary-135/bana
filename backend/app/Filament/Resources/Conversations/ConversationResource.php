@@ -54,6 +54,7 @@ class ConversationResource extends Resource
             ->columns([
                 TextColumn::make('customer.name')->label('العميل')->placeholder('-')->searchable(),
                 TextColumn::make('customer.phone')->label('الجوال')->searchable(),
+                TextColumn::make('topic')->label('موجّهة إلى')->badge()->formatStateUsing(fn (string $state): string => Conversation::TOPICS[$state] ?? $state),
                 TextColumn::make('unread_count')->label('غير مقروءة')->badge()->color(fn (int $state): string => $state > 0 ? 'danger' : 'gray'),
                 TextColumn::make('assignee.name')->label('المسندة إلى')->placeholder('غير مسندة'),
                 TextColumn::make('last_message_at')->label('آخر رسالة')->since()->sortable(),
