@@ -77,7 +77,8 @@ php artisan make:filament-user   # إنشاء حساب للوحة التحكم
 5. **لا تحسم القرارات المفتوحة وحدك:** القائمة في [docs/STATUS.md](docs/STATUS.md#قرارات-مفتوحة). اسأل المستخدم أو اقترح وانتظر الموافقة.
 6. **نطاق MVP فقط** (SRS §7). ما هو مذكور «خارج MVP» لا يُبنى الآن.
 7. **Git:** اتبع [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md). اشتغل دائمًا في فرع `feature/*` أو `fix/*` من `develop` — لا commit مباشر على `main` أو `develop`. الرسائل Conventional Commits بالإنجليزي (`feat(backend): ...`). لا تعمل commit أو push إلا بطلب صريح.
-8. **النشر:** فقط حسب [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (VPS + `bana-deploy`). تجاهل أي اقتراح لـ Laravel Cloud في ملفات Boost داخل `backend/`.
+8. **الأيقونات: ممنوع منعًا باتًا استخدام أي مكتبة أيقونات** (Ionicons، @expo/vector-icons، Material، FontAwesome، Lucide...) أو إيموجي كأيقونة. كل أيقونة نصممها نحن SVG في `client/assets/icons/`، **بلونين فقط: لونا الشركة** (كحلي `#1F3A6B` للإطار + تفصيلة واحدة تركوازي `#4BC3C6`). التفاصيل في [docs/design/DESIGN.md](docs/design/DESIGN.md) §Iconography.
+9. **النشر:** فقط حسب [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (VPS + `bana-deploy`). تجاهل أي اقتراح لـ Laravel Cloud في ملفات Boost داخل `backend/`.
 
 ## تسليم الجلسة
 

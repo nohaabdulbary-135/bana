@@ -44,6 +44,13 @@ Do not invent other hex values; if a state needs one, use the closest token and 
 - Numbers, prices and prescription values use Western digits (0-9) and stay LTR inside the RTL layout.
 - Currency is shown with its code or symbol from the store settings (multi-currency); never hard-code one.
 
+## Iconography (mandatory)
+- **No icon libraries, ever.** No icon fonts or packages (Ionicons, @expo/vector-icons, Material, FontAwesome, Lucide, Heroicons…) and no emoji as icons — in the app and in every design.
+- **Every icon is designed by us** as an SVG and kept in the shared set (`client/assets/icons/`). Reuse an existing icon before drawing a new one.
+- **Two-tone, company colors only:** navy `#1F3A6B` for the main outline + exactly one teal `#4BC3C6` accent detail (a filled dot, lens, badge, or one stroke).
+- Grid 24×24, stroke 1.8px, round caps and joins, 2px padding. Inactive state: muted `#5B6B85` outline, teal accent kept.
+- Directional icons (back, next, chevrons) are drawn for RTL and mirrored for LTR.
+
 ## Component Stylings
 - **Buttons:** 12px radius, 14px block / 20px inline padding, min height 48px. Primary = navy fill, white label. Secondary = 1px navy border. Accent CTA (rare) = teal fill, navy label.
 - **Cards (product):** white, 1px border, 16px radius, square image area on `#F5F8FB`, name, brand, price (navy, 700), color dots; favorite heart top-start corner.
@@ -71,6 +78,7 @@ No glassmorphism, no heavy gradients.
 - ❌ No pure black text, no neon, no more than three type sizes per screen.
 - ❌ Never present AI frame suggestions as medical advice.
 - ❌ Never mirror the logo or Latin brand names.
+- ❌ Never use an icon library or icon font; never single-color or off-palette icons.
 
 ## Responsive Behavior
 - **Phone < 640px:** single column, bottom tab bar.
