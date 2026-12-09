@@ -14,6 +14,7 @@ export type CartLine = {
   variant: { id: number; color_name: string; color_hex: string; image_url: string | null };
   /** null = frame only (no lens type configured in the store). */
   lens: {
+    typeId: number;
     typeName: string;
     icon: LensIcon | null;
     addons: { id: number; name: string }[];
@@ -46,6 +47,7 @@ const subscribe = (l: () => void) => {
 
 export const cart = {
   add: (line: Omit<CartLine, 'id' | 'quantity'>) => emit([...lines, { ...line, id: `${Date.now()}-${lines.length}`, quantity: 1 }]),
+  clear: () => emit([]),
   remove: (id: string) => emit(lines.filter((l) => l.id !== id)),
   setQuantity: (id: string, quantity: number) => emit(lines.map((l) => (l.id === id ? { ...l, quantity: Math.min(Math.max(quantity, 1), 10) } : l))),
 };

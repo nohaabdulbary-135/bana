@@ -16,6 +16,7 @@ class Role extends Model
     public const PERMISSIONS = [
         'catalog.manage' => 'الكتالوج: الماركات والفئات والمنتجات والعدسات',
         'stock.manage' => 'المخزون: الكميات حسب الفرع',
+        'orders.manage' => 'الطلبات: تأكيد التوفر والتجهيز والتسليم (فرع الموظف فقط إن كان مقيّدًا)',
         'imports.manage' => 'استيراد Excel وسجل الاستيراد',
         'settings.manage' => 'الإعدادات: الفروع والعملات',
         'customers.view' => 'العملاء: عرض بياناتهم وعناوينهم (قراءة فقط)',

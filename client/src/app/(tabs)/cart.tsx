@@ -56,8 +56,7 @@ export default function CartScreen() {
         </FadeInUp>
       </View>
       {anyEstimated ? <Text style={styles.muted}>{t('cart.fromNote')}</Text> : null}
-      <Button label={t('cart.checkout')} disabled accessibilityHint={t('cart.checkoutHint')} />
-      <Text style={styles.small}>{t('cart.checkoutHint')}</Text>
+      <Button label={t('cart.checkout')} onPress={() => router.push('/checkout')} />
     </View>
   );
 

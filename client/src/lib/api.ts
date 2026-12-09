@@ -69,6 +69,27 @@ export type Customer = { id: number; phone: string; name: string | null };
 export type Address = { id: number; label: string | null; city: string; district: string | null; street: string; notes: string | null; is_default: boolean };
 export type AddressInput = { label?: string; city: string; district?: string; street: string; notes?: string; is_default?: boolean };
 
+export type PaymentMethod = { key: string; name: string; fulfillment: 'delivery' | 'pickup' | null; deposit_percent: number };
+export type PickupBranch = { id: number; name: string; city: string | null; address: string | null; working_hours: string | null };
+export type CheckoutOptions = { payment_methods: PaymentMethod[]; branches: PickupBranch[] };
+export type OrderItemInput = {
+  variant_id: number;
+  quantity: number;
+  lens?: { type_id: number; addon_ids: number[]; rx?: { mode: 'later' } | { mode: 'manual'; prescription: unknown } };
+};
+export type OrderInput = { fulfillment: 'delivery' | 'pickup'; address_id?: number; branch_id?: number; payment_method: string; notes?: string; items: OrderItemInput[] };
+export type OrderLine = {
+  product_name: string; brand_name: string | null; color_name: string; quantity: number; frame_price: number;
+  lens_name: string | null; lens_price: number; addons: { name: string; price: number }[]; addons_price: number; is_estimated: boolean; rx_mode: 'none' | 'later' | 'manual';
+};
+export type Order = {
+  number: string; status: string; status_label: string; fulfillment: 'delivery' | 'pickup';
+  branch: { name: string; city: string | null; address: string | null };
+  address: { label: string | null; city: string; district: string | null; street: string } | null;
+  payment_method: string; currency: Currency; subtotal: number; deposit_percent: number; deposit_amount: number;
+  is_estimated: boolean; notes: string | null; can_cancel: boolean; created_at: string; items: OrderLine[];
+};
+
 export class ApiError extends Error {
   status: number;
   /** Server validation messages by field (e.g. code, phone) and the server's own message; never request data. */
@@ -165,3 +186,9 @@ export function getLenses(): Promise<Lenses> {
 export async function quoteLens(body: { lens_type_id: number; addon_ids: number[]; prescription?: { right: EyePower; left: EyePower } }): Promise<LensQuote> {
   return (await request<{ data: LensQuote }>('/lenses/quote', { method: 'POST', body: JSON.stringify(body) })).data;
 }
+
+export const getCheckoutOptions = () => request<{ data: CheckoutOptions }>('/checkout/options').then((r) => r.data);
+export const placeOrder = (input: OrderInput) => request<{ data: Order }>('/orders', { method: 'POST', body: JSON.stringify(input) }).then((r) => r.data);
+export const getOrders = () => request<{ data: Order[] }>('/orders').then((r) => r.data);
+export const getOrder = (number: string) => request<{ data: Order }>(`/orders/${encodeURIComponent(number)}`).then((r) => r.data);
+export const cancelOrder = (number: string) => request<{ data: Order }>(`/orders/${encodeURIComponent(number)}/cancel`, { method: 'POST' }).then((r) => r.data);

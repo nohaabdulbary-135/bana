@@ -177,6 +177,7 @@ export default function LensesScreen() {
       product: { slug: product.slug, name: product.name, brand: product.brand.name },
       variant: { id: variant.id, color_name: variant.color_name, color_hex: variant.color_hex, image_url: variant.image_url ?? product.image_url },
       lens: {
+        typeId: type.id,
         typeName: type.name,
         icon: type.icon,
         addons: selectedAddons.map((a) => ({ id: a.id, name: a.name })),
