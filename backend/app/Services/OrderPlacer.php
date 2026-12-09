@@ -35,7 +35,7 @@ class OrderPlacer
                 $address = $record->only(['label', 'city', 'district', 'street', 'notes']);
             }
 
-            $lines = $this->priceLines($data['items']);
+            $lines = $this->priceLines($customer, $data['items']);
             $branch = $this->holdBranch($data, $lines);
             $currency = Currency::base();
             $method = PaymentMethod::where('key', $data['payment_method'])->firstOrFail();
@@ -88,7 +88,7 @@ class OrderPlacer
      * @param  list<array<string, mixed>>  $items
      * @return list<array<string, mixed>>
      */
-    private function priceLines(array $items): array
+    private function priceLines(Customer $customer, array $items): array
     {
         $variants = ProductVariant::with('product.brand')->whereIn('id', collect($items)->pluck('variant_id'))->get()->keyBy('id');
         $lines = [];
@@ -112,10 +112,11 @@ class OrderPlacer
                 'is_estimated' => false,
                 'rx_mode' => 'none',
                 'prescription' => null,
+                'prescription_id' => null,
             ];
 
             if (! empty($item['lens'])) {
-                $line = [...$line, ...$this->priceLens($item['lens'], $index)];
+                $line = [...$line, ...$this->priceLens($customer, $item['lens'], $index)];
             }
 
             $lines[] = $line;
@@ -128,7 +129,7 @@ class OrderPlacer
      * @param  array<string, mixed>  $lens
      * @return array<string, mixed>
      */
-    private function priceLens(array $lens, int $index): array
+    private function priceLens(Customer $customer, array $lens, int $index): array
     {
         $type = LensType::with('prices')->findOrFail($lens['type_id']);
         $addons = LensAddon::whereIn('id', $lens['addon_ids'] ?? [])->get();
@@ -144,7 +145,20 @@ class OrderPlacer
         }
 
         $mode = $rx['mode'] ?? 'none';
-        $exact = $mode === 'manual' ? $type->priceForPrescription($rx['prescription']) : ($type->requires_prescription ? null : $type->priceFor(null, null));
+        $values = $mode === 'manual' ? $rx['prescription'] : null;
+        $prescriptionId = null;
+
+        if ($mode === 'saved') {
+            $saved = $customer->prescriptions()->find($rx['prescription_id'])
+                ?? throw ValidationException::withMessages(["items.{$index}.lens.rx" => 'الوصفة غير موجودة.']);
+            if ($saved->status === 'rejected') {
+                throw ValidationException::withMessages(["items.{$index}.lens.rx" => 'هذه الوصفة مرفوضة، أضف وصفة جديدة.']);
+            }
+            $values = $saved->values;
+            $prescriptionId = $saved->id;
+        }
+
+        $exact = $values !== null ? $type->priceForPrescription($values) : ($type->requires_prescription ? null : $type->priceFor(null, null));
 
         // No exact price (prescription to follow, or out of every band): the "from" price, confirmed by staff.
         return [
@@ -154,7 +168,8 @@ class OrderPlacer
             'addons_price' => (int) $addons->sum('price'),
             'is_estimated' => $exact === null,
             'rx_mode' => $mode,
-            'prescription' => $mode === 'manual' ? $rx['prescription'] : null,
+            'prescription' => $values,
+            'prescription_id' => $prescriptionId,
         ];
     }
 

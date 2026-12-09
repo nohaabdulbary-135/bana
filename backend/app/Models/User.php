@@ -52,6 +52,15 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Prescriptions this user may open: all for reviewers of everything, else only the ones assigned to them.
+     */
+    public function canReviewPrescription(Prescription $prescription): bool
+    {
+        return $this->hasPermission('prescriptions.review_all')
+            || ($this->hasPermission('prescriptions.review') && $prescription->assigned_to === $this->id);
+    }
+
+    /**
      * @return BelongsTo<Role, $this>
      */
     public function role(): BelongsTo

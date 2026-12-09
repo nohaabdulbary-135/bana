@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['order_id', 'product_variant_id', 'product_name', 'brand_name', 'sku', 'color_name', 'quantity', 'frame_price', 'lens_name', 'lens_price', 'addons', 'addons_price', 'is_estimated', 'rx_mode', 'prescription'])]
+#[Fillable(['order_id', 'product_variant_id', 'product_name', 'brand_name', 'sku', 'color_name', 'quantity', 'frame_price', 'lens_name', 'lens_price', 'addons', 'addons_price', 'is_estimated', 'rx_mode', 'prescription', 'prescription_id'])]
 class OrderItem extends Model
 {
     /** The prescription is medical data: never serialized by accident. */
@@ -23,6 +23,14 @@ class OrderItem extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /**
+     * @return BelongsTo<Prescription, $this>
+     */
+    public function prescriptionRecord(): BelongsTo
+    {
+        return $this->belongsTo(Prescription::class, 'prescription_id');
     }
 
     /**

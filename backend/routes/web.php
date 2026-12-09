@@ -1,6 +1,10 @@
 <?php
 
+use App\Http\Controllers\PrescriptionImageController;
 use Illuminate\Support\Facades\Route;
 
 // Health check; the admin panel lives at /admin (Filament).
 Route::get('/', fn () => response()->json(['name' => config('app.name'), 'status' => 'ok']));
+
+Route::get('/admin/prescriptions/{prescription}/image', PrescriptionImageController::class)
+    ->name('prescriptions.image');

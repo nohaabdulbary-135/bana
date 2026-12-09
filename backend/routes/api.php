@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\HomeController;
 use App\Http\Controllers\Api\V1\LensController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\PrescriptionController;
 use App\Http\Controllers\Api\V1\ProductController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/me/addresses', [AddressController::class, 'store'])->name('addresses.store');
         Route::put('/me/addresses/{address}', [AddressController::class, 'update'])->name('addresses.update');
         Route::delete('/me/addresses/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
+
+        Route::get('/me/prescriptions', [PrescriptionController::class, 'index'])->name('prescriptions.index');
+        Route::post('/me/prescriptions', [PrescriptionController::class, 'store'])->name('prescriptions.store');
+        Route::delete('/me/prescriptions/{prescription}', [PrescriptionController::class, 'destroy'])->name('prescriptions.destroy');
+        Route::get('/me/prescriptions/{prescription}/image', [PrescriptionController::class, 'image'])->name('prescriptions.image');
 
         Route::get('/checkout/options', [OrderController::class, 'options'])->name('checkout.options');
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');

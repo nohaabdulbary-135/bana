@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 // Typed client for the bana API (backend/routes/api.php, v1).
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -75,12 +76,12 @@ export type CheckoutOptions = { payment_methods: PaymentMethod[]; branches: Pick
 export type OrderItemInput = {
   variant_id: number;
   quantity: number;
-  lens?: { type_id: number; addon_ids: number[]; rx?: { mode: 'later' } | { mode: 'manual'; prescription: unknown } };
+  lens?: { type_id: number; addon_ids: number[]; rx?: { mode: 'later' } | { mode: 'manual'; prescription: unknown } | { mode: 'saved'; prescription_id: number } };
 };
 export type OrderInput = { fulfillment: 'delivery' | 'pickup'; address_id?: number; branch_id?: number; payment_method: string; notes?: string; items: OrderItemInput[] };
 export type OrderLine = {
   product_name: string; brand_name: string | null; color_name: string; quantity: number; frame_price: number;
-  lens_name: string | null; lens_price: number; addons: { name: string; price: number }[]; addons_price: number; is_estimated: boolean; rx_mode: 'none' | 'later' | 'manual';
+  lens_name: string | null; lens_price: number; addons: { name: string; price: number }[]; addons_price: number; is_estimated: boolean; rx_mode: 'none' | 'later' | 'manual' | 'saved';
 };
 export type Order = {
   number: string; status: string; status_label: string; fulfillment: 'delivery' | 'pickup';
@@ -89,6 +90,13 @@ export type Order = {
   payment_method: string; currency: Currency; subtotal: number; deposit_percent: number; deposit_amount: number;
   is_estimated: boolean; notes: string | null; can_cancel: boolean; created_at: string; items: OrderLine[];
 };
+
+export type Prescription = {
+  id: number; label: string | null; status: 'pending' | 'approved' | 'rejected'; status_label: string;
+  values: { right: Record<string, number | null>; left: Record<string, number | null>; pd: number | null } | null;
+  has_image: boolean; review_notes: string | null; created_at: string;
+};
+export type PrescriptionInput = { label?: string; right?: Record<string, number | null>; left?: Record<string, number | null>; pd?: number; image?: { uri: string; name: string; type: string } };
 
 export class ApiError extends Error {
   status: number;
@@ -117,7 +125,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       Accept: 'application/json',
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      // FormData sets its own multipart boundary header.
+      ...(init?.body && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
@@ -192,3 +201,23 @@ export const placeOrder = (input: OrderInput) => request<{ data: Order }>('/orde
 export const getOrders = () => request<{ data: Order[] }>('/orders').then((r) => r.data);
 export const getOrder = (number: string) => request<{ data: Order }>(`/orders/${encodeURIComponent(number)}`).then((r) => r.data);
 export const cancelOrder = (number: string) => request<{ data: Order }>(`/orders/${encodeURIComponent(number)}/cancel`, { method: 'POST' }).then((r) => r.data);
+
+export const getPrescriptions = () => request<{ data: Prescription[] }>('/me/prescriptions').then((r) => r.data);
+export const deletePrescription = (id: number) => request<void>(`/me/prescriptions/${id}`, { method: 'DELETE' });
+
+/** Multipart upload: the photo goes straight to the private disk on the server and is never cached by the app. */
+export async function createPrescription(input: PrescriptionInput): Promise<Prescription> {
+  const form = new FormData();
+  if (input.label) form.append('label', input.label);
+  if (input.right && input.left) {
+    for (const [eye, values] of [['right', input.right], ['left', input.left]] as const) {
+      for (const [key, value] of Object.entries(values)) if (value !== null && value !== undefined) form.append(`${eye}[${key}]`, String(value));
+    }
+    if (input.pd !== undefined) form.append('pd', String(input.pd));
+  }
+  if (input.image) {
+    // Native takes a {uri,name,type} descriptor; the web needs a real Blob.
+    form.append('image', Platform.OS === 'web' ? await (await fetch(input.image.uri)).blob() : (input.image as unknown as Blob), input.image.name);
+  }
+  return (await request<{ data: Prescription }>('/me/prescriptions', { method: 'POST', body: form })).data;
+}

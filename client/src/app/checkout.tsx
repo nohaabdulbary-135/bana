@@ -16,6 +16,9 @@ import { cart, lineUnitTotal, useCart, type CartLine } from '@/lib/cart';
 import { formatPrice } from '@/lib/money';
 import { colors } from '@/theme/colors';
 
+const rxPayload = (rx: NonNullable<NonNullable<CartLine['lens']>['rx']>): NonNullable<NonNullable<OrderItemInput['lens']>['rx']> =>
+  rx.mode === 'later' ? { mode: 'later' } : rx.mode === 'saved' ? { mode: 'saved', prescription_id: rx.prescriptionId } : { mode: 'manual', prescription: rx.prescription };
+
 /** Only ids and choices are sent: the server prices everything again. */
 const toItem = (line: CartLine): OrderItemInput => ({
   variant_id: line.variant.id,
@@ -25,7 +28,7 @@ const toItem = (line: CartLine): OrderItemInput => ({
         lens: {
           type_id: line.lens.typeId,
           addon_ids: line.lens.addons.map((a) => a.id),
-          ...(line.lens.rx ? { rx: line.lens.rx.mode === 'later' ? { mode: 'later' as const } : { mode: 'manual' as const, prescription: line.lens.rx.prescription } } : {}),
+          ...(line.lens.rx ? { rx: rxPayload(line.lens.rx) } : {}),
         },
       }
     : {}),
