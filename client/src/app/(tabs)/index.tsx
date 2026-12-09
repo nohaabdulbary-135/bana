@@ -1,0 +1,218 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { BellIcon, CartIcon, ChatIcon, PrescriptionIcon, SearchIcon, TruckIcon } from '@/components/icons';
+import ProductCard from '@/components/ProductCard';
+import { getHome, type Home } from '@/lib/api';
+import { colors } from '@/theme/colors';
+
+type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; home: Home };
+
+export default function HomeScreen() {
+  const { t } = useTranslation();
+  const [state, setState] = useState<State>({ status: 'loading' });
+  const [category, setCategory] = useState<string | null>(null);
+
+  const fetchHome = useCallback(() => {
+    getHome()
+      .then((home) => setState({ status: 'ready', home }))
+      .catch(() => setState({ status: 'error' }));
+  }, []);
+
+  useEffect(fetchHome, [fetchHome]);
+
+  const retry = () => {
+    setState({ status: 'loading' });
+    fetchHome();
+  };
+
+  const quickActions = [
+    { key: 'uploadPrescription', Icon: PrescriptionIcon },
+    { key: 'talkToTechnician', Icon: ChatIcon },
+    { key: 'trackOrder', Icon: TruckIcon },
+  ] as const;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <View style={styles.brandRow}>
+            <Image source={require('../../../assets/brand/logo-mark.png')} style={styles.logo} resizeMode="contain" accessibilityLabel={t('home.logoLabel')} />
+            <Text style={styles.wordmark}>{t('home.wordmark')}</Text>
+          </View>
+          <View style={styles.headerIcons}>
+            <Pressable style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('home.notifications')}>
+              <BellIcon size={20} />
+            </Pressable>
+            <Pressable style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('tabs.cart')}>
+              <CartIcon size={20} />
+            </Pressable>
+          </View>
+        </View>
+
+        <Text style={styles.greeting}>{t('home.greeting')}</Text>
+        <Text style={styles.title}>{t('home.title')}</Text>
+
+        <View style={styles.search}>
+          <SearchIcon size={18} color={colors.muted} />
+          <Text style={styles.searchText}>{t('home.searchPlaceholder')}</Text>
+        </View>
+
+        <View style={styles.hero}>
+          <Text style={styles.heroEyebrow}>{t('home.heroEyebrow')}</Text>
+          <Text style={styles.heroTitle}>{t('home.heroTitle')}</Text>
+          <View style={styles.heroCta}>
+            <Text style={styles.heroCtaText}>{t('home.heroCta')}</Text>
+          </View>
+        </View>
+
+        <View style={styles.quick}>
+          {quickActions.map(({ key, Icon }) => (
+            <Pressable key={key} style={styles.quickItem} accessibilityRole="button">
+              <Icon size={26} />
+              <Text style={styles.quickText}>{t(`home.${key}`)}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {state.status === 'loading' && <ActivityIndicator color={colors.navy} style={styles.status} />}
+
+        {state.status === 'error' && (
+          <View style={styles.status}>
+            <Text style={styles.statusText}>{t('common.loadError')}</Text>
+            <Pressable style={styles.retry} onPress={retry} accessibilityRole="button">
+              <Text style={styles.retryText}>{t('common.retry')}</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {state.status === 'ready' && (
+          <>
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{t('home.brands')}</Text>
+              <Text style={styles.viewAll}>{t('common.viewAll')}</Text>
+            </View>
+            <View style={styles.brands}>
+              {state.home.brands.map((b) => (
+                <View key={b.id} style={styles.brand}>
+                  <View style={styles.brandBox}>
+                    {b.logo_url ? (
+                      <Image source={{ uri: b.logo_url }} style={styles.brandLogo} resizeMode="contain" accessibilityLabel={b.name} />
+                    ) : (
+                      <Text style={styles.brandName}>{b.name}</Text>
+                    )}
+                  </View>
+                  {b.tagline ? <Text style={styles.brandTagline}>{b.tagline}</Text> : null}
+                </View>
+              ))}
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              {[{ slug: null, name: t('home.allCategories') }, ...state.home.categories].map((c) => {
+                const selected = c.slug === category;
+                return (
+                  <Pressable
+                    key={c.slug ?? 'all'}
+                    style={[styles.chip, selected && styles.chipOn]}
+                    onPress={() => setCategory(c.slug)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}>
+                    <Text style={[styles.chipText, selected && styles.chipTextOn]}>{c.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{t('home.newArrivals')}</Text>
+              <Text style={styles.viewAll}>{t('common.viewAll')}</Text>
+            </View>
+            <ProductGrid home={state.home} category={category} />
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function ProductGrid({ home, category }: { home: Home; category: string | null }) {
+  const { t } = useTranslation();
+  const products = category ? home.new_arrivals.filter((p) => p.category_slugs.includes(category)) : home.new_arrivals;
+
+  if (products.length === 0) {
+    return <Text style={styles.statusText}>{t('home.empty')}</Text>;
+  }
+  return (
+    <View style={styles.grid}>
+      {products.map((p) => (
+        <View key={p.id} style={styles.gridItem}>
+          <ProductCard product={p} currency={home.currency} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
+  content: { paddingHorizontal: 16, paddingBottom: 24 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12 },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logo: { width: 44, height: 30 },
+  wordmark: { fontSize: 20, fontWeight: '800', color: colors.navy, letterSpacing: 1.6 },
+  headerIcons: { flexDirection: 'row', gap: 8 },
+  iconBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  greeting: { fontSize: 14, color: colors.muted },
+  title: { fontSize: 22, fontWeight: '700', color: colors.navy, marginBottom: 16 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 48,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginBottom: 20,
+  },
+  searchText: { fontSize: 14, color: colors.muted },
+  hero: { backgroundColor: colors.navy, borderRadius: 16, padding: 20, marginBottom: 24 },
+  heroEyebrow: { fontSize: 12, fontWeight: '500', color: colors.teal },
+  heroTitle: { fontSize: 18, fontWeight: '700', color: colors.background, marginTop: 4, marginBottom: 12, lineHeight: 28 },
+  heroCta: { alignSelf: 'flex-start', backgroundColor: colors.teal, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 16 },
+  heroCtaText: { fontSize: 14, fontWeight: '700', color: colors.navy },
+  quick: { flexDirection: 'row', gap: 10, marginBottom: 24 },
+  quickItem: { flex: 1, backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 8, alignItems: 'center', gap: 6 },
+  quickText: { fontSize: 12, fontWeight: '500', color: colors.navy, textAlign: 'center' },
+  status: { alignItems: 'center', paddingVertical: 32, gap: 12 },
+  statusText: { fontSize: 14, color: colors.muted, textAlign: 'center' },
+  retry: { borderWidth: 1, borderColor: colors.navy, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 20 },
+  retryText: { fontSize: 14, fontWeight: '500', color: colors.navy },
+  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.navy },
+  viewAll: { fontSize: 12, color: colors.muted },
+  brands: { flexDirection: 'row', gap: 12, marginBottom: 20 },
+  brand: { flex: 1, alignItems: 'center', gap: 6 },
+  brandBox: {
+    alignSelf: 'stretch',
+    height: 64,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandLogo: { width: '80%', height: '60%' },
+  brandName: { fontSize: 14, fontWeight: '800', color: colors.navy, letterSpacing: 0.5 },
+  brandTagline: { fontSize: 11, color: colors.muted },
+  chips: { gap: 8, marginBottom: 20 },
+  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 },
+  chipOn: { backgroundColor: 'rgba(75,195,198,0.15)', borderColor: colors.teal },
+  chipText: { fontSize: 13, color: colors.foreground },
+  chipTextOn: { color: colors.navy, fontWeight: '500' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
+  gridItem: { width: '50%', paddingHorizontal: 6, marginBottom: 12 },
+});
