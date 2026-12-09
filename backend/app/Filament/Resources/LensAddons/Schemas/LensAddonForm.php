@@ -25,7 +25,7 @@ class LensAddonForm
                         SlugField::slug(),
                         Select::make('group')
                             ->label('المجموعة')
-                            ->helperText('الطبقات يختار العميل منها أكثر من وحدة، والباقي وحدة بس.')
+                            ->helperText('الطبقات يختار العميل منها أكثر من وحدة، والباقي واحدة فقط.')
                             ->options(LensAddon::GROUPS)
                             ->in(array_keys(LensAddon::GROUPS))
                             ->required(),
