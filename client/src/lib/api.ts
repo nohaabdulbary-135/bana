@@ -3,7 +3,8 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
 export type Currency = { code: string; decimals: number };
 export type Brand = { id: number; name: string; slug: string; tagline: string | null; logo_url: string | null };
-export type Category = { id: number; name: string; slug: string };
+/** `icon` is a key of the app's own category icons, picked in the admin panel (null = default). */
+export type Category = { id: number; name: string; slug: string; icon: string | null };
 export type Variant = {
   id: number;
   sku: string;

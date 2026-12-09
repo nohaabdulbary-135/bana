@@ -151,14 +151,17 @@ const tabAnimations: Record<string, Name> = { index: 'tabHome', store: 'tabStore
  * Tab bar icon: plays its activation animation once each time the tab becomes active.
  * First and last frames are the resting icon, so idle = frame 0 (dimmed when inactive).
  * Remounts per activation because the web player can't seek without playing.
+ * Playback starts a beat after activation: the tab switch itself can block the main thread, and the
+ * time-based player would otherwise skip straight to the end (seen as "only animates the 2nd time").
  */
 export function TabLottie({ route, focused, size = 28, fallback }: { route: string; focused: boolean; size?: number; fallback: ReactNode }) {
   const [plays, setPlays] = useState(0);
-  const [wasFocused, setWasFocused] = useState(focused);
-  if (focused !== wasFocused) {
-    setWasFocused(focused);
-    if (focused) setPlays(plays + 1);
-  }
+
+  useEffect(() => {
+    if (!focused) return;
+    const timer = setTimeout(() => setPlays((n) => n + 1), 120);
+    return () => clearTimeout(timer);
+  }, [focused]);
 
   const source = tabAnimations[route];
   if (!source) return fallback;

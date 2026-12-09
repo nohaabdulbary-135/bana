@@ -24,7 +24,9 @@ export default function TabsLayout() {
     <View style={{ flex: 1 }}>
       <Tabs
         tabBar={(props) => <TabBar {...props} />}
-        screenOptions={{ headerShown: false, tabBarPosition: desktop ? 'top' : 'bottom' }}>
+        // lazy: false mounts every tab up front so the first switch doesn't stall (and skip the tab Lottie).
+        // shortcut: fine while tabs are light; revisit when store/orders screens load real data.
+        screenOptions={{ headerShown: false, tabBarPosition: desktop ? 'top' : 'bottom', lazy: false }}>
         {tabs.map(({ name, title, Icon }) => (
           <Tabs.Screen
             key={name}

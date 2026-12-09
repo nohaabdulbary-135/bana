@@ -149,9 +149,9 @@ export default function HomeScreen() {
                 </View>
 
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                  {[{ slug: null, name: t('home.allCategories') }, ...state.home.categories].map((c, i) => (
+                  {[{ slug: null, name: t('home.allCategories'), icon: 'all' }, ...state.home.categories].map((c, i) => (
                     <FadeInUp key={c.slug ?? 'all'} axis="start" distance={20} delay={dataBase + 200 + stagger(i, 50)}>
-                      <Chip label={c.name} slug={c.slug} selected={c.slug === category} onPress={() => setCategory(c.slug)} />
+                      <Chip label={c.name} icon={c.icon} selected={c.slug === category} onPress={() => setCategory(c.slug)} />
                     </FadeInUp>
                   ))}
                 </ScrollView>
@@ -207,7 +207,7 @@ function RotatingTitle() {
 }
 
 /** Category chip whose fill and border cross-fade on selection. */
-function Chip({ label, slug, selected, onPress }: { label: string; slug: string | null; selected: boolean; onPress: () => void }) {
+function Chip({ label, icon, selected, onPress }: { label: string; icon: string | null; selected: boolean; onPress: () => void }) {
   const reduced = useReducedMotion();
   const on = useAnimValue(selected ? 1 : 0);
 
@@ -226,7 +226,7 @@ function Chip({ label, slug, selected, onPress }: { label: string; slug: string 
             borderColor: on.interpolate({ inputRange: [0, 1], outputRange: [colors.border, colors.teal] }),
           },
         ]}>
-        <CategoryIcon slug={slug} size={18} color={selected ? colors.navy : colors.muted} />
+        <CategoryIcon icon={icon} size={18} color={selected ? colors.navy : colors.muted} />
         <Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
       </Animated.View>
     </PressableScale>

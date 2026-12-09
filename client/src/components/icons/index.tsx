@@ -80,11 +80,11 @@ export const SunIcon = (p: IconProps) => (
   </Icon>
 );
 
-const categoryIcons: Record<string, (p: IconProps) => ReactNode> = { men: MenIcon, women: WomenIcon, kids: KidsIcon, optical: OpticalIcon, sun: SunIcon };
+/** Keys match backend Category::ICONS (picked per category in the admin panel); 'all' is the app's own chip. */
+const categoryIcons: Record<string, (p: IconProps) => ReactNode> = { all: AllCategoriesIcon, men: MenIcon, women: WomenIcon, kids: KidsIcon, optical: OpticalIcon, sun: SunIcon };
 
-/** Chip icon by category slug (null = all). shortcut: slug map, move to an admin-picked icon field when categories get one. */
-export const CategoryIcon = ({ slug, ...p }: IconProps & { slug: string | null }) =>
-  slug === null ? <AllCategoriesIcon {...p} /> : (categoryIcons[slug] ?? OpticalIcon)(p);
+/** Category icon by key; no icon or an unknown key falls back to glasses. */
+export const CategoryIcon = ({ icon, ...p }: IconProps & { icon: string | null }) => (categoryIcons[icon ?? ''] ?? OpticalIcon)(p);
 
 export const BellIcon = (p: IconProps) => (
   <Icon {...p}>
