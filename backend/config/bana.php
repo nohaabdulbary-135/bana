@@ -14,7 +14,7 @@ return [
     */
 
     'currency' => [
-        'code' => env('BANA_CURRENCY', 'YER'),
+        'code' => env('BANA_CURRENCY', 'SAR'),
         'decimals' => (int) env('BANA_CURRENCY_DECIMALS', 2),
     ],
 
