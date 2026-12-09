@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A store branch, managed from the admin panel (pickup point, stock location).
@@ -16,6 +17,14 @@ class Branch extends Model
 {
     /** @use HasFactory<BranchFactory> */
     use HasFactory;
+
+    /**
+     * @return HasMany<BranchStock, $this>
+     */
+    public function stocks(): HasMany
+    {
+        return $this->hasMany(BranchStock::class);
+    }
 
     /**
      * @param  Builder<Branch>  $query

@@ -25,6 +25,8 @@ class ProductVariantResource extends JsonResource
             'image_url' => $this->image_path ? Storage::disk('public')->url($this->image_path) : null,
             'price' => $this->price,
             'compare_at_price' => $this->compare_at_price,
+            // True when active branches hold at least one unit (stock_total comes from Product::withCardRelations).
+            'in_stock' => (int) ($this->stock_total ?? 0) > 0,
         ];
     }
 }
