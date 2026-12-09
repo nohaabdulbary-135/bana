@@ -39,7 +39,7 @@ class AuditLogResource extends Resource
                 TextColumn::make('created_at')->label('الوقت')->dateTime()->sortable(),
                 TextColumn::make('user.name')->label('الموظف')->placeholder('-')->searchable(),
                 TextColumn::make('action')->label('العملية')->formatStateUsing(fn (string $state): string => AuditLog::ACTIONS[$state] ?? $state),
-                TextColumn::make('subject_id')->label('رقم الوصفة'),
+                TextColumn::make('subject_id')->label('رقم السجل'),
                 TextColumn::make('ip')->label('العنوان'),
             ])
             ->filters([SelectFilter::make('action')->label('العملية')->options(AuditLog::ACTIONS)]);

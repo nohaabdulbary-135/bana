@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ChatImageController;
 use App\Http\Controllers\PrescriptionImageController;
 use Illuminate\Support\Facades\Route;
 
@@ -8,3 +9,5 @@ Route::get('/', fn () => response()->json(['name' => config('app.name'), 'status
 
 Route::get('/admin/prescriptions/{prescription}/image', PrescriptionImageController::class)
     ->name('prescriptions.image');
+
+Route::get('/admin/chat-images/{message}', ChatImageController::class)->name('chat.image');
