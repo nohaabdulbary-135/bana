@@ -56,6 +56,30 @@ class Product extends Model
     }
 
     /**
+     * Products the customer app may show: active, with an active brand and at least one active variant.
+     *
+     * @param  Builder<Product>  $query
+     */
+    public function scopeListable(Builder $query): void
+    {
+        $query->active()->whereHas('variants', fn (Builder $variant) => $variant->where('is_active', true));
+    }
+
+    /**
+     * Eager-loads what a product card (ProductResource) renders: only active categories and variants.
+     *
+     * @param  Builder<Product>  $query
+     */
+    public function scopeWithCardRelations(Builder $query): void
+    {
+        $query->with([
+            'brand',
+            'categories' => fn ($categories) => $categories->active(),
+            'variants' => fn (HasMany $variants) => $variants->where('is_active', true),
+        ]);
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array

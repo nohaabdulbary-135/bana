@@ -30,10 +30,100 @@ export type Product = {
 };
 export type Home = { currency: Currency; brands: Brand[]; categories: Category[]; new_arrivals: Product[] };
 
-export async function getHome(): Promise<Home> {
-  const res = await fetch(`${API_URL}/api/v1/home`, { headers: { Accept: 'application/json' } });
-  if (!res.ok) {
-    throw new Error(`GET /api/v1/home failed: ${res.status}`);
+export type FrameShape = 'rectangle' | 'square' | 'round' | 'oval' | 'cat-eye' | 'browline' | 'aviator' | 'geometric';
+export const FRAME_SHAPES: FrameShape[] = ['rectangle', 'square', 'round', 'oval', 'cat-eye', 'browline', 'aviator', 'geometric'];
+export type ProductDetail = Product & {
+  description: string | null;
+  shape: string | null;
+  material: string | null;
+  size: { lens_width: number | null; bridge_width: number | null; temple_length: number | null };
+  categories: Category[];
+  brand: Brand;
+  related: Product[];
+};
+export type ProductSort = 'new' | 'price_asc' | 'price_desc';
+export type ProductQuery = { category?: string; brand?: string; shape?: string; q?: string; sort?: ProductSort; page?: number; per_page?: number };
+export type Page<T> = { data: T[]; meta: { current_page: number; last_page: number; per_page: number; total: number } };
+
+export type LensIcon = 'none' | 'single' | 'progressive' | 'reading' | 'blue';
+/** Price band on the worse eye's |SPH| / |CYL|; a null bound is open. */
+export type LensPrice = { sph_min: number | null; sph_max: number | null; cyl_min: number | null; cyl_max: number | null; price: number };
+export type LensType = {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  requires_prescription: boolean;
+  icon: LensIcon | null;
+  price_from: number;
+  prices: LensPrice[];
+};
+export type LensAddon = { id: number; name: string; slug: string; description: string | null; group: string; price: number };
+export type LensGroup = { key: string; label: string; multiple: boolean };
+export type Lenses = { currency: Currency; types: LensType[]; addons: LensAddon[]; groups: LensGroup[] };
+export type EyePower = { sph: number; cyl: number };
+/** `total` = lens + add-ons (no frame); lens_price and total are null when the power is outside every band or no prescription was sent. */
+export type LensQuote = { lens_price: number | null; addons_price: number; total: number | null; price_from: number };
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
   }
-  return ((await res.json()) as { data: Home }).data;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_URL}/api/v1${path}`, {
+    ...init,
+    headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}) },
+  });
+  if (!res.ok) {
+    // Path only: query strings never carry medical data, and bodies are never echoed.
+    throw new ApiError(res.status, `${init?.method ?? 'GET'} /api/v1${path.split('?')[0]} failed: ${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+
+export async function getHome(): Promise<Home> {
+  return (await request<{ data: Home }>('/home')).data;
+}
+
+let homeCache: Promise<Home> | null = null;
+/** Home payload shared by screens that only need the currency, brands and categories; dropped on failure so a retry refetches. */
+export function getCatalogMeta(): Promise<Home> {
+  homeCache ??= getHome().catch((e: unknown) => {
+    homeCache = null;
+    throw e;
+  });
+  return homeCache;
+}
+
+export function getProducts(query: ProductQuery): Promise<Page<Product>> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  }
+  return request<Page<Product>>(`/products?${params}`);
+}
+
+export async function getProduct(slug: string): Promise<ProductDetail> {
+  return (await request<{ data: ProductDetail }>(`/products/${encodeURIComponent(slug)}`)).data;
+}
+
+let lensesCache: Promise<Lenses> | null = null;
+export function getLenses(): Promise<Lenses> {
+  lensesCache ??= request<{ data: Lenses }>('/lenses').then(
+    (r) => r.data,
+    (e: unknown) => {
+      lensesCache = null;
+      throw e;
+    },
+  );
+  return lensesCache;
+}
+
+/** Server-side price (source of truth). The prescription goes in the body only, never in the URL or logs. */
+export async function quoteLens(body: { lens_type_id: number; addon_ids: number[]; prescription?: { right: EyePower; left: EyePower } }): Promise<LensQuote> {
+  return (await request<{ data: LensQuote }>('/lenses/quote', { method: 'POST', body: JSON.stringify(body) })).data;
 }

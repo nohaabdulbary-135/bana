@@ -60,6 +60,9 @@ const animations = {
   tabCart: { source: require('../../../assets/lottie/tab-cart.json'), loop: false, ratio: 1 },
   tabOrders: { source: require('../../../assets/lottie/tab-orders.json'), loop: false, ratio: 1 },
   tabAccount: { source: require('../../../assets/lottie/tab-account.json'), loop: false, ratio: 1 },
+  cartSuccess: { source: require('../../../assets/lottie/cart-success.json'), loop: false, ratio: 1 },
+  eyeRx: { source: require('../../../assets/lottie/eye-rx.json'), loop: true, ratio: 96 / 80 },
+  lensLayers: { source: require('../../../assets/lottie/lens-layers.json'), loop: true, ratio: 1.5 },
 } as const;
 
 type Name = keyof typeof animations;
@@ -186,3 +189,6 @@ export const ScanPrescription = ({ size = 28 }: IconAnimationProps) => <BanaLott
 export const ChatTyping = ({ size = 28 }: IconAnimationProps) => <BanaLottie source="chatTyping" size={size} />;
 export const TruckDrive = ({ size = 28 }: IconAnimationProps) => <BanaLottie source="truckDrive" size={size} />;
 export const ComingSoonAnim = ({ size = 200 }: IconAnimationProps) => <BanaLottie source="comingSoon" size={size} />;
+export const CartSuccess = ({ size = 140 }: IconAnimationProps) => <BanaLottie source="cartSuccess" size={size} />;
+export const EyeRx = ({ size = 72 }: IconAnimationProps) => <BanaLottie source="eyeRx" size={size} />;
+export const LensLayers = ({ size = 72 }: IconAnimationProps) => <BanaLottie source="lensLayers" size={size} />;

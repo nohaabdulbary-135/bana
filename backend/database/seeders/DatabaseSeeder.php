@@ -15,7 +15,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(CatalogSeeder::class);
+        $this->call([CatalogSeeder::class, LensSeeder::class]);
 
         // The default-password test account can open the admin panel, so it only exists locally.
         if (app()->environment('local')) {

@@ -2,7 +2,7 @@
 // Never replace these with an icon library.
 import type { ReactNode } from 'react';
 import type { ColorValue } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 
 import { colors } from '@/theme/colors';
 
@@ -168,6 +168,201 @@ export const AccountIcon = (p: IconProps) => (
     <Path d="M4 21a8 8 0 0 1 16 0" />
   </Icon>
 );
+
+/** Points back (right in Arabic): navy chevron + teal dot. Mirror it for LTR. */
+export const BackIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="m9 5 7 7-7 7" />
+    <Circle cx={6} cy={12} r={1.3} fill={teal} stroke="none" />
+  </Icon>
+);
+
+export const CheckIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={12} cy={12} r={9} />
+    <Path d="m8 12.5 2.7 2.7L16.2 9.6" stroke={teal} strokeWidth={2.2} />
+  </Icon>
+);
+
+export const CloseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M6 6l12 12" />
+    <Path d="M18 6 6 18" stroke={teal} />
+  </Icon>
+);
+
+export const PlusIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M12 5v14" />
+    <Path d="M5 12h14" stroke={teal} />
+  </Icon>
+);
+
+export const MinusIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M5 12h14" stroke={teal} />
+  </Icon>
+);
+
+export const TrashIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" />
+    <Path d="M10.5 11v5M13.5 11v5" stroke={teal} />
+  </Icon>
+);
+
+export const SortIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M7 4v16M3.5 16.5 7 20l3.5-3.5" />
+    <Path d="M14 7h7M14 12h5M14 17h3" stroke={teal} />
+  </Icon>
+);
+
+export const RulerIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x={2.5} y={8} width={19} height={8} rx={1.5} />
+    <Path d="M6.5 8v3M10.5 8v4M14.5 8v3M18.5 8v4" stroke={teal} />
+  </Icon>
+);
+
+export const PencilIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M4 20h4L19 9l-4-4L4 16z" />
+    <Path d="m13 7 4 4" stroke={teal} />
+  </Icon>
+);
+
+export const PhoneIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M5 4h3.5l1.8 4.5-2.3 1.4a11 11 0 0 0 6.1 6.1l1.4-2.3L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16 16 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4" />
+    <Path d="M15 3.5a5.5 5.5 0 0 1 5.5 5.5" stroke={teal} />
+  </Icon>
+);
+
+export const CameraIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.5L9 4.5h6L16.5 7H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />
+    <Circle cx={12} cy={13} r={3.3} stroke={teal} />
+  </Icon>
+);
+
+export const InfoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={12} cy={12} r={9} />
+    <Path d="M12 11v6" stroke={teal} />
+    <Circle cx={12} cy={7.6} r={1.1} fill={teal} stroke="none" />
+  </Icon>
+);
+
+// ── Frame shapes (filter chips + product page). Keys match the backend's shape keys. ─────────────────
+
+const Bridge = () => <Path d="M10.3 11.6a2.2 2.2 0 0 1 3.4 0" stroke={teal} />;
+
+const shapeIcons: Record<string, (p: IconProps) => ReactNode> = {
+  rectangle: (p) => (
+    <Icon {...p}>
+      <Rect x={1.8} y={8.5} width={8.5} height={6} rx={1.2} />
+      <Rect x={13.7} y={8.5} width={8.5} height={6} rx={1.2} />
+      <Bridge />
+    </Icon>
+  ),
+  square: (p) => (
+    <Icon {...p}>
+      <Rect x={2} y={7.5} width={8} height={8} rx={1.8} />
+      <Rect x={14} y={7.5} width={8} height={8} rx={1.8} />
+      <Bridge />
+    </Icon>
+  ),
+  round: (p) => (
+    <Icon {...p}>
+      <Circle cx={6.2} cy={12} r={4.2} />
+      <Circle cx={17.8} cy={12} r={4.2} />
+      <Bridge />
+    </Icon>
+  ),
+  oval: (p) => (
+    <Icon {...p}>
+      <Ellipse cx={6.1} cy={12} rx={4.4} ry={3.3} />
+      <Ellipse cx={17.9} cy={12} rx={4.4} ry={3.3} />
+      <Bridge />
+    </Icon>
+  ),
+  'cat-eye': (p) => (
+    <Icon {...p}>
+      <Path d="M1.5 8.5 10 10c.6 3-1.2 5.5-4 5.5S1.6 13 1.5 8.5Z" />
+      <Path d="M22.5 8.5 14 10c-.6 3 1.2 5.5 4 5.5s4.4-2.5 4.5-7Z" />
+      <Bridge />
+    </Icon>
+  ),
+  browline: (p) => (
+    <Icon {...p}>
+      <Path d="M2 12.2c.3 2.4 1.9 3.8 4.1 3.8s3.8-1.4 4.1-3.8M13.8 12.2c.3 2.4 1.9 3.8 4.1 3.8s3.8-1.4 4.1-3.8" />
+      <Path d="M1.8 9h8.6M13.6 9h8.6" stroke={teal} strokeWidth={2.6} />
+    </Icon>
+  ),
+  aviator: (p) => (
+    <Icon {...p}>
+      <Path d="M2 8.5h8c.5 4-1.3 7.5-4 7.5S1.6 12 2 8.5Z" />
+      <Path d="M22 8.5h-8c-.5 4 1.3 7.5 4 7.5s4.4-4 4-7.5Z" />
+      <Path d="M10 8.6h4" stroke={teal} />
+    </Icon>
+  ),
+  geometric: (p) => (
+    <Icon {...p}>
+      <Path d="M3.8 8.3h4.6l2.2 3.7-2.2 3.7H3.8L1.6 12Z" />
+      <Path d="M15.6 8.3h4.6l2.2 3.7-2.2 3.7h-4.6L13.4 12Z" />
+      <Bridge />
+    </Icon>
+  ),
+};
+
+/** Frame shape icon by key; unknown keys fall back to the round pair. */
+export const ShapeIcon = ({ shape, ...p }: IconProps & { shape: string | null }) => (shapeIcons[shape ?? ''] ?? shapeIcons.round)(p);
+
+// ── Lens types (lens configurator). Keys match the backend's lens type `icon`. ──────────────────────
+
+const lensIcons: Record<string, (p: IconProps) => ReactNode> = {
+  // Frame only / plain lenses: clear lens with a teal glint.
+  none: (p) => (
+    <Icon {...p}>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="M8 9.5a4.5 4.5 0 0 1 3-2.6" stroke={teal} />
+    </Icon>
+  ),
+  // Single vision: one focal line across the lens.
+  single: (p) => (
+    <Icon {...p}>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="M6 12h12" stroke={teal} strokeWidth={2.2} />
+    </Icon>
+  ),
+  // Progressive: far / mid / near zones stacked.
+  progressive: (p) => (
+    <Icon {...p}>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="M5.5 9.5h13" />
+      <Path d="M9 13.5c1.8 1.3 4.2 1.3 6 0M10.4 17c1 .5 2.2.5 3.2 0" stroke={teal} />
+    </Icon>
+  ),
+  // Reading: magnified near zone at the bottom.
+  reading: (p) => (
+    <Icon {...p}>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="M4.5 13.5h15" />
+      <Path d="M8.5 16.5h7" stroke={teal} strokeWidth={2.2} />
+    </Icon>
+  ),
+  // Blue light filter: screen ray bouncing off the lens.
+  blue: (p) => (
+    <Icon {...p}>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="M3 6.5 9 11l-3.5 6" stroke={teal} />
+      <Circle cx={15} cy={9.5} r={1.2} fill={teal} stroke="none" />
+    </Icon>
+  ),
+};
+
+export const LensTypeIcon = ({ icon, ...p }: IconProps & { icon: string | null }) => (lensIcons[icon ?? ''] ?? lensIcons.single)(p);
 
 /** Placeholder frame shown when a product has no image yet. */
 export const FrameIcon = ({ size = 96, color = colors.navy }: IconProps) => (

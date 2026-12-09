@@ -7,6 +7,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BlinkEmpty, ChatTyping, GlassesLoader, ScanPrescription, TruckDrive } from '@/components/animations/BanaLottie';
 import BrandIntro, { introDelay } from '@/components/BrandIntro';
 import HeroBanner from '@/components/HeroBanner';
+import { router } from 'expo-router';
+
+import Chip from '@/components/Chip';
 import { BellIcon, CartIcon, CategoryIcon, SearchIcon } from '@/components/icons';
 import { FadeInUp, FocusFade, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
@@ -78,7 +81,7 @@ export default function HomeScreen() {
                     </PressableScale>
                   </FadeInUp>
                   <FadeInUp delay={base + 140} fromScale={0.6} distance={0}>
-                    <PressableScale style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('tabs.cart')}>
+                    <PressableScale style={styles.iconBtn} onPress={() => router.navigate('/cart')} accessibilityRole="button" accessibilityLabel={t('tabs.cart')}>
                       <CartIcon size={20} />
                     </PressableScale>
                   </FadeInUp>
@@ -94,10 +97,10 @@ export default function HomeScreen() {
             </FadeInUp>
 
             <FadeInUp delay={base + 220} fromScale={0.97} distance={8}>
-              <View style={styles.search}>
+              <PressableScale style={styles.search} onPress={() => router.navigate('/store')} accessibilityRole="search">
                 <SearchIcon size={18} color={colors.muted} />
                 <Text style={styles.searchText}>{t('home.searchPlaceholder')}</Text>
-              </View>
+              </PressableScale>
             </FadeInUp>
 
             <View style={[styles.heroArea, desktop && styles.heroRow]}>
@@ -136,7 +139,11 @@ export default function HomeScreen() {
                 <View style={styles.brands}>
                   {state.home.brands.map((b, i) => (
                     <FadeInUp key={b.id} delay={dataBase + 60 + stagger(i)} style={styles.brand}>
-                      <PressableScale style={[styles.brandBox, desktop && styles.brandBoxDesktop]} accessibilityRole="button" accessibilityLabel={b.name}>
+                      <PressableScale
+                        style={[styles.brandBox, desktop && styles.brandBoxDesktop]}
+                        onPress={() => router.navigate({ pathname: '/store', params: { brand: b.slug } })}
+                        accessibilityRole="button"
+                        accessibilityLabel={b.name}>
                         {b.logo_url ? (
                           <Image source={{ uri: b.logo_url }} style={styles.brandLogo} resizeMode="contain" accessibilityLabel={b.name} />
                         ) : (
@@ -151,14 +158,23 @@ export default function HomeScreen() {
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                   {[{ slug: null, name: t('home.allCategories'), icon: 'all' }, ...state.home.categories].map((c, i) => (
                     <FadeInUp key={c.slug ?? 'all'} axis="start" distance={20} delay={dataBase + 200 + stagger(i, 50)}>
-                      <Chip label={c.name} icon={c.icon} selected={c.slug === category} onPress={() => setCategory(c.slug)} />
+                      <Chip
+                        label={c.name}
+                        icon={(color) => <CategoryIcon icon={c.icon} size={18} color={color} />}
+                        selected={c.slug === category}
+                        onPress={() => setCategory(c.slug)}
+                      />
                     </FadeInUp>
                   ))}
                 </ScrollView>
 
                 <FadeInUp delay={dataBase + 260} style={styles.section}>
                   <Text style={styles.sectionTitle}>{t('home.newArrivals')}</Text>
-                  <ViewAllLink label={t('common.viewAll')} startDelay={900} />
+                  <ViewAllLink
+                    label={t('common.viewAll')}
+                    startDelay={900}
+                    onPress={() => router.navigate(category ? { pathname: '/store', params: { category } } : '/store')}
+                  />
                 </FadeInUp>
                 {/* Remounting on category change replays the grid's staggered entrance instead of jumping. */}
                 <ProductGrid
@@ -203,33 +219,6 @@ function RotatingTitle() {
       {/* Titles are kept short (one line) so swapping them never shifts the page. */}
       <Text style={styles.title}>{titles[index]}</Text>
     </Animated.View>
-  );
-}
-
-/** Category chip whose fill and border cross-fade on selection. */
-function Chip({ label, icon, selected, onPress }: { label: string; icon: string | null; selected: boolean; onPress: () => void }) {
-  const reduced = useReducedMotion();
-  const on = useAnimValue(selected ? 1 : 0);
-
-  useEffect(() => {
-    // Colors can't run on the native driver.
-    Animated.timing(on, { toValue: selected ? 1 : 0, duration: reduced ? 0 : 250, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
-  }, [selected, reduced, on]);
-
-  return (
-    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }}>
-      <Animated.View
-        style={[
-          styles.chip,
-          {
-            backgroundColor: on.interpolate({ inputRange: [0, 1], outputRange: ['rgba(75,195,198,0)', 'rgba(75,195,198,0.15)'] }),
-            borderColor: on.interpolate({ inputRange: [0, 1], outputRange: [colors.border, colors.teal] }),
-          },
-        ]}>
-        <CategoryIcon icon={icon} size={18} color={selected ? colors.navy : colors.muted} />
-        <Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
-      </Animated.View>
-    </PressableScale>
   );
 }
 
@@ -342,9 +331,6 @@ const styles = StyleSheet.create({
   brandNameDesktop: { fontSize: 22 },
   brandTagline: { fontSize: 11, color: colors.muted },
   chips: { gap: 8, marginBottom: 20 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
-  chipText: { fontSize: 13, color: colors.foreground },
-  chipTextOn: { color: colors.navy, fontWeight: '500' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
   gridItem: { paddingHorizontal: 6, marginBottom: 12 },
   skeletonBrand: { height: 64, borderRadius: 16 },

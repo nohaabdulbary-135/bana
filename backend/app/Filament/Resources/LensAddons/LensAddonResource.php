@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Filament\Resources\LensAddons;
+
+use App\Filament\Resources\LensAddons\Pages\CreateLensAddon;
+use App\Filament\Resources\LensAddons\Pages\EditLensAddon;
+use App\Filament\Resources\LensAddons\Pages\ListLensAddons;
+use App\Filament\Resources\LensAddons\Schemas\LensAddonForm;
+use App\Filament\Resources\LensAddons\Tables\LensAddonsTable;
+use App\Models\LensAddon;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Tables\Table;
+use UnitEnum;
+
+class LensAddonResource extends Resource
+{
+    protected static ?string $model = LensAddon::class;
+
+    protected static ?string $modelLabel = 'إضافة عدسة';
+
+    protected static ?string $pluralModelLabel = 'إضافات العدسات';
+
+    protected static string|UnitEnum|null $navigationGroup = 'العدسات';
+
+    protected static ?int $navigationSort = 2;
+
+    public static function form(Schema $schema): Schema
+    {
+        return LensAddonForm::configure($schema);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return LensAddonsTable::configure($table);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListLensAddons::route('/'),
+            'create' => CreateLensAddon::route('/create'),
+            'edit' => EditLensAddon::route('/{record}/edit'),
+        ];
+    }
+}

@@ -1,1 +1,338 @@
-export { default } from '@/components/ComingSoon';
+import { useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { BlinkEmpty, GlassesLoader } from '@/components/animations/BanaLottie';
+import Button from '@/components/Button';
+import Chip from '@/components/Chip';
+import { CategoryIcon, CloseIcon, SearchIcon, ShapeIcon, SortIcon } from '@/components/icons';
+import { FadeInUp, FocusFade, PressableScale, Skeleton, stagger } from '@/components/motion';
+import ProductCard from '@/components/ProductCard';
+import Text, { FONT_FAMILY } from '@/components/Text';
+import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
+import { FRAME_SHAPES, getCatalogMeta, getProducts, type Home, type Product, type ProductSort } from '@/lib/api';
+import { colors } from '@/theme/colors';
+
+const PER_PAGE = 12;
+const SORTS: ProductSort[] = ['new', 'price_asc', 'price_desc'];
+const COLUMNS = { phone: 2, tablet: 3, desktop: 3 } as const;
+
+type Filters = { category: string | null; brand: string | null; shape: string | null; sort: ProductSort };
+/** `key` = the filters + search the list was loaded for; a list for other filters means "loading". */
+type List = { key: string; items: Product[]; page: number; lastPage: number; total: number };
+
+const firstParam = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || null;
+
+export default function StoreScreen() {
+  const { t } = useTranslation();
+  const breakpoint = useBreakpoint();
+  const desktop = breakpoint === 'desktop';
+  const params = useLocalSearchParams<{ category?: string; brand?: string }>();
+
+  const [meta, setMeta] = useState<Home | null>(null);
+  const [filters, setFilters] = useState<Filters>({ category: firstParam(params.category), brand: firstParam(params.brand), shape: null, sort: 'new' });
+  const [query, setQuery] = useState('');
+  const [q, setQ] = useState('');
+  const [list, setList] = useState<List | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [metaFailed, setMetaFailed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  // Tabs stay mounted, so a deep link from home (category / brand) arrives as new params on this same screen.
+  const paramKey = `${params.category ?? ''}|${params.brand ?? ''}`;
+  const [seenParams, setSeenParams] = useState(paramKey);
+  if (paramKey !== seenParams) {
+    setSeenParams(paramKey);
+    if (params.category || params.brand) setFilters((f) => ({ ...f, category: firstParam(params.category), brand: firstParam(params.brand) }));
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(query.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    getCatalogMeta()
+      .then(setMeta)
+      .catch(() => setMetaFailed(true));
+  }, [attempt]);
+
+  const key = JSON.stringify([filters, q]);
+  const fetchPage = useCallback(
+    (page: number) =>
+      getProducts({ category: filters.category ?? undefined, brand: filters.brand ?? undefined, shape: filters.shape ?? undefined, q, sort: filters.sort, page, per_page: PER_PAGE }),
+    [filters, q],
+  );
+
+  useEffect(() => {
+    // Responses can come back out of order when filters change quickly; a superseded request never writes.
+    let current = true;
+    fetchPage(1)
+      .then((res) => current && setList({ key, items: res.data, page: res.meta.current_page, lastPage: res.meta.last_page, total: res.meta.total }))
+      .catch(() => current && setFailedKey(key));
+    return () => {
+      current = false;
+    };
+  }, [fetchPage, key, attempt]);
+
+  const status = metaFailed || failedKey === key ? 'error' : list?.key === key && meta ? 'ready' : 'loading';
+  const items = status === 'ready' && list ? list.items : [];
+  const hasMore = status === 'ready' && !!list && list.page < list.lastPage;
+  const loadMore = () => {
+    if (!list || !hasMore || loadingMore) return;
+    setLoadingMore(true);
+    fetchPage(list.page + 1)
+      .then((res) =>
+        // Ignore the page if the filters changed while it loaded.
+        setList((l) =>
+          l && l.key === key
+            ? { ...l, items: [...l.items, ...res.data.filter((p) => !l.items.some((x) => x.id === p.id))], page: res.meta.current_page, lastPage: res.meta.last_page }
+            : l,
+        ),
+      )
+      .catch(() => {})
+      .finally(() => setLoadingMore(false));
+  };
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+    if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 400) loadMore();
+  };
+
+  const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
+  const reset = () => {
+    setFilters({ category: null, brand: null, shape: null, sort: filters.sort });
+    setQuery('');
+  };
+  const retry = () => {
+    setMetaFailed(false);
+    setFailedKey(null);
+    setAttempt((a) => a + 1);
+  };
+  const nextSort = () => set({ sort: SORTS[(SORTS.indexOf(filters.sort) + 1) % SORTS.length] });
+
+  const categoryChips = meta
+    ? [{ slug: null, name: t('home.allCategories'), icon: 'all' as string | null }, ...meta.categories].map((c) => (
+        <Chip
+          key={c.slug ?? 'all'}
+          label={c.name}
+          selected={filters.category === c.slug}
+          onPress={() => set({ category: c.slug })}
+          icon={(color) => <CategoryIcon icon={c.icon} size={18} color={color} />}
+        />
+      ))
+    : [];
+  const brandChips = meta
+    ? [{ slug: null, name: t('store.allBrands') }, ...meta.brands].map((b) => (
+        <Chip key={b.slug ?? 'all'} label={b.name} selected={filters.brand === b.slug} onPress={() => set({ brand: b.slug })} />
+      ))
+    : [];
+  const shapeChips = [null, ...FRAME_SHAPES].map((s) => (
+    <Chip
+      key={s ?? 'all'}
+      label={s ? t(`shapes.${s}`) : t('store.allShapes')}
+      selected={filters.shape === s}
+      onPress={() => set({ shape: s })}
+      icon={s ? (color) => <ShapeIcon shape={s} size={20} color={color} /> : undefined}
+    />
+  ));
+
+  const search = (
+    <View style={styles.search}>
+      <SearchIcon size={18} color={colors.muted} />
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t('store.searchPlaceholder')}
+        placeholderTextColor={colors.muted}
+        style={styles.searchInput}
+        returnKeyType="search"
+        accessibilityLabel={t('store.searchPlaceholder')}
+      />
+      {query ? (
+        <PressableScale onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel={t('store.clearSearch')} hitSlop={8}>
+          <CloseIcon size={18} color={colors.muted} />
+        </PressableScale>
+      ) : null}
+    </View>
+  );
+
+  const toolbar = (
+    <View style={styles.toolbar}>
+      <Text style={styles.count} accessibilityLiveRegion="polite">
+        {status === 'ready' && list ? t('store.count', { count: list.total }) : ' '}
+      </Text>
+      <PressableScale style={styles.sortBtn} onPress={nextSort} accessibilityRole="button" accessibilityLabel={`${t('store.sort')}: ${t(`store.sorts.${filters.sort}`)}`}>
+        <SortIcon size={18} />
+        <FadeInUp key={filters.sort} distance={6} duration={240}>
+          <Text style={styles.sortText}>{t(`store.sorts.${filters.sort}`)}</Text>
+        </FadeInUp>
+      </PressableScale>
+    </View>
+  );
+
+  const columns = COLUMNS[breakpoint];
+  const results = (
+    <>
+      {status === 'loading' && <GridSkeleton columns={columns} />}
+      {status === 'error' && (
+        <FadeInUp style={styles.status}>
+          <BlinkEmpty size={140} />
+          <Text style={styles.statusText}>{t('common.loadError')}</Text>
+          <Button variant="secondary" label={t('common.retry')} onPress={retry} />
+        </FadeInUp>
+      )}
+      {status === 'ready' && items.length === 0 && (
+        <FadeInUp style={styles.status} fromScale={0.95}>
+          <BlinkEmpty size={160} />
+          <Text style={styles.statusTitle}>{t('store.empty')}</Text>
+          <Text style={styles.statusText}>{t('store.emptyHint')}</Text>
+          <Button variant="secondary" label={t('store.resetFilters')} onPress={reset} />
+        </FadeInUp>
+      )}
+      {status === 'ready' && items.length > 0 && meta && (
+        <View style={styles.grid}>
+          {items.map((p, i) => (
+            // New pages stagger on their own (index within the page), so "load more" never waits on the whole list.
+            <FadeInUp key={p.id} delay={stagger(i % PER_PAGE, 50)} duration={360} style={[styles.gridItem, { width: `${100 / columns}%` }]}>
+              <ProductCard product={p} currency={meta.currency} />
+            </FadeInUp>
+          ))}
+        </View>
+      )}
+      {loadingMore && (
+        <View style={styles.more}>
+          <GlassesLoader size={80} accessibilityLabel={t('animations.loading')} />
+        </View>
+      )}
+      {hasMore && !loadingMore && <Button variant="secondary" label={t('store.loadMore')} onPress={loadMore} style={styles.moreBtn} />}
+    </>
+  );
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <FocusFade>
+        <ScrollView
+          contentContainerStyle={[styles.content, breakpoint !== 'phone' && styles.contentWide]}
+          onScroll={onScroll}
+          scrollEventThrottle={200}
+          keyboardShouldPersistTaps="handled">
+          <View style={styles.inner}>
+            <FadeInUp>
+              <Text style={styles.title}>{t('store.title')}</Text>
+              <Text style={styles.subtitle}>{t('store.subtitle')}</Text>
+            </FadeInUp>
+
+            {desktop ? (
+              <View style={styles.desktopRow}>
+                <FadeInUp axis="start" distance={24} delay={80} style={styles.sidebar}>
+                  {search}
+                  <Section title={t('store.categories')}>{categoryChips}</Section>
+                  <Section title={t('store.shapes')}>{shapeChips}</Section>
+                  <Section title={t('store.brands')}>{brandChips}</Section>
+                </FadeInUp>
+                <View style={styles.main}>
+                  {toolbar}
+                  {results}
+                </View>
+              </View>
+            ) : (
+              <>
+                <FadeInUp delay={60} fromScale={0.97} distance={8}>
+                  {search}
+                </FadeInUp>
+                <ChipRow delay={120}>{categoryChips}</ChipRow>
+                <ChipRow delay={180}>{shapeChips}</ChipRow>
+                <ChipRow delay={240}>{brandChips}</ChipRow>
+                {toolbar}
+                {results}
+              </>
+            )}
+          </View>
+        </ScrollView>
+      </FocusFade>
+    </SafeAreaView>
+  );
+}
+
+function ChipRow({ children, delay }: { children: ReactNode[]; delay: number }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+      {children.map((chip, i) => (
+        <FadeInUp key={i} axis="start" distance={20} delay={delay + stagger(i, 40)}>
+          {chip}
+        </FadeInUp>
+      ))}
+    </ScrollView>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode[] }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.wrap}>{children}</View>
+    </View>
+  );
+}
+
+function GridSkeleton({ columns }: { columns: number }) {
+  return (
+    <FadeInUp>
+      <View style={styles.grid}>
+        {Array.from({ length: columns * 2 }, (_, i) => (
+          <View key={i} style={[styles.gridItem, { width: `${100 / columns}%` }]}>
+            <Skeleton style={styles.skeletonImage} />
+            <Skeleton style={styles.skeletonLine} />
+            <Skeleton style={[styles.skeletonLine, styles.skeletonShort]} />
+          </View>
+        ))}
+      </View>
+    </FadeInUp>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.background },
+  content: { paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12 },
+  contentWide: { paddingHorizontal: 24, paddingTop: 24 },
+  inner: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
+  title: { fontSize: 22, fontWeight: '700', color: colors.navy },
+  subtitle: { fontSize: 14, color: colors.muted, marginBottom: 12 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 48,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    marginBottom: 12,
+  },
+  searchInput: { flex: 1, fontSize: 14, color: colors.foreground, fontFamily: FONT_FAMILY.regular, height: '100%' },
+  chipRow: { gap: 8, paddingBottom: 10 },
+  toolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 8 },
+  count: { fontSize: 13, color: colors.muted },
+  sortBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: colors.surface },
+  sortText: { fontSize: 13, fontWeight: '500', color: colors.navy },
+  desktopRow: { flexDirection: 'row', gap: 32, alignItems: 'flex-start' },
+  sidebar: { width: 280, gap: 8 },
+  main: { flex: 1 },
+  section: { marginBottom: 16, gap: 10 },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.navy },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
+  gridItem: { paddingHorizontal: 6, marginBottom: 12 },
+  skeletonImage: { aspectRatio: 1.45, borderRadius: 16, marginBottom: 8 },
+  skeletonLine: { height: 12, marginBottom: 6 },
+  skeletonShort: { width: '50%' },
+  status: { alignItems: 'center', paddingVertical: 32, gap: 12 },
+  statusTitle: { fontSize: 16, fontWeight: '700', color: colors.navy, textAlign: 'center' },
+  statusText: { fontSize: 14, color: colors.muted, textAlign: 'center' },
+  more: { alignItems: 'center', paddingVertical: 16 },
+  moreBtn: { alignSelf: 'center', marginTop: 8 },
+});

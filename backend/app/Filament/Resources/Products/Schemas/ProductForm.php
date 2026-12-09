@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Filament\Support\MoneyField;
 use App\Filament\Support\SlugField;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
@@ -113,8 +114,8 @@ class ProductForm
                                     ->maxLength(255)
                                     ->distinct()
                                     ->unique(ignoreRecord: true),
-                                self::money('price', 'السعر')->required(),
-                                self::money('compare_at_price', 'السعر قبل الخصم')->gt('price'),
+                                MoneyField::make('price', 'السعر')->required(),
+                                MoneyField::make('compare_at_price', 'السعر قبل الخصم')->gt('price'),
                                 Toggle::make('is_active')->label('مفعّل')->default(true)->inline(false),
                                 FileUpload::make('image_path')
                                     ->label('الصورة')
@@ -127,21 +128,5 @@ class ProductForm
                             ]),
                     ]),
             ]);
-    }
-
-    /**
-     * A price field typed in whole currency units but stored in the smallest unit (config bana.currency).
-     */
-    private static function money(string $name, string $label): TextInput
-    {
-        $factor = 10 ** config('bana.currency.decimals');
-
-        return TextInput::make($name)
-            ->label($label)
-            ->numeric()
-            ->minValue(0)
-            ->suffix(config('bana.currency.code'))
-            ->formatStateUsing(fn (?int $state): int|float|null => $state === null ? null : $state / $factor)
-            ->dehydrateStateUsing(fn (int|float|string|null $state): ?int => blank($state) ? null : (int) round((float) $state * $factor));
     }
 }
