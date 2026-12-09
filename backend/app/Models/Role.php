@@ -18,6 +18,7 @@ class Role extends Model
         'stock.manage' => 'المخزون: الكميات حسب الفرع',
         'imports.manage' => 'استيراد Excel وسجل الاستيراد',
         'settings.manage' => 'الإعدادات: الفروع والعملات',
+        'customers.view' => 'العملاء: عرض بياناتهم وعناوينهم (قراءة فقط)',
         'users.manage' => 'المستخدمون والأدوار',
     ];
 

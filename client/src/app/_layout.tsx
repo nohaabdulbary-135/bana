@@ -12,6 +12,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { auth } from '@/lib/auth';
+
 // Native RTL comes from the expo-localization plugin (forcesRTL in app.json); web needs the page direction.
 if (Platform.OS === 'web') {
   document.documentElement.dir = 'rtl';
@@ -27,6 +29,10 @@ export default function RootLayout() {
   });
 
   const ready = fontsLoaded || !!fontError;
+
+  useEffect(() => {
+    void auth.restore();
+  }, []);
 
   // Web: fade out the HTML splash (public/index.html) once the app can paint with the brand font.
   useEffect(() => {
@@ -47,6 +53,7 @@ export default function RootLayout() {
     <>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="addresses" />
       </Stack>
       <StatusBar style="dark" />
     </>
