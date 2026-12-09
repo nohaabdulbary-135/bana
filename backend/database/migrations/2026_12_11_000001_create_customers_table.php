@@ -26,7 +26,9 @@ return new class extends Migration
             // Never the code itself: only its hash is stored (SRS §8).
             $table->string('code_hash');
             $table->unsignedTinyInteger('attempts')->default(0);
-            $table->timestamp('expires_at');
+            // Nullable on purpose: MariaDB gives the first NOT NULL timestamp ON UPDATE CURRENT_TIMESTAMP,
+            // which would silently reset the expiry on every wrong attempt. The app always sets it.
+            $table->timestamp('expires_at')->nullable();
             $table->timestamp('locked_until')->nullable();
             $table->timestamp('consumed_at')->nullable();
             $table->timestamp('created_at')->nullable();
