@@ -8,18 +8,20 @@ import AddedToCart from '@/components/AddedToCart';
 import { BlinkEmpty, EyeRx, GlassesLoader, LensLayers } from '@/components/animations/BanaLottie';
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
+import Chip from '@/components/Chip';
 import { BackIcon, CameraIcon, CheckIcon, FrameIcon, InfoIcon, LensTypeIcon, MinusIcon, PencilIcon, PhoneIcon, PlusIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { getLenses, getProduct, quoteLens, type LensAddon, type LensQuote, type Lenses, type LensType, type ProductDetail } from '@/lib/api';
+import { getLenses, getPrescriptions, getProduct, quoteLens, type Prescription as SavedPrescription, type LensAddon, type LensQuote, type Lenses, type LensType, type ProductDetail } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { cart, type Prescription } from '@/lib/cart';
 import { estimateLensPrice, formatPower } from '@/lib/lens';
 import { formatPrice } from '@/lib/money';
 import { colors } from '@/theme/colors';
 
 type Step = 'type' | 'rx' | 'addons' | 'summary';
-type RxMode = 'manual' | 'later';
+type RxMode = 'manual' | 'later' | 'saved';
 // AXIS and PD are typed, so they stay strings until validated.
 type EyeInput = { sph: number; cyl: number; axis: string; add: number };
 type RxInput = { right: EyeInput; left: EyeInput; pd: string };
@@ -62,6 +64,7 @@ export default function LensesScreen() {
   // The prescription lives in component state only: never persisted, never logged.
   const [rx, setRx] = useState<RxInput>({ right: emptyEye, left: emptyEye, pd: '' });
   const [showErrors, setShowErrors] = useState(false);
+  const [savedId, setSavedId] = useState<{ id: number; label: string } | null>(null);
   const [addonIds, setAddonIds] = useState<number[]>([]);
   const [stepIndex, setStepIndex] = useState(0);
   const [dir, setDir] = useState(1);
@@ -140,10 +143,10 @@ export default function LensesScreen() {
   const ready = quote.status === 'ready' ? quote.quote : null;
   const lensPrice = ready ? (ready.lens_price ?? ready.price_from) : (estimate ?? type?.price_from ?? 0);
   const addonsPrice = ready ? ready.addons_price : selectedAddons.reduce((s, a) => s + a.price, 0);
-  const isFrom = type?.requires_prescription ? (ready ? ready.lens_price === null : rxMode === 'later' || outOfRange) : false;
+  const isFrom = type?.requires_prescription ? (ready ? ready.lens_price === null : rxMode === 'later' || rxMode === 'saved' || outOfRange) : false;
   const total = framePrice + (type ? lensPrice : 0) + addonsPrice;
 
-  const canNext = step === 'type' ? Boolean(type) : step === 'rx' ? rxMode === 'later' || Object.keys(errors).length === 0 : true;
+  const canNext = step === 'type' ? Boolean(type) : step === 'rx' ? rxMode === 'later' || (rxMode === 'saved' ? savedId !== null : Object.keys(errors).length === 0) : true;
   const go = (delta: number) => {
     const target = Math.max(0, Math.min(steps.length - 1, steps.indexOf(step) + delta));
     setDir(delta);
@@ -181,7 +184,7 @@ export default function LensesScreen() {
         typeName: type.name,
         icon: type.icon,
         addons: selectedAddons.map((a) => ({ id: a.id, name: a.name })),
-        rx: !type.requires_prescription ? null : rxMode === 'later' ? { mode: 'later' } : { mode: 'manual', prescription: toPrescription(rx, withAdd) },
+        rx: !type.requires_prescription ? null : rxMode === 'later' ? { mode: 'later' } : rxMode === 'saved' && savedId ? { mode: 'saved', prescriptionId: savedId.id, label: savedId.label } : { mode: 'manual', prescription: toPrescription(rx, withAdd) },
       },
       framePrice,
       lensPrice: ready.lens_price ?? ready.price_from,
@@ -201,7 +204,7 @@ export default function LensesScreen() {
       imageUrl={variant?.image_url ?? product.image_url}
       colorName={variant?.color_name}
       type={type}
-      rxLine={!type ? null : !type.requires_prescription ? t('lenses.rxNotNeeded') : rxMode === 'later' ? t('lenses.rxLaterShort') : t('lenses.rxEntered')}
+      rxLine={!type ? null : !type.requires_prescription ? t('lenses.rxNotNeeded') : rxMode === 'later' ? t('lenses.rxLaterShort') : rxMode === 'saved' ? t('lenses.rxSavedShort') : t('lenses.rxEntered')}
       addons={selectedAddons}
       rows={[
         { label: t('lenses.frame'), value: price(framePrice) },
@@ -241,16 +244,15 @@ export default function LensesScreen() {
               [
                 { key: 'manual', Icon: PencilIcon, title: 'rxManual', hint: 'rxManualHint' },
                 { key: 'later', Icon: PhoneIcon, title: 'rxLater', hint: 'rxLaterHint' },
-                { key: 'photo', Icon: CameraIcon, title: 'rxPhoto', hint: 'rxPhotoHint' },
+                { key: 'saved', Icon: CameraIcon, title: 'rxSaved', hint: 'rxSavedHint' },
               ] as const
             ).map(({ key, Icon, title, hint }, i) => (
               <FadeInUp key={key} delay={stagger(i, 70)} style={desktop ? styles.cardThird : undefined}>
                 <SelectCard
                   compact
                   selected={rxMode === key}
-                  disabled={key === 'photo'}
-                  onPress={key === 'photo' ? undefined : () => setRxMode(key)}
-                  icon={<Icon size={26} color={key === 'photo' ? colors.muted : colors.navy} />}>
+                  onPress={() => setRxMode(key)}
+                  icon={<Icon size={26} color={colors.navy} />}>
                   <Text style={styles.cardTitle}>{t(`lenses.${title}`)}</Text>
                   <Text style={styles.cardText}>{t(`lenses.${hint}`)}</Text>
                 </SelectCard>
@@ -261,6 +263,10 @@ export default function LensesScreen() {
             <FadeInUp key="manual" delay={120}>
               <RxForm rx={rx} setRx={setRx} withAdd={withAdd} errors={showErrors ? errors : {}} onTalk={() => setRxMode('later')} />
               {outOfRange ? <Text style={styles.warn}>{t('lenses.outOfRange')}</Text> : null}
+            </FadeInUp>
+          ) : rxMode === 'saved' ? (
+            <FadeInUp key="saved" style={styles.note}>
+              <SavedPrescriptions selected={savedId} onSelect={setSavedId} />
             </FadeInUp>
           ) : (
             <FadeInUp key="later" style={styles.note}>
@@ -774,3 +780,38 @@ const styles = StyleSheet.create({
   bottomTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   status: { alignItems: 'center', paddingVertical: 48, gap: 12 },
 });
+
+/** Picks one of the signed-in customer's saved prescriptions (rejected ones are hidden). Values stay on the server. */
+function SavedPrescriptions({ selected, onSelect }: { selected: { id: number; label: string } | null; onSelect: (value: { id: number; label: string }) => void }) {
+  const { t } = useTranslation();
+  const { status } = useAuth();
+  const [items, setItems] = useState<SavedPrescription[] | null>(null);
+
+  useEffect(() => {
+    if (status !== 'signedIn') return;
+    void getPrescriptions().then(
+      (list) => setItems(list.filter((p) => p.status !== 'rejected')),
+      () => setItems([]),
+    );
+  }, [status]);
+
+  if (status !== 'signedIn') {
+    return (
+      <View style={{ gap: 10 }}>
+        <Text style={styles.noteText}>{t('prescriptions.loginNeeded')}</Text>
+        <Button variant="secondary" label={t('checkout.login')} onPress={() => router.push('/account')} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ gap: 10 }}>
+      {items === null ? <Text style={styles.noteText}>…</Text> : items.length === 0 ? <Text style={styles.noteText}>{t('prescriptions.none')}</Text> : null}
+      {items?.map((p) => {
+        const label = p.label || t('prescriptions.untitled', { id: p.id });
+        return <Chip key={p.id} label={`${label} (${p.status_label})`} selected={selected?.id === p.id} onPress={() => onSelect({ id: p.id, label })} />;
+      })}
+      <Button variant="secondary" label={t('prescriptions.add')} onPress={() => router.push('/prescriptions')} />
+    </View>
+  );
+}

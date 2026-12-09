@@ -19,7 +19,7 @@ export type CartLine = {
     icon: LensIcon | null;
     addons: { id: number; name: string }[];
     /** 'manual' keeps the prescription here, in memory only; 'later' = the optician follows up. */
-    rx: { mode: 'manual'; prescription: Prescription } | { mode: 'later' } | null;
+    rx: { mode: 'manual'; prescription: Prescription } | { mode: 'later' } | { mode: 'saved'; prescriptionId: number; label: string } | null;
   } | null;
   framePrice: number;
   lensPrice: number;

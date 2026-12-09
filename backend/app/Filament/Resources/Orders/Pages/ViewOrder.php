@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Orders\Pages;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Order;
 use App\Models\PaymentMethod;
+use App\Models\Prescription;
 use App\Services\OrderPlacer;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -89,8 +90,9 @@ class ViewOrder extends ViewRecord
                     TextEntry::make('product_name')->label('الإطار')->formatStateUsing(fn ($state, $record): string => "{$state} - {$record->color_name} ({$record->sku})"),
                     TextEntry::make('quantity')->label('الكمية'),
                     TextEntry::make('lens_name')->label('العدسة')->placeholder('إطار فقط')->formatStateUsing(fn ($state, $record): string => $state.($record->addons ? ' + '.collect($record->addons)->pluck('name')->implode('، ') : '')),
-                    TextEntry::make('rx_mode')->label('الوصفة')->formatStateUsing(fn (string $state): string => match ($state) {
+                    TextEntry::make('rx_mode')->label('الوصفة')->helperText(fn ($record): ?string => $record->prescriptionRecord ? 'حالتها: '.Prescription::STATUSES[$record->prescriptionRecord->status] : null)->formatStateUsing(fn (string $state): string => match ($state) {
                         'manual' => 'أدخلها العميل (يراجعها الفني)',
+                        'saved' => 'وصفة محفوظة',
                         'later' => 'ستُرسل لاحقًا',
                         default => 'لا يوجد',
                     }),
