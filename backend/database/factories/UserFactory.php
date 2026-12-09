@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -30,7 +31,17 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Tests act as the general manager unless they ask for another role with withRole().
+            'role_id' => Role::where('key', 'general_manager')->value('id'),
         ];
+    }
+
+    /**
+     * Give the user one of the seeded roles by its key (e.g. 'branch_staff').
+     */
+    public function withRole(string $key): static
+    {
+        return $this->state(fn () => ['role_id' => Role::where('key', $key)->value('id')]);
     }
 
     /**

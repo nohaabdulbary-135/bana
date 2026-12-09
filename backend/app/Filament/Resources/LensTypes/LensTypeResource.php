@@ -7,6 +7,7 @@ use App\Filament\Resources\LensTypes\Pages\EditLensType;
 use App\Filament\Resources\LensTypes\Pages\ListLensTypes;
 use App\Filament\Resources\LensTypes\Schemas\LensTypeForm;
 use App\Filament\Resources\LensTypes\Tables\LensTypesTable;
+use App\Filament\Support\RequiresPermission;
 use App\Models\LensType;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -15,7 +16,11 @@ use UnitEnum;
 
 class LensTypeResource extends Resource
 {
+    use RequiresPermission;
+
     protected static ?string $model = LensType::class;
+
+    protected static string $permission = 'catalog.manage';
 
     protected static ?string $modelLabel = 'نوع عدسة';
 

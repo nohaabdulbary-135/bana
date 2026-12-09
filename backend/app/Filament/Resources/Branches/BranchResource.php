@@ -7,6 +7,7 @@ use App\Filament\Resources\Branches\Pages\EditBranch;
 use App\Filament\Resources\Branches\Pages\ListBranches;
 use App\Filament\Resources\Branches\Schemas\BranchForm;
 use App\Filament\Resources\Branches\Tables\BranchesTable;
+use App\Filament\Support\RequiresPermission;
 use App\Models\Branch;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -15,7 +16,11 @@ use UnitEnum;
 
 class BranchResource extends Resource
 {
+    use RequiresPermission;
+
     protected static ?string $model = Branch::class;
+
+    protected static string $permission = 'settings.manage';
 
     protected static ?string $modelLabel = 'فرع';
 

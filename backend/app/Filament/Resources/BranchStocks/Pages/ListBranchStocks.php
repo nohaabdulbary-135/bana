@@ -38,6 +38,7 @@ class ListBranchStocks extends ListRecords
     private function templateAction(): Action
     {
         return Action::make('downloadTemplate')
+            ->visible(fn (): bool => auth()->user()?->hasPermission('imports.manage') ?? false)
             ->label('تنزيل قالب Excel')
             ->color('gray')
             ->modalWidth('md')
@@ -58,6 +59,7 @@ class ListBranchStocks extends ListRecords
     private function importAction(): Action
     {
         return Action::make('importExcel')
+            ->visible(fn (): bool => auth()->user()?->hasPermission('imports.manage') ?? false)
             ->label('استيراد من Excel')
             ->modalHeading('استيراد كميات أو أسعار')
             ->modalSubmitActionLabel('تطبيق التغييرات')

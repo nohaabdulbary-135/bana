@@ -29,7 +29,8 @@ class BranchStockForm
                             ->required(),
                         Select::make('branch_id')
                             ->label('الفرع')
-                            ->relationship('branch', 'name')
+                            ->relationship('branch', 'name', fn (Builder $query) => $query
+                                ->when(auth()->user()?->restrictedBranchId(), fn (Builder $branches, int $branchId) => $branches->whereKey($branchId)))
                             ->preload()
                             ->required()
                             ->unique(

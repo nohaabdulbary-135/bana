@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ImportRuns;
 
 use App\Filament\Resources\ImportRuns\Pages\ListImportRuns;
+use App\Filament\Support\RequiresPermission;
 use App\Models\ImportRun;
 use Filament\Actions\Action;
 use Filament\Resources\Resource;
@@ -16,7 +17,11 @@ use UnitEnum;
  */
 class ImportRunResource extends Resource
 {
+    use RequiresPermission;
+
     protected static ?string $model = ImportRun::class;
+
+    protected static string $permission = 'imports.manage';
 
     protected static ?string $modelLabel = 'عملية استيراد';
 
