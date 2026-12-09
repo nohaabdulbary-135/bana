@@ -6,7 +6,8 @@ import Text from '@/components/Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { useAnimValue, useReducedMotion } from '@/components/motion';
+import { introDelay } from '@/components/BrandIntro';
+import { FadeInUp, useAnimValue, useReducedMotion } from '@/components/motion';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { insetEnd, insetStart } from '@/lib/rtl';
 import { colors } from '@/theme/colors';
@@ -47,10 +48,17 @@ export default function BotAssistant() {
   const [picked, setPicked] = useState<Chip | null>(null);
   const shown = useRef(0);
   const dismissed = useRef(false);
+  // The bot enters only after the home screen's own entrance, so it never shows up before the page.
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), introDelay() + 900);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Rotate prompts while the panel is closed; stop after one pass so the bot doesn't nag.
   useEffect(() => {
-    if (open || dismissed.current || shown.current >= PROMPTS.length) return;
+    if (!ready || open || dismissed.current || shown.current >= PROMPTS.length) return;
     const timer = setTimeout(
       () => {
         setPrompt(PROMPTS[shown.current]);
@@ -60,7 +68,7 @@ export default function BotAssistant() {
       shown.current === 0 ? FIRST_PROMPT_MS : PROMPT_EVERY_MS,
     );
     return () => clearTimeout(timer);
-  }, [open, prompt]);
+  }, [ready, open, prompt]);
 
   // After waving, keep talking while the bubble is up; go quiet when it's gone.
   useEffect(() => {
@@ -111,6 +119,8 @@ export default function BotAssistant() {
     ? { bottom: 24, ...insetStart(24) }
     : { bottom: TAB_BAR_HEIGHT + insets.bottom + 12, ...insetStart(16) };
 
+  if (!ready) return null;
+
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {open && (
@@ -155,9 +165,11 @@ export default function BotAssistant() {
           {prompt && (
             <Bubble key={prompt} text={t(`bot.prompts.${prompt}`)} reduced={reduced} onDismiss={dismissBubble} dismissLabel={t('bot.dismiss')} onPress={openPanel} />
           )}
-          <Pressable onPress={openPanel} accessibilityRole="button" accessibilityLabel={t('bot.a11yOpen')} style={styles.botButton}>
-            <BotMascot size={64} action={action} />
-          </Pressable>
+          <FadeInUp fromScale={0.5} distance={12}>
+            <Pressable onPress={openPanel} accessibilityRole="button" accessibilityLabel={t('bot.a11yOpen')} style={styles.botButton}>
+              <BotMascot size={64} action={action} />
+            </Pressable>
+          </FadeInUp>
         </View>
       )}
     </View>

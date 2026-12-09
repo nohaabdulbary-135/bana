@@ -1,5 +1,5 @@
 import LottieView from 'lottie-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 
 // Our own Lottie JSON (generated, brand colors only). `loopFrom` keeps a one-time intro, then loops the rest.
@@ -55,6 +55,11 @@ const animations = {
     loop: true,
     ratio: 1.2,
   },
+  tabHome: { source: require('../../../assets/lottie/tab-home.json'), loop: false, ratio: 1 },
+  tabStore: { source: require('../../../assets/lottie/tab-store.json'), loop: false, ratio: 1 },
+  tabCart: { source: require('../../../assets/lottie/tab-cart.json'), loop: false, ratio: 1 },
+  tabOrders: { source: require('../../../assets/lottie/tab-orders.json'), loop: false, ratio: 1 },
+  tabAccount: { source: require('../../../assets/lottie/tab-account.json'), loop: false, ratio: 1 },
 } as const;
 
 type Name = keyof typeof animations;
@@ -137,6 +142,30 @@ export function HeartPop({ active, size = 28 }: { active: boolean; size?: number
 
   return (
     <BanaLottie key={mode} source="heartPop" size={size} autoPlay={mode !== 'off'} speed={mode === 'on' ? 100 : 1} />
+  );
+}
+
+const tabAnimations: Record<string, Name> = { index: 'tabHome', store: 'tabStore', cart: 'tabCart', orders: 'tabOrders', account: 'tabAccount' };
+
+/**
+ * Tab bar icon: plays its activation animation once each time the tab becomes active.
+ * First and last frames are the resting icon, so idle = frame 0 (dimmed when inactive).
+ * Remounts per activation because the web player can't seek without playing.
+ */
+export function TabLottie({ route, focused, size = 28, fallback }: { route: string; focused: boolean; size?: number; fallback: ReactNode }) {
+  const [plays, setPlays] = useState(0);
+  const [wasFocused, setWasFocused] = useState(focused);
+  if (focused !== wasFocused) {
+    setWasFocused(focused);
+    if (focused) setPlays(plays + 1);
+  }
+
+  const source = tabAnimations[route];
+  if (!source) return fallback;
+  return (
+    <View style={{ opacity: focused ? 1 : 0.55 }}>
+      <BanaLottie key={plays} source={source} size={size} autoPlay={plays > 0 && focused} />
+    </View>
   );
 }
 

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Animated, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Text from '@/components/Text';
 
+import { TabLottie } from '@/components/animations/BanaLottie';
 import { BellIcon, CartIcon } from '@/components/icons';
 import { PressableScale, useAnimValue, useReducedMotion } from '@/components/motion';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
@@ -31,10 +32,14 @@ export default function TabBar({ state, descriptors, navigateToTab, insets }: Ta
         accessibilityState={{ selected: focused }}
         accessibilityLabel={options.title}
         style={desktop ? styles.topItem : styles.bottomItem}>
-        <ActiveMotion focused={focused} desktop={desktop}>
-          {options.tabBarIcon?.({ focused, color, size: 24 })}
-        </ActiveMotion>
-        <Text style={[desktop ? styles.topLabel : styles.bottomLabel, { color }, focused && styles.labelOn]}>{options.title}</Text>
+        {({ pressed }) => (
+          <>
+            <ActiveMotion focused={focused} pressed={pressed} desktop={desktop}>
+              <TabLottie route={route.name} focused={focused} fallback={options.tabBarIcon?.({ focused, color, size: 24 })} />
+            </ActiveMotion>
+            <Text style={[desktop ? styles.topLabel : styles.bottomLabel, { color }, focused && styles.labelOn]}>{options.title}</Text>
+          </>
+        )}
       </Pressable>
     );
   });
@@ -67,36 +72,57 @@ export default function TabBar({ state, descriptors, navigateToTab, insets }: Ta
   );
 }
 
+const native = Platform.OS !== 'web';
+
 /**
- * Active-tab motion: the icon springs up in scale and a teal indicator grows in
+ * Tab icon motion around the Lottie icon (which carries the activation animation itself):
+ * squashes while pressed; on activation it lifts, a soft teal bubble grows behind it, and a teal indicator grows in
  * (a pill above the icon on the bottom bar, an underline on the desktop top nav).
  */
-function ActiveMotion({ focused, desktop, children }: { focused: boolean; desktop: boolean; children: ReactNode }) {
+function ActiveMotion({ focused, pressed, desktop, children }: { focused: boolean; pressed: boolean; desktop: boolean; children: ReactNode }) {
   const reduced = useReducedMotion();
   const on = useAnimValue(focused ? 1 : 0);
+  const press = useAnimValue(0);
 
   useEffect(() => {
     if (reduced) {
       on.setValue(focused ? 1 : 0);
       return;
     }
-    Animated.spring(on, { toValue: focused ? 1 : 0, speed: 14, bounciness: 10, useNativeDriver: Platform.OS !== 'web' }).start();
+    Animated.spring(on, { toValue: focused ? 1 : 0, speed: 14, bounciness: 12, useNativeDriver: native }).start();
   }, [focused, reduced, on]);
+
+  useEffect(() => {
+    if (reduced) return;
+    Animated.spring(press, { toValue: pressed ? 1 : 0, speed: 40, bounciness: pressed ? 0 : 8, useNativeDriver: native }).start();
+  }, [pressed, reduced, press]);
 
   const indicator = {
     opacity: on,
     transform: [{ scaleX: on.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }],
   };
+  const bubble = {
+    opacity: on.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }),
+    transform: [{ scale: on.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }],
+  };
+  const icon = {
+    transform: [
+      { translateY: on.interpolate({ inputRange: [0, 1], outputRange: [0, desktop ? 0 : -2] }) },
+      { scale: Animated.multiply(on.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }), press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.82] })) },
+    ],
+  };
   return (
     <View style={styles.iconWrap}>
+      <Animated.View style={[styles.bubble, bubble]} />
       <Animated.View style={[desktop ? styles.underline : styles.pill, indicator]} />
-      <Animated.View style={{ transform: [{ scale: on.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] }) }] }}>{children}</Animated.View>
+      <Animated.View style={icon}>{children}</Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   iconWrap: { alignItems: 'center', justifyContent: 'center' },
+  bubble: { position: 'absolute', width: 38, height: 38, borderRadius: 19, backgroundColor: colors.teal + '22' },
   pill: { position: 'absolute', top: -10, width: 28, height: 4, borderRadius: 2, backgroundColor: colors.teal },
   underline: { position: 'absolute', bottom: -14, width: 24, height: 3, borderRadius: 2, backgroundColor: colors.teal },
   bottomBar: {
