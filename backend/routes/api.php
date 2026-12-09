@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\HomeController;
 use App\Http\Controllers\Api\V1\LensController;
+use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\ProductController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -36,5 +37,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/me/addresses', [AddressController::class, 'store'])->name('addresses.store');
         Route::put('/me/addresses/{address}', [AddressController::class, 'update'])->name('addresses.update');
         Route::delete('/me/addresses/{address}', [AddressController::class, 'destroy'])->name('addresses.destroy');
+
+        Route::get('/checkout/options', [OrderController::class, 'options'])->name('checkout.options');
+        Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
+        Route::get('/orders/{number}', [OrderController::class, 'show'])->name('orders.show');
+        Route::post('/orders/{number}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     });
 });

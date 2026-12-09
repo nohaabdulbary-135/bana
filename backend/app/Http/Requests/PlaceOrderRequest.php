@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Models\PaymentMethod;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+/**
+ * Checkout. Prices are never accepted from the app: only ids, quantities and choices. The prescription is medical data.
+ */
+class PlaceOrderRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        $rules = [
+            'fulfillment' => ['required', Rule::in(['delivery', 'pickup'])],
+            'address_id' => ['required_if:fulfillment,delivery', 'nullable', 'integer'],
+            'branch_id' => ['required_if:fulfillment,pickup', 'nullable', 'integer', Rule::exists('branches', 'id')->where('is_active', true)->where('allows_pickup', true)],
+            'payment_method' => ['required', 'string', Rule::exists('payment_methods', 'key')->where('is_active', true)],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'items' => ['required', 'array', 'min:1', 'max:20'],
+            'items.*.variant_id' => ['required', 'integer', Rule::exists('product_variants', 'id')->where('is_active', true)],
+            'items.*.quantity' => ['required', 'integer', 'between:1,10'],
+            'items.*.lens' => ['nullable', 'array'],
+            'items.*.lens.type_id' => ['required_with:items.*.lens', 'integer', Rule::exists('lens_types', 'id')->where('is_active', true)],
+            'items.*.lens.addon_ids' => ['nullable', 'array'],
+            'items.*.lens.addon_ids.*' => ['integer', 'distinct', Rule::exists('lens_addons', 'id')->where('is_active', true)],
+            'items.*.lens.rx' => ['nullable', 'array'],
+            'items.*.lens.rx.mode' => ['required_with:items.*.lens.rx', Rule::in(['manual', 'later'])],
+            'items.*.lens.rx.prescription' => ['required_if:items.*.lens.rx.mode,manual', 'nullable', 'array:right,left,pd'],
+            'items.*.lens.rx.prescription.pd' => ['nullable', 'numeric', 'between:40,80'],
+        ];
+
+        foreach (['right', 'left'] as $eye) {
+            $base = "items.*.lens.rx.prescription.{$eye}";
+            $rules[$base] = ['required_with:items.*.lens.rx.prescription', 'array:sph,cyl,axis,add'];
+            $rules["{$base}.sph"] = ['required_with:'.$base, 'numeric', 'between:-20,20', 'multiple_of:0.25'];
+            $rules["{$base}.cyl"] = ['nullable', 'numeric', 'between:-10,10', 'multiple_of:0.25'];
+            $rules["{$base}.axis"] = ['nullable', 'integer', 'between:0,180'];
+            $rules["{$base}.add"] = ['nullable', 'numeric', 'between:0,4'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Payment must fit the way the order is received (cash on delivery needs delivery, and so on).
+     *
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function ($validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $fits = PaymentMethod::active()->for($this->input('fulfillment'))->where('key', $this->input('payment_method'))->exists();
+            if (! $fits) {
+                $validator->errors()->add('payment_method', 'طريقة الدفع هذه لا تناسب طريقة الاستلام المختارة.');
+            }
+        }];
+    }
+}

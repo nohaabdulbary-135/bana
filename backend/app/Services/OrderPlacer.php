@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Branch;
+use App\Models\BranchStock;
+use App\Models\Currency;
+use App\Models\Customer;
+use App\Models\LensAddon;
+use App\Models\LensType;
+use App\Models\Order;
+use App\Models\PaymentMethod;
+use App\Models\ProductVariant;
+use App\Models\StockHold;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Turns a validated checkout into an order: prices come from the catalog (never from the app), stock is held
+ * at one branch inside a transaction so two customers cannot take the same last unit (SRS §5).
+ */
+class OrderPlacer
+{
+    /**
+     * @param  array<string, mixed>  $data  Validated PlaceOrderRequest input.
+     */
+    public function place(Customer $customer, array $data): Order
+    {
+        return DB::transaction(function () use ($customer, $data): Order {
+            $address = null;
+            if ($data['fulfillment'] === 'delivery') {
+                $record = $customer->addresses()->find($data['address_id']);
+                $record ?? throw ValidationException::withMessages(['address_id' => 'العنوان غير موجود.']);
+                $address = $record->only(['label', 'city', 'district', 'street', 'notes']);
+            }
+
+            $lines = $this->priceLines($data['items']);
+            $branch = $this->holdBranch($data, $lines);
+            $currency = Currency::base();
+            $method = PaymentMethod::where('key', $data['payment_method'])->firstOrFail();
+            $subtotal = collect($lines)->sum(fn (array $line): int => ($line['frame_price'] + $line['lens_price'] + $line['addons_price']) * $line['quantity']);
+
+            $order = Order::create([
+                'number' => 'TMP-'.Str::random(12),
+                'customer_id' => $customer->id,
+                'status' => 'pending',
+                'fulfillment' => $data['fulfillment'],
+                'branch_id' => $branch->id,
+                'address' => $address,
+                'payment_method' => $method->key,
+                'deposit_percent' => $method->deposit_percent,
+                'currency_code' => $currency['code'],
+                'currency_decimals' => $currency['decimals'],
+                'subtotal' => $subtotal,
+                'deposit_amount' => intdiv($subtotal * $method->deposit_percent, 100),
+                'is_estimated' => collect($lines)->contains('is_estimated', true),
+                'notes' => $data['notes'] ?? null,
+            ]);
+            $order->update(['number' => 'BN-'.str_pad((string) $order->id, 6, '0', STR_PAD_LEFT)]);
+
+            foreach ($lines as $line) {
+                $order->items()->create(collect($line)->except('variant')->all() + ['product_variant_id' => $line['variant']->id]);
+                $order->holds()->create(['product_variant_id' => $line['variant']->id, 'branch_id' => $branch->id, 'quantity' => $line['quantity']]);
+            }
+
+            return $order;
+        });
+    }
+
+    /**
+     * Cancel or complete: release the holds, and on completion take the units out of the branch stock.
+     */
+    public function release(Order $order, bool $consume): void
+    {
+        DB::transaction(function () use ($order, $consume): void {
+            foreach ($order->holds()->whereNull('released_at')->lockForUpdate()->get() as $hold) {
+                if ($consume) {
+                    $stock = BranchStock::where('product_variant_id', $hold->product_variant_id)->where('branch_id', $hold->branch_id)->lockForUpdate()->first();
+                    $stock?->update(['quantity' => max($stock->quantity - $hold->quantity, 0)]);
+                }
+                $hold->update(['released_at' => now()]);
+            }
+        });
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function priceLines(array $items): array
+    {
+        $variants = ProductVariant::with('product.brand')->whereIn('id', collect($items)->pluck('variant_id'))->get()->keyBy('id');
+        $lines = [];
+
+        foreach ($items as $index => $item) {
+            $variant = $variants[$item['variant_id']];
+            abort_unless($variant->product?->is_active, 422, 'منتج غير متاح.');
+
+            $line = [
+                'variant' => $variant,
+                'product_name' => $variant->product->name,
+                'brand_name' => $variant->product->brand?->name,
+                'sku' => $variant->sku,
+                'color_name' => $variant->color_name,
+                'quantity' => $item['quantity'],
+                'frame_price' => $variant->price,
+                'lens_name' => null,
+                'lens_price' => 0,
+                'addons' => null,
+                'addons_price' => 0,
+                'is_estimated' => false,
+                'rx_mode' => 'none',
+                'prescription' => null,
+            ];
+
+            if (! empty($item['lens'])) {
+                $line = [...$line, ...$this->priceLens($item['lens'], $index)];
+            }
+
+            $lines[] = $line;
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param  array<string, mixed>  $lens
+     * @return array<string, mixed>
+     */
+    private function priceLens(array $lens, int $index): array
+    {
+        $type = LensType::with('prices')->findOrFail($lens['type_id']);
+        $addons = LensAddon::whereIn('id', $lens['addon_ids'] ?? [])->get();
+
+        $overPicked = $addons->whereNotIn('group', LensAddon::MULTIPLE_GROUPS)->countBy('group')->filter(fn (int $count): bool => $count > 1);
+        if ($overPicked->isNotEmpty()) {
+            throw ValidationException::withMessages(["items.{$index}.lens.addon_ids" => 'اختر إضافة واحدة فقط من كل مجموعة.']);
+        }
+
+        $rx = $lens['rx'] ?? null;
+        if ($type->requires_prescription && $rx === null) {
+            throw ValidationException::withMessages(["items.{$index}.lens.rx" => 'هذه العدسة تحتاج وصفة طبية أو متابعة من الفني.']);
+        }
+
+        $mode = $rx['mode'] ?? 'none';
+        $exact = $mode === 'manual' ? $type->priceForPrescription($rx['prescription']) : ($type->requires_prescription ? null : $type->priceFor(null, null));
+
+        // No exact price (prescription to follow, or out of every band): the "from" price, confirmed by staff.
+        return [
+            'lens_name' => $type->name,
+            'lens_price' => $exact ?? $type->priceFrom() ?? 0,
+            'addons' => $addons->map(fn (LensAddon $addon): array => ['name' => $addon->name, 'price' => $addon->price])->values()->all(),
+            'addons_price' => (int) $addons->sum('price'),
+            'is_estimated' => $exact === null,
+            'rx_mode' => $mode,
+            'prescription' => $mode === 'manual' ? $rx['prescription'] : null,
+        ];
+    }
+
+    /**
+     * Pick the branch and make sure it can cover every line, counting what other open orders already hold.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private function holdBranch(array $data, array $lines): Branch
+    {
+        $needed = collect($lines)->groupBy(fn (array $line) => $line['variant']->id)->map(fn ($group) => $group->sum('quantity'));
+
+        $candidates = $data['fulfillment'] === 'pickup'
+            ? Branch::active()->whereKey($data['branch_id'])->get()
+            : Branch::active()->orderBy('sort_order')->get();
+
+        foreach ($candidates as $branch) {
+            $stocks = BranchStock::where('branch_id', $branch->id)->whereIn('product_variant_id', $needed->keys())->lockForUpdate()->get()->keyBy('product_variant_id');
+
+            $covers = $needed->every(fn (int $quantity, int $variantId): bool => ($stocks[$variantId]->quantity ?? 0) - StockHold::heldAt($variantId, $branch->id) >= $quantity);
+            if ($covers) {
+                return $branch;
+            }
+        }
+
+        throw ValidationException::withMessages(['items' => $data['fulfillment'] === 'pickup'
+            ? 'بعض القطع غير متوفرة في هذا الفرع بالكمية المطلوبة.'
+            : 'بعض القطع غير متوفرة بالكمية المطلوبة حاليًا.']);
+    }
+}

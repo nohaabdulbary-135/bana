@@ -104,7 +104,7 @@ export default function ProductScreen() {
       cart.add({
         product: { slug: product.slug, name: product.name, brand: product.brand.name },
         variant: { id: variant.id, color_name: variant.color_name, color_hex: variant.color_hex, image_url: variant.image_url ?? product.image_url },
-        lens: plain ? { typeName: plain.name, icon: plain.icon, addons: [], rx: null } : null,
+        lens: plain ? { typeId: plain.id, typeName: plain.name, icon: plain.icon, addons: [], rx: null } : null,
         framePrice: variant.price,
         lensPrice: quote ? (quote.lens_price ?? quote.price_from) : 0,
         addonsPrice: 0,
