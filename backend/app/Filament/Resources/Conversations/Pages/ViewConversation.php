@@ -95,6 +95,7 @@ class ViewConversation extends ViewRecord
                 TextEntry::make('customer.name')->label('العميل')->placeholder('-'),
                 TextEntry::make('customer.phone')->label('الجوال'),
                 TextEntry::make('assignee.name')->label('المسندة إلى')->placeholder('غير مسندة'),
+                TextEntry::make('topic')->label('موجّهة إلى')->formatStateUsing(fn (string $state): string => Conversation::TOPICS[$state] ?? $state),
             ]),
             Section::make('الرسائل')->description('الأحدث في الأسفل. أعد تحميل الصفحة لرؤية رسائل جديدة.')->schema([
                 RepeatableEntry::make('messages')->hiddenLabel()->placeholder('لا رسائل بعد')->columns(4)->schema([

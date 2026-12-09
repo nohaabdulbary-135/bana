@@ -33,6 +33,7 @@ class ProductIndexRequest extends FormRequest
             'brand' => ['nullable', 'string', 'max:255'],
             'shape' => ['nullable', Rule::in(array_keys(ProductForm::SHAPES))],
             'q' => ['nullable', 'string', 'max:100'],
+            'on_sale' => ['nullable', 'boolean'],
             'sort' => ['nullable', Rule::in(self::SORTS)],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_PER_PAGE],

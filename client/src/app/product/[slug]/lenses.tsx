@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Easing, Image, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -787,13 +787,16 @@ function SavedPrescriptions({ selected, onSelect }: { selected: { id: number; la
   const { status } = useAuth();
   const [items, setItems] = useState<SavedPrescription[] | null>(null);
 
-  useEffect(() => {
-    if (status !== 'signedIn') return;
-    void getPrescriptions().then(
-      (list) => setItems(list.filter((p) => p.status !== 'rejected')),
-      () => setItems([]),
-    );
-  }, [status]);
+  // Reload on return, so a photo uploaded from the add screen shows up here at once.
+  useFocusEffect(
+    useCallback(() => {
+      if (status !== 'signedIn') return;
+      void getPrescriptions().then(
+        (list) => setItems(list.filter((p) => p.status !== 'rejected')),
+        () => setItems([]),
+      );
+    }, [status]),
+  );
 
   if (status !== 'signedIn') {
     return (
@@ -811,7 +814,7 @@ function SavedPrescriptions({ selected, onSelect }: { selected: { id: number; la
         const label = p.label || t('prescriptions.untitled', { id: p.id });
         return <Chip key={p.id} label={`${label} (${p.status_label})`} selected={selected?.id === p.id} onPress={() => onSelect({ id: p.id, label })} />;
       })}
-      <Button variant="secondary" label={t('prescriptions.add')} onPress={() => router.push('/prescriptions')} />
+      <Button label={t('lenses.uploadPhoto')} onPress={() => router.push({ pathname: '/prescriptions', params: { new: '1' } })} />
     </View>
   );
 }

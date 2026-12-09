@@ -18,6 +18,7 @@ import {
   DiscountSticker,
   ribbonBadge,
 } from "@/components/ProductBadges";
+import { favorites, useFavorites } from "@/lib/favorites";
 import { insetStart } from "@/lib/rtl";
 import { colors } from "@/theme/colors";
 
@@ -30,8 +31,8 @@ export default function ProductCard({
 }) {
   const { t } = useTranslation();
   const reduced = useReducedMotion();
-  // shortcut: favorite is local, visual-only state; persist it when customer accounts exist.
-  const [favorite, setFavorite] = useState(false);
+  const { ids, signedIn } = useFavorites();
+  const favorite = ids.has(product.id);
   const imageIn = useAnimValue(0);
   // The heart sits at the photo's bottom corner; it is a sibling of the card, so track the photo height.
   const [imageHeight, setImageHeight] = useState(0);
@@ -116,7 +117,7 @@ export default function ProductCard({
       </PressableScale>
       <PressableScale
         style={[styles.fav, insetStart(8), { top: Math.max(imageHeight - 40, 8) }]}
-        onPress={() => setFavorite((f) => !f)}
+        onPress={() => void favorites.toggle(product.id, signedIn)}
         accessibilityRole="button"
         accessibilityState={{ selected: favorite }}
         accessibilityLabel={t("home.favorite")}

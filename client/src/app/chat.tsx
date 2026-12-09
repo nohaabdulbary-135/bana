@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,7 +10,7 @@ import Button from '@/components/Button';
 import Field from '@/components/Field';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH } from '@/hooks/useBreakpoint';
-import { chatImageUrl, getChat, sendChatMessage, type ChatMessage } from '@/lib/api';
+import { chatImageUrl, getChat, sendChatMessage, type ChatMessage, type ChatTopic } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { colors } from '@/theme/colors';
 
@@ -20,6 +20,8 @@ const POLL_MS = 5000;
 export default function ChatScreen() {
   const { t } = useTranslation();
   const { status, token } = useAuth();
+  const params = useLocalSearchParams<{ with?: string }>();
+  const topic: ChatTopic = params.with === 'doctor' ? 'doctor' : 'technician';
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [assignee, setAssignee] = useState<string | null>(null);
   const [text, setText] = useState('');
@@ -32,7 +34,7 @@ export default function ChatScreen() {
 
   const refresh = useCallback(async (full = false) => {
     try {
-      const res = await getChat(full ? undefined : lastId.current || undefined);
+      const res = await getChat(topic, full ? undefined : lastId.current || undefined);
       setAssignee(res.meta.assignee);
       if (full) setMessages(res.data);
       else if (res.data.length) setMessages((cur) => [...cur, ...res.data.filter((m) => !cur.some((c) => c.id === m.id))]);
@@ -41,11 +43,13 @@ export default function ChatScreen() {
     } catch {
       // Polling failures are silent; the next tick retries.
     }
-  }, []);
+  }, [topic]);
 
   useFocusEffect(
     useCallback(() => {
       if (status !== 'signedIn') return;
+      lastId.current = 0;
+      setMessages([]);
       void refresh(true);
       const timer = setInterval(() => void refresh(), POLL_MS);
       return () => clearInterval(timer);
@@ -63,7 +67,7 @@ export default function ChatScreen() {
     setBusy(true);
     setError(null);
     try {
-      await sendChatMessage({ body: text.trim() || undefined, image: image ?? undefined });
+      await sendChatMessage({ topic, body: text.trim() || undefined, image: image ?? undefined });
       setText('');
       setImage(null);
       await refresh();
@@ -91,8 +95,8 @@ export default function ChatScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={[styles.column, styles.flex]}>
           <BackButton fallback="/account" />
-          <Text style={styles.title}>{t('chat.title')}</Text>
-          <Text style={styles.muted}>{assignee ? t('chat.assignedTo', { name: assignee }) : t('chat.intro')}</Text>
+          <Text style={styles.title}>{t(`chat.title_${topic}`)}</Text>
+          <Text style={styles.muted}>{assignee ? t('chat.assignedTo', { name: assignee }) : t(`chat.intro_${topic}`)}</Text>
           <ScrollView ref={(node) => { scroller.current = node; }} style={styles.flex} contentContainerStyle={styles.list}>
             {messages.length === 0 ? <Text style={styles.muted}>{t('chat.empty')}</Text> : null}
             {messages.map((m) => (

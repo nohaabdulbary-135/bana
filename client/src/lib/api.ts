@@ -29,7 +29,10 @@ export type Product = {
   badges: Badge[];
   variants: Variant[];
 };
-export type Home = { currency: Currency; brands: Brand[]; categories: Category[]; new_arrivals: Product[] };
+/** Where a tap on the home offer leads; `null` target = display only. */
+export type BannerTarget = { type: 'sale' | 'category' | 'brand' | 'product' | 'store'; value: string | null };
+export type HomeBanner = { eyebrow: string | null; title: string; button_label: string | null; image_url: string | null; target: BannerTarget | null };
+export type Home = { currency: Currency; banner: HomeBanner | null; brands: Brand[]; categories: Category[]; new_arrivals: Product[] };
 
 export type FrameShape = 'rectangle' | 'square' | 'round' | 'oval' | 'cat-eye' | 'browline' | 'aviator' | 'geometric';
 export const FRAME_SHAPES: FrameShape[] = ['rectangle', 'square', 'round', 'oval', 'cat-eye', 'browline', 'aviator', 'geometric'];
@@ -43,7 +46,7 @@ export type ProductDetail = Product & {
   related: Product[];
 };
 export type ProductSort = 'new' | 'price_asc' | 'price_desc';
-export type ProductQuery = { category?: string; brand?: string; shape?: string; q?: string; sort?: ProductSort; page?: number; per_page?: number };
+export type ProductQuery = { category?: string; brand?: string; shape?: string; q?: string; on_sale?: '1'; sort?: ProductSort; page?: number; per_page?: number };
 export type Page<T> = { data: T[]; meta: { current_page: number; last_page: number; per_page: number; total: number } };
 
 export type LensIcon = 'none' | 'single' | 'progressive' | 'reading' | 'blue';
@@ -104,12 +107,15 @@ export class ApiError extends Error {
   errors: Record<string, string[]>;
   serverMessage: string | null;
   retryAfter: number | null;
-  constructor(status: number, message: string, details?: { errors?: Record<string, string[]>; message?: string; retryAfter?: number }) {
+  /** Machine code from the server (e.g. no_account, account_exists). */
+  code: string | null;
+  constructor(status: number, message: string, details?: { errors?: Record<string, string[]>; message?: string; retryAfter?: number; code?: string }) {
     super(message);
     this.status = status;
     this.errors = details?.errors ?? {};
     this.serverMessage = details?.message ?? null;
     this.retryAfter = details?.retryAfter ?? null;
+    this.code = details?.code ?? null;
   }
 }
 
@@ -131,20 +137,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { errors?: Record<string, string[]>; message?: string; retry_after?: number } | null;
+    const body = (await res.json().catch(() => null)) as { errors?: Record<string, string[]>; message?: string; retry_after?: number; code?: string } | null;
     // Path only: query strings never carry medical data, and request bodies are never echoed.
     throw new ApiError(res.status, `${init?.method ?? 'GET'} /api/v1${path.split('?')[0]} failed: ${res.status}`, {
       errors: body?.errors,
       message: body?.message,
       retryAfter: body?.retry_after,
+      code: body?.code,
     });
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 
-export const sendOtp = (phone: string) => request<{ data: { expires_in: number; resend_in: number } }>('/auth/otp', { method: 'POST', body: JSON.stringify({ phone }) }).then((r) => r.data);
-export const verifyOtp = (phone: string, code: string) =>
-  request<{ data: { token: string; customer: Customer } }>('/auth/otp/verify', { method: 'POST', body: JSON.stringify({ phone, code }) }).then((r) => r.data);
+export type AuthIntent = 'login' | 'register';
+export const sendOtp = (phone: string, intent?: AuthIntent) =>
+  request<{ data: { expires_in: number; resend_in: number } }>('/auth/otp', { method: 'POST', body: JSON.stringify({ phone, intent }) }).then((r) => r.data);
+export const verifyOtp = (phone: string, code: string, name?: string) =>
+  request<{ data: { token: string; customer: Customer } }>('/auth/otp/verify', { method: 'POST', body: JSON.stringify({ phone, code, name }) }).then((r) => r.data);
 export const getMe = () => request<{ data: Customer }>('/me').then((r) => r.data);
 export const updateMe = (name: string) => request<{ data: Customer }>('/me', { method: 'PATCH', body: JSON.stringify({ name }) }).then((r) => r.data);
 export const logoutRequest = () => request<void>('/auth/logout', { method: 'POST' });
@@ -227,12 +236,20 @@ export const getNotifications = () => request<{ data: AppNotification[]; meta: {
 export const markNotificationsRead = (id?: string) => request<void>(id ? `/me/notifications/${id}/read` : '/me/notifications/read', { method: 'POST' });
 
 export type ChatMessage = { id: number; from: 'customer' | 'staff'; body: string | null; has_image: boolean; read: boolean; created_at: string };
-export const getChat = (after?: number) => request<{ data: ChatMessage[]; meta: { assignee: string | null } }>(`/me/chat${after ? `?after=${after}` : ''}`);
+/** Which thread: the technician's or the doctor's. */
+export type ChatTopic = 'technician' | 'doctor';
+export const getChat = (topic: ChatTopic, after?: number) =>
+  request<{ data: ChatMessage[]; meta: { assignee: string | null } }>(`/me/chat?with=${topic}${after ? `&after=${after}` : ''}`);
+
+export const getFavorites = () => request<{ data: Product[] }>('/me/favorites').then((r) => r.data);
+export const addFavorite = (productId: number) => request<void>(`/me/favorites/${productId}`, { method: 'PUT' });
+export const removeFavorite = (productId: number) => request<void>(`/me/favorites/${productId}`, { method: 'DELETE' });
 export const chatImageUrl = (id: number) => `${API_URL}/api/v1/me/chat/messages/${id}/image`;
 
 /** Text and/or a photo; the photo goes to the private disk and is fetched back with the customer's token. */
-export async function sendChatMessage(input: { body?: string; image?: { uri: string; name: string; type: string } }): Promise<ChatMessage> {
+export async function sendChatMessage(input: { topic: ChatTopic; body?: string; image?: { uri: string; name: string; type: string } }): Promise<ChatMessage> {
   const form = new FormData();
+  form.append('with', input.topic);
   if (input.body) form.append('body', input.body);
   if (input.image) form.append('image', Platform.OS === 'web' ? await (await fetch(input.image.uri)).blob() : (input.image as unknown as Blob), input.image.name);
   return (await request<{ data: ChatMessage }>('/me/chat/messages', { method: 'POST', body: form })).data;

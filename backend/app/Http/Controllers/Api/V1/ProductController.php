@@ -34,6 +34,11 @@ class ProductController extends Controller
                 'brand',
                 fn (Builder $brand) => $brand->where('slug', $slug),
             ))
+            // Only frames with a real reduction on at least one active color.
+            ->when($request->boolean('on_sale'), fn (Builder $query) => $query->whereHas(
+                'variants',
+                fn (Builder $variant) => $variant->where('is_active', true)->whereNotNull('compare_at_price')->whereColumn('compare_at_price', '>', 'price'),
+            ))
             ->when($request->validated('shape'), fn (Builder $query, string $shape) => $query->where('shape', $shape))
             // The app's search box promises frames or brands, so match either name.
             ->when($request->validated('q'), fn (Builder $query, string $search) => $query->where(

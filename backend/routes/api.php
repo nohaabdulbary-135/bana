@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AddressController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\ChatController;
+use App\Http\Controllers\Api\V1\FavoriteController;
 use App\Http\Controllers\Api\V1\HomeController;
 use App\Http\Controllers\Api\V1\LensController;
 use App\Http\Controllers\Api\V1\NotificationController;
@@ -55,6 +56,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/me/chat', [ChatController::class, 'index'])->name('chat.index');
         Route::post('/me/chat/messages', [ChatController::class, 'store'])->middleware('throttle:30,1')->name('chat.store');
         Route::get('/me/chat/messages/{message}/image', [ChatController::class, 'image'])->name('chat.image');
+
+        Route::get('/me/favorites', [FavoriteController::class, 'index'])->name('favorites.index');
+        Route::put('/me/favorites/{product}', [FavoriteController::class, 'store'])->name('favorites.store');
+        Route::delete('/me/favorites/{product}', [FavoriteController::class, 'destroy'])->name('favorites.destroy');
 
         Route::get('/checkout/options', [OrderController::class, 'options'])->name('checkout.options');
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');

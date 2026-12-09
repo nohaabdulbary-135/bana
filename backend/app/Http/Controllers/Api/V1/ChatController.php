@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SendMessageRequest;
+use App\Models\Conversation;
 use App\Models\Customer;
 use App\Models\Message;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ class ChatController extends Controller
     public function index(Request $request): JsonResponse
     {
         $customer = $this->customer($request);
-        $conversation = $customer->conversation;
+        $conversation = $customer->conversations()->where('topic', $this->topic($request))->first();
 
         if ($conversation === null) {
             return response()->json(['data' => [], 'meta' => ['assignee' => null]]);
@@ -41,7 +42,7 @@ class ChatController extends Controller
 
     public function store(SendMessageRequest $request): JsonResponse
     {
-        $conversation = $this->customer($request)->conversation()->firstOrCreate([]);
+        $conversation = $this->customer($request)->conversations()->firstOrCreate(['topic' => $this->topic($request)]);
 
         $message = $conversation->messages()->create([
             'sender' => 'customer',
@@ -77,6 +78,16 @@ class ChatController extends Controller
             'read' => $message->read_at !== null,
             'created_at' => $message->created_at->toIso8601String(),
         ];
+    }
+
+    /**
+     * Which thread: the technician's (default) or the doctor's, from `?with=` or the body.
+     */
+    private function topic(Request $request): string
+    {
+        $topic = $request->input('with', 'technician');
+
+        return array_key_exists($topic, Conversation::TOPICS) ? $topic : 'technician';
     }
 
     private function customer(Request $request): Customer

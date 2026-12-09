@@ -1,14 +1,16 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Animated, Image, Platform, StyleSheet, View } from 'react-native';
+import { Animated, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Text from '@/components/Text';
 
 import { BannerSparkles } from '@/components/animations/BanaLottie';
 import { FadeInUp, Float, PressableScale, useAnimValue, useReducedMotion } from '@/components/motion';
+import type { HomeBanner } from '@/lib/api';
+import { openBannerTarget } from '@/lib/bannerTarget';
 import { insetStart } from '@/lib/rtl';
 import { colors } from '@/theme/colors';
 
-// shortcut: one bundled offer image and i18n copy; switch to offers from the API/admin when offers land.
+// The offer (text, image, button, destination) comes from the dashboard; with none live, a general text about bana shows.
 const HERO_IMAGE = require('../../assets/brand/hero-frame.png');
 const IMAGE_RATIO = 331 / 137;
 
@@ -17,10 +19,17 @@ const IMAGE_RATIO = 331 / 137;
  * Phone/tablet: image sits on the card's top edge at the start side, copy runs full width below it.
  * Desktop: image overflows the top at the start side, copy sits beside it.
  */
-export default function HeroBanner({ wide, delay = 0, style }: { wide: boolean; delay?: number; style?: object }) {
+export default function HeroBanner({ banner, wide, delay = 0, style }: { banner: HomeBanner | null; wide: boolean; delay?: number; style?: object }) {
   const { t } = useTranslation();
   const reduced = useReducedMotion();
   const drop = useAnimValue(0);
+
+  const eyebrow = banner ? banner.eyebrow : t('home.heroEyebrow');
+  const title = banner ? banner.title : t('home.heroTitle');
+  const target = banner ? banner.target : { type: 'store' as const, value: null };
+  const ctaLabel = banner ? (target ? banner.button_label : null) : t('home.heroCta');
+  const source = banner?.image_url ? { uri: banner.image_url } : HERO_IMAGE;
+  const open = target ? () => openBannerTarget(target) : undefined;
 
   const imageWidth = wide ? 340 : 200;
   const imageHeight = imageWidth / IMAGE_RATIO;
@@ -60,18 +69,22 @@ export default function HeroBanner({ wide, delay = 0, style }: { wide: boolean; 
 
         {wide && <View style={{ width: imageWidth + 8 }} />}
         <View style={styles.copy}>
-          <Text style={styles.eyebrow}>{t('home.heroEyebrow')}</Text>
-          <Text style={[styles.title, wide && styles.titleWide]}>{t('home.heroTitle')}</Text>
-          <PressableScale style={styles.cta} accessibilityRole="button">
-            <Text style={styles.ctaText}>{t('home.heroCta')}</Text>
-          </PressableScale>
+          {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
+          <Text style={[styles.title, wide && styles.titleWide]}>{title}</Text>
+          {ctaLabel ? (
+            <PressableScale style={styles.cta} onPress={open} accessibilityRole="button">
+              <Text style={styles.ctaText}>{ctaLabel}</Text>
+            </PressableScale>
+          ) : null}
         </View>
+        {/* Tapping the offer itself does what its button does; the button stays above this layer. */}
+        {open ? <Pressable style={styles.tapArea} onPress={open} accessibilityRole="button" accessibilityLabel={title} /> : null}
       </View>
 
       {/* The product sits outside the card so it can break past the card's top edge. */}
       <Animated.View style={[styles.product, { top: -above, width: imageWidth, height: imageHeight }, insetStart(16), dropStyle]} pointerEvents="none">
         <Float distance={wide ? 8 : 6} rotate={2}>
-          <Image source={HERO_IMAGE} style={[styles.image, { width: imageWidth, height: imageHeight }]} resizeMode="contain" />
+          <Image source={source} style={[styles.image, { width: imageWidth, height: imageHeight }]} resizeMode="contain" />
         </Float>
       </Animated.View>
     </FadeInUp>
@@ -98,7 +111,8 @@ const styles = StyleSheet.create({
   glowWide: { top: -60, width: 320, height: 320, borderRadius: 160 },
   sparkles: { position: 'absolute', top: 0 },
   shadow: { position: 'absolute', height: 10, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.28)' },
-  copy: { flex: 1, zIndex: 1 },
+  copy: { flex: 1, zIndex: 2 },
+  tapArea: { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, zIndex: 1 },
   eyebrow: { fontSize: 12, fontWeight: '500', color: colors.teal },
   title: { fontSize: 18, fontWeight: '700', color: colors.background, marginTop: 4, marginBottom: 12, lineHeight: 28 },
   titleWide: { fontSize: 28, lineHeight: 42 },
