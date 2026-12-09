@@ -23,6 +23,6 @@ cd backend
 composer install
 cp .env.example .env && php artisan key:generate
 php artisan migrate
-php artisan make:filament-user   # حساب للوحة
+php artisan bana:create-admin    # حساب مدير للوحة (بدور)
 php artisan serve                # http://localhost:8000/admin
 ```
