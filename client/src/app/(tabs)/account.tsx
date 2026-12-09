@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ApiError, sendOtp, updateMe, verifyOtp } from '@/lib/api';
+import { ApiError, getNotifications, sendOtp, updateMe, verifyOtp } from '@/lib/api';
 import { auth, useAuth } from '@/lib/auth';
 import Button from '@/components/Button';
 import Field from '@/components/Field';
@@ -118,6 +118,14 @@ function Profile() {
   const [name, setName] = useState(customer?.name ?? '');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [unread, setUnread] = useState(0);
+
+  // Refresh the unread count each time the tab is shown.
+  useFocusEffect(
+    useCallback(() => {
+      void getNotifications().then((r) => setUnread(r.meta.unread), () => undefined);
+    }, []),
+  );
   const [error, setError] = useState<string | null>(null);
 
   const save = async () => {
@@ -142,6 +150,7 @@ function Profile() {
       <Field label={t('account.name')} value={name} onChangeText={setName} placeholder={t('account.namePlaceholder')} autoComplete="name" error={error} />
       {message ? <Text style={styles.ok}>{message}</Text> : null}
       <Button label={t('account.save')} onPress={save} disabled={busy || name.trim().length < 2} />
+      <Button variant="secondary" label={unread > 0 ? t('notifications.withCount', { count: unread }) : t('account.notifications')} onPress={() => router.push('/notifications')} />
       <Button variant="secondary" label={t('account.addresses')} onPress={() => router.push('/addresses')} />
       <Button variant="secondary" label={t('account.prescriptions')} onPress={() => router.push('/prescriptions')} />
       <Button variant="secondary" label={t('account.signOut')} onPress={() => void auth.signOut()} />

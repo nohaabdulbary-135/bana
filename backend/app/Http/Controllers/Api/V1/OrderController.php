@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\PaymentMethod;
+use App\Notifications\OrderStatusNotification;
 use App\Services\OrderPlacer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,6 +58,7 @@ class OrderController extends Controller
     public function store(PlaceOrderRequest $request, OrderPlacer $placer): JsonResponse
     {
         $order = $placer->place($this->customer($request), $request->validated())->load(['branch', 'items']);
+        $this->customer($request)->notify(new OrderStatusNotification($order));
 
         return response()->json(['data' => (new OrderResource($order))->resolve($request)], 201);
     }

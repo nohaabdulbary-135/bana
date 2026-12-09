@@ -6,6 +6,7 @@ use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Prescription;
+use App\Notifications\OrderStatusNotification;
 use App\Services\OrderPlacer;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -61,6 +62,8 @@ class ViewOrder extends ViewRecord
         if (in_array($status, ['cancelled', 'completed'], true)) {
             app(OrderPlacer::class)->release($order, consume: $status === 'completed');
         }
+
+        $order->customer->notify(new OrderStatusNotification($order));
 
         Notification::make()->title('تم تحديث حالة الطلب.')->success()->send();
     }

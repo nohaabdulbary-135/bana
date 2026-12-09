@@ -47,6 +47,14 @@ class Customer extends Authenticatable
     }
 
     /**
+     * @return HasMany<PushToken, $this>
+     */
+    public function pushTokens(): HasMany
+    {
+        return $this->hasMany(PushToken::class);
+    }
+
+    /**
      * @return HasMany<Prescription, $this>
      */
     public function prescriptions(): HasMany
