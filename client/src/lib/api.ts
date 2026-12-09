@@ -65,25 +65,63 @@ export type EyePower = { sph: number; cyl: number };
 /** `total` = lens + add-ons (no frame); lens_price and total are null when the power is outside every band or no prescription was sent. */
 export type LensQuote = { lens_price: number | null; addons_price: number; total: number | null; price_from: number };
 
+export type Customer = { id: number; phone: string; name: string | null };
+export type Address = { id: number; label: string | null; city: string; district: string | null; street: string; notes: string | null; is_default: boolean };
+export type AddressInput = { label?: string; city: string; district?: string; street: string; notes?: string; is_default?: boolean };
+
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Server validation messages by field (e.g. code, phone) and the server's own message; never request data. */
+  errors: Record<string, string[]>;
+  serverMessage: string | null;
+  retryAfter: number | null;
+  constructor(status: number, message: string, details?: { errors?: Record<string, string[]>; message?: string; retryAfter?: number }) {
     super(message);
     this.status = status;
+    this.errors = details?.errors ?? {};
+    this.serverMessage = details?.message ?? null;
+    this.retryAfter = details?.retryAfter ?? null;
   }
 }
 
+/** Set by lib/auth so every request carries the customer token without this module importing it. */
+let tokenProvider: () => string | null = () => null;
+export const setTokenProvider = (provider: () => string | null) => {
+  tokenProvider = provider;
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = tokenProvider();
   const res = await fetch(`${API_URL}/api/v1${path}`, {
     ...init,
-    headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: {
+      Accept: 'application/json',
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
   });
   if (!res.ok) {
-    // Path only: query strings never carry medical data, and bodies are never echoed.
-    throw new ApiError(res.status, `${init?.method ?? 'GET'} /api/v1${path.split('?')[0]} failed: ${res.status}`);
+    const body = (await res.json().catch(() => null)) as { errors?: Record<string, string[]>; message?: string; retry_after?: number } | null;
+    // Path only: query strings never carry medical data, and request bodies are never echoed.
+    throw new ApiError(res.status, `${init?.method ?? 'GET'} /api/v1${path.split('?')[0]} failed: ${res.status}`, {
+      errors: body?.errors,
+      message: body?.message,
+      retryAfter: body?.retry_after,
+    });
   }
-  return (await res.json()) as T;
+  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
+
+export const sendOtp = (phone: string) => request<{ data: { expires_in: number; resend_in: number } }>('/auth/otp', { method: 'POST', body: JSON.stringify({ phone }) }).then((r) => r.data);
+export const verifyOtp = (phone: string, code: string) =>
+  request<{ data: { token: string; customer: Customer } }>('/auth/otp/verify', { method: 'POST', body: JSON.stringify({ phone, code }) }).then((r) => r.data);
+export const getMe = () => request<{ data: Customer }>('/me').then((r) => r.data);
+export const updateMe = (name: string) => request<{ data: Customer }>('/me', { method: 'PATCH', body: JSON.stringify({ name }) }).then((r) => r.data);
+export const logoutRequest = () => request<void>('/auth/logout', { method: 'POST' });
+export const getAddresses = () => request<{ data: Address[] }>('/me/addresses').then((r) => r.data);
+export const createAddress = (input: AddressInput) => request<{ data: Address }>('/me/addresses', { method: 'POST', body: JSON.stringify(input) }).then((r) => r.data);
+export const updateAddress = (id: number, input: AddressInput) => request<{ data: Address }>(`/me/addresses/${id}`, { method: 'PUT', body: JSON.stringify(input) }).then((r) => r.data);
+export const deleteAddress = (id: number) => request<void>(`/me/addresses/${id}`, { method: 'DELETE' });
 
 export async function getHome(): Promise<Home> {
   return (await request<{ data: Home }>('/home')).data;

@@ -1,0 +1,60 @@
+import * as SecureStore from 'expo-secure-store';
+import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
+
+import { getMe, logoutRequest, setTokenProvider, type Customer } from './api';
+
+const KEY = 'bana.customer.token';
+
+type State = { status: 'loading' | 'signedOut' | 'signedIn'; token: string | null; customer: Customer | null };
+
+// The token is a credential: Keychain/Keystore on devices; the web has no secure store, so localStorage there.
+const storage = {
+  get: async () => (Platform.OS === 'web' ? globalThis.localStorage?.getItem(KEY) ?? null : SecureStore.getItemAsync(KEY)),
+  set: async (value: string) => (Platform.OS === 'web' ? void globalThis.localStorage?.setItem(KEY, value) : SecureStore.setItemAsync(KEY, value)),
+  clear: async () => (Platform.OS === 'web' ? void globalThis.localStorage?.removeItem(KEY) : SecureStore.deleteItemAsync(KEY)),
+};
+
+let state: State = { status: 'loading', token: null, customer: null };
+const listeners = new Set<() => void>();
+const emit = (next: State) => {
+  state = next;
+  listeners.forEach((l) => l());
+};
+setTokenProvider(() => state.token);
+
+export const auth = {
+  /** Restore the saved session on app start; a rejected token (401) signs out, a network error keeps the token. */
+  async restore() {
+    const token = await storage.get().catch(() => null);
+    if (!token) return emit({ status: 'signedOut', token: null, customer: null });
+    emit({ status: 'signedIn', token, customer: null });
+    try {
+      emit({ status: 'signedIn', token, customer: await getMe() });
+    } catch (e) {
+      if ((e as { status?: number }).status === 401) await auth.clear();
+    }
+  },
+  async signIn(token: string, customer: Customer) {
+    await storage.set(token);
+    emit({ status: 'signedIn', token, customer });
+  },
+  setCustomer: (customer: Customer) => emit({ ...state, customer }),
+  async signOut() {
+    await logoutRequest().catch(() => undefined);
+    await auth.clear();
+  },
+  async clear() {
+    await storage.clear().catch(() => undefined);
+    emit({ status: 'signedOut', token: null, customer: null });
+  },
+};
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+export function useAuth(): State {
+  return useSyncExternalStore(subscribe, () => state, () => state);
+}
