@@ -41,6 +41,7 @@ export default function NotificationsScreen() {
     void markNotificationsRead(n.id).then(load, () => undefined);
     if (n.data.type === 'order' && n.data.number) router.push({ pathname: '/order/[number]', params: { number: n.data.number } });
     if (n.data.type === 'prescription') router.push('/prescriptions');
+    if (n.data.type === 'chat') router.push('/chat');
   };
 
   return (

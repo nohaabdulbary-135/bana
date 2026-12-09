@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 // Typed client for the bana API (backend/routes/api.php, v1).
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
 export type Currency = { code: string; decimals: number };
 export type Brand = { id: number; name: string; slug: string; tagline: string | null; logo_url: string | null };
@@ -222,6 +222,18 @@ export async function createPrescription(input: PrescriptionInput): Promise<Pres
   return (await request<{ data: Prescription }>('/me/prescriptions', { method: 'POST', body: form })).data;
 }
 
-export type AppNotification = { id: string; title: string; body: string; data: { type?: 'order' | 'prescription'; number?: string; id?: number }; read: boolean; created_at: string };
+export type AppNotification = { id: string; title: string; body: string; data: { type?: 'order' | 'prescription' | 'chat'; number?: string; id?: number }; read: boolean; created_at: string };
 export const getNotifications = () => request<{ data: AppNotification[]; meta: { unread: number } }>('/me/notifications');
 export const markNotificationsRead = (id?: string) => request<void>(id ? `/me/notifications/${id}/read` : '/me/notifications/read', { method: 'POST' });
+
+export type ChatMessage = { id: number; from: 'customer' | 'staff'; body: string | null; has_image: boolean; read: boolean; created_at: string };
+export const getChat = (after?: number) => request<{ data: ChatMessage[]; meta: { assignee: string | null } }>(`/me/chat${after ? `?after=${after}` : ''}`);
+export const chatImageUrl = (id: number) => `${API_URL}/api/v1/me/chat/messages/${id}/image`;
+
+/** Text and/or a photo; the photo goes to the private disk and is fetched back with the customer's token. */
+export async function sendChatMessage(input: { body?: string; image?: { uri: string; name: string; type: string } }): Promise<ChatMessage> {
+  const form = new FormData();
+  if (input.body) form.append('body', input.body);
+  if (input.image) form.append('image', Platform.OS === 'web' ? await (await fetch(input.image.uri)).blob() : (input.image as unknown as Blob), input.image.name);
+  return (await request<{ data: ChatMessage }>('/me/chat/messages', { method: 'POST', body: form })).data;
+}

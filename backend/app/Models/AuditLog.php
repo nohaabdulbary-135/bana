@@ -15,6 +15,9 @@ class AuditLog extends Model
     public const UPDATED_AT = null;
 
     public const ACTIONS = [
+        'conversation.viewed' => 'اطّلع على محادثة',
+        'conversation.image_viewed' => 'اطّلع على صورة في محادثة',
+        'conversation.assigned' => 'أسند محادثة',
         'prescription.viewed' => 'اطّلع على وصفة',
         'prescription.image_viewed' => 'اطّلع على صورة وصفة',
         'prescription.assigned' => 'أسند وصفة',

@@ -26,7 +26,7 @@ const useNative = Platform.OS !== 'web';
 const CHIPS: { key: 'prescription' | 'track' | 'technician' | 'browse'; href: Href }[] = [
   { key: 'prescription', href: '/orders' },
   { key: 'track', href: '/orders' },
-  { key: 'technician', href: '/account' },
+  { key: 'technician', href: '/chat' },
   { key: 'browse', href: '/store' },
 ];
 

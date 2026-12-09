@@ -151,6 +151,7 @@ function Profile() {
       {message ? <Text style={styles.ok}>{message}</Text> : null}
       <Button label={t('account.save')} onPress={save} disabled={busy || name.trim().length < 2} />
       <Button variant="secondary" label={unread > 0 ? t('notifications.withCount', { count: unread }) : t('account.notifications')} onPress={() => router.push('/notifications')} />
+      <Button variant="secondary" label={t('account.chat')} onPress={() => router.push('/chat')} />
       <Button variant="secondary" label={t('account.addresses')} onPress={() => router.push('/addresses')} />
       <Button variant="secondary" label={t('account.prescriptions')} onPress={() => router.push('/prescriptions')} />
       <Button variant="secondary" label={t('account.signOut')} onPress={() => void auth.signOut()} />

@@ -61,6 +61,15 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Conversations this user may open: all for chat managers, else only the ones assigned to them.
+     */
+    public function canAccessConversation(Conversation $conversation): bool
+    {
+        return $this->hasPermission('chat.reply_all')
+            || ($this->hasPermission('chat.reply') && $conversation->assigned_to === $this->id);
+    }
+
+    /**
      * @return BelongsTo<Role, $this>
      */
     public function role(): BelongsTo
