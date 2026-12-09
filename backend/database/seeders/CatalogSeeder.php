@@ -61,10 +61,25 @@ class CatalogSeeder extends Seeder
             'variants' => [['sku' => 'LT-009-NVY', 'color' => 'كحلي', 'hex' => '#1F3A6B', 'price' => 2200000, 'image' => '09.png']]],
         ['brand' => 'blur', 'slug' => 'blur-metal-aviator', 'name' => 'أفياتور معدني', 'shape' => 'aviator', 'material' => 'metal', 'size' => [57, 15, 140], 'categories' => ['men', 'optical'],
             'variants' => [['sku' => 'BL-010-SLV', 'color' => 'فضي', 'hex' => '#B8BCC2', 'price' => 3100000, 'compare_at' => 3900000, 'image' => '10.png']]],
+        // Kids and sunglasses so every shopping category has frames. They reuse the bundled photos.
+        ['brand' => 'letchi', 'slug' => 'letchi-kids-round', 'name' => 'دائري للأطفال', 'shape' => 'round', 'material' => 'tr90', 'size' => [44, 16, 125], 'categories' => ['kids', 'optical'],
+            'variants' => [['sku' => 'LT-011-BLU', 'color' => 'أزرق', 'hex' => '#3B7DD8', 'price' => 1200000, 'image' => '02.png'], ['sku' => 'LT-011-RED', 'color' => 'أحمر', 'hex' => '#D84A4A', 'price' => 1200000]]],
+        ['brand' => 'bana', 'slug' => 'bana-kids-square', 'name' => 'مربع للأطفال', 'shape' => 'square', 'material' => 'tr90', 'size' => [45, 16, 125], 'categories' => ['kids', 'optical'],
+            'variants' => [['sku' => 'BN-012-GRN', 'color' => 'أخضر', 'hex' => '#3E9B6B', 'price' => 1100000, 'image' => '09.png']]],
+        ['brand' => 'blur', 'slug' => 'blur-kids-rectangle', 'name' => 'مستطيل للأطفال', 'shape' => 'rectangle', 'material' => 'tr90', 'size' => [46, 17, 130], 'categories' => ['kids', 'optical'],
+            'variants' => [['sku' => 'BL-013-PNK', 'color' => 'وردي', 'hex' => '#E58FB0', 'price' => 1150000, 'image' => '08.png']]],
+        ['brand' => 'blur', 'slug' => 'blur-sun-aviator', 'name' => 'أفياتور شمسي', 'shape' => 'aviator', 'material' => 'metal', 'size' => [58, 15, 140], 'categories' => ['men', 'sun'],
+            'variants' => [['sku' => 'BL-014-GLD', 'color' => 'ذهبي', 'hex' => '#C9A227', 'price' => 2800000, 'compare_at' => 3400000, 'image' => '10.png'], ['sku' => 'BL-014-BLK', 'color' => 'أسود', 'hex' => '#1A1A1A', 'price' => 2800000]]],
+        ['brand' => 'lucile', 'slug' => 'lucile-sun-cat-eye', 'name' => 'عين القطة شمسي', 'shape' => 'cat-eye', 'material' => 'acetate', 'size' => [54, 17, 140], 'categories' => ['women', 'sun'],
+            'variants' => [['sku' => 'LC-015-HAV', 'color' => 'هافانا', 'hex' => '#6B4226', 'price' => 3000000, 'image' => '07.png']]],
+        ['brand' => 'bana', 'slug' => 'bana-sun-round', 'name' => 'دائري شمسي', 'shape' => 'round', 'material' => 'metal', 'size' => [49, 21, 145], 'categories' => ['men', 'women', 'sun'],
+            'variants' => [['sku' => 'BN-016-SLV', 'color' => 'فضي', 'hex' => '#B8BCC2', 'price' => 2500000, 'image' => '06.png']]],
+        ['brand' => 'letchi', 'slug' => 'letchi-sun-square', 'name' => 'مربع شمسي', 'shape' => 'square', 'material' => 'acetate', 'size' => [55, 18, 145], 'categories' => ['men', 'sun'],
+            'variants' => [['sku' => 'LT-017-NVY', 'color' => 'كحلي', 'hex' => '#1F3A6B', 'price' => 2600000, 'image' => '04.png']]],
     ];
 
     /** Products shown with the "new" badge. */
-    private const NEW = ['lucile-crystal-square', 'lucile-golden-round', 'letchi-clear-rectangle', 'letchi-navy-square'];
+    private const NEW = ['lucile-crystal-square', 'lucile-golden-round', 'letchi-clear-rectangle', 'letchi-navy-square', 'blur-sun-aviator', 'letchi-kids-round'];
 
     /** Products shown with the "bestseller" badge. */
     private const BESTSELLERS = ['bana-classic-rectangle', 'bana-browline'];

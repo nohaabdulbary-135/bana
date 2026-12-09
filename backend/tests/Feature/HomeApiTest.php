@@ -69,12 +69,15 @@ it('seeds the demo catalog idempotently with public product images', function ()
     $this->seed(CatalogSeeder::class);
 
     expect(Brand::count())->toBe(4)
-        ->and(Product::count())->toBe(10)
-        ->and(ProductVariant::whereNotNull('image_path')->count())->toBe(10);
+        ->and(Product::count())->toBe(17)
+        ->and(ProductVariant::whereNotNull('image_path')->count())->toBe(17);
     Storage::disk('public')->assertExists('products/01.png');
 
     $this->getJson('/api/v1/home')
         ->assertOk()
-        ->assertJsonCount(10, 'data.new_arrivals')
-        ->assertJsonMissing(['slug' => 'kids']);
+        ->assertJsonCount(17, 'data.new_arrivals')
+        // Every shopping category has frames, so none is hidden for being empty.
+        ->assertJsonCount(5, 'data.categories')
+        ->assertJsonFragment(['slug' => 'kids'])
+        ->assertJsonFragment(['slug' => 'sun']);
 });
