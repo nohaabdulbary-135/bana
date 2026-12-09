@@ -7,6 +7,7 @@ use App\Filament\Resources\Brands\Pages\EditBrand;
 use App\Filament\Resources\Brands\Pages\ListBrands;
 use App\Filament\Resources\Brands\Schemas\BrandForm;
 use App\Filament\Resources\Brands\Tables\BrandsTable;
+use App\Filament\Support\RequiresPermission;
 use App\Models\Brand;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -15,7 +16,11 @@ use UnitEnum;
 
 class BrandResource extends Resource
 {
+    use RequiresPermission;
+
     protected static ?string $model = Brand::class;
+
+    protected static string $permission = 'catalog.manage';
 
     protected static ?string $modelLabel = 'ماركة';
 

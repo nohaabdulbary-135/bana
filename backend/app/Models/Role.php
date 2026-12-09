@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A staff role: a named set of permissions the company edits from the admin panel (SRS §4).
+ */
+#[Fillable(['key', 'name', 'permissions', 'is_super', 'is_branch_scoped'])]
+class Role extends Model
+{
+    /** Every permission the panel knows, grouped by what it opens. New areas add their key here. */
+    public const PERMISSIONS = [
+        'catalog.manage' => 'الكتالوج: الماركات والفئات والمنتجات والعدسات',
+        'stock.manage' => 'المخزون: الكميات حسب الفرع',
+        'imports.manage' => 'استيراد Excel وسجل الاستيراد',
+        'settings.manage' => 'الإعدادات: الفروع والعملات',
+        'users.manage' => 'المستخدمون والأدوار',
+    ];
+
+    /**
+     * @return HasMany<User, $this>
+     */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    public function grants(string $permission): bool
+    {
+        return $this->is_super || in_array($permission, $this->permissions ?? [], true);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['permissions' => 'array', 'is_super' => 'boolean', 'is_branch_scoped' => 'boolean'];
+    }
+}

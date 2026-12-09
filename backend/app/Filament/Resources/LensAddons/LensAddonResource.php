@@ -7,6 +7,7 @@ use App\Filament\Resources\LensAddons\Pages\EditLensAddon;
 use App\Filament\Resources\LensAddons\Pages\ListLensAddons;
 use App\Filament\Resources\LensAddons\Schemas\LensAddonForm;
 use App\Filament\Resources\LensAddons\Tables\LensAddonsTable;
+use App\Filament\Support\RequiresPermission;
 use App\Models\LensAddon;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -15,7 +16,11 @@ use UnitEnum;
 
 class LensAddonResource extends Resource
 {
+    use RequiresPermission;
+
     protected static ?string $model = LensAddon::class;
+
+    protected static string $permission = 'catalog.manage';
 
     protected static ?string $modelLabel = 'إضافة عدسة';
 

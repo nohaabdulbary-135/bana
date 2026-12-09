@@ -7,6 +7,7 @@ use App\Filament\Resources\Currencies\Pages\EditCurrency;
 use App\Filament\Resources\Currencies\Pages\ListCurrencies;
 use App\Filament\Resources\Currencies\Schemas\CurrencyForm;
 use App\Filament\Resources\Currencies\Tables\CurrenciesTable;
+use App\Filament\Support\RequiresPermission;
 use App\Models\Currency;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -15,7 +16,11 @@ use UnitEnum;
 
 class CurrencyResource extends Resource
 {
+    use RequiresPermission;
+
     protected static ?string $model = Currency::class;
+
+    protected static string $permission = 'settings.manage';
 
     protected static ?string $modelLabel = 'عملة';
 
