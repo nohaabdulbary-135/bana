@@ -6,6 +6,7 @@ use App\Filament\Resources\Prescriptions\PrescriptionResource;
 use App\Models\AuditLog;
 use App\Models\Prescription;
 use App\Models\User;
+use App\Notifications\PrescriptionReviewedNotification;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -71,6 +72,8 @@ class ViewPrescription extends ViewRecord
         $prescription->reviews()->create(['user_id' => auth()->id(), 'decision' => $decision, 'notes' => $notes]);
         $prescription->update(['status' => $decision]);
         AuditLog::record($decision === 'approved' ? 'prescription.approved' : 'prescription.rejected', $prescription);
+
+        $prescription->customer->notify(new PrescriptionReviewedNotification($prescription));
 
         Notification::make()->title($decision === 'approved' ? 'تم اعتماد الوصفة.' : 'تم رفض الوصفة.')->success()->send();
         $this->refreshFormData(['status']);

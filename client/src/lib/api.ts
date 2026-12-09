@@ -221,3 +221,7 @@ export async function createPrescription(input: PrescriptionInput): Promise<Pres
   }
   return (await request<{ data: Prescription }>('/me/prescriptions', { method: 'POST', body: form })).data;
 }
+
+export type AppNotification = { id: string; title: string; body: string; data: { type?: 'order' | 'prescription'; number?: string; id?: number }; read: boolean; created_at: string };
+export const getNotifications = () => request<{ data: AppNotification[]; meta: { unread: number } }>('/me/notifications');
+export const markNotificationsRead = (id?: string) => request<void>(id ? `/me/notifications/${id}/read` : '/me/notifications/read', { method: 'POST' });

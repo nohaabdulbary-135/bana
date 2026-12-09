@@ -186,6 +186,14 @@ export default {
     edit: 'تعديل',
     summary: 'ملخّص طلبك',
   },
+  notifications: {
+    title: 'الإشعارات',
+    withCount: 'الإشعارات ({{count}})',
+    empty: 'لا توجد إشعارات بعد.',
+    markAll: 'تعليم الكل كمقروء',
+    loginNeeded: 'سجّل دخولك لترى إشعاراتك.',
+    error: 'تعذّر تحميل الإشعارات.',
+  },
   prescriptions: {
     title: 'وصفاتي',
     loginNeeded: 'سجّل دخولك لتحفظ وصفاتك.',
@@ -236,6 +244,7 @@ export default {
     saved: 'تم الحفظ',
     addresses: 'عناويني',
     prescriptions: 'وصفاتي',
+    notifications: 'الإشعارات',
     signOut: 'تسجيل الخروج',
     hello: 'أهلًا {{name}}',
   },
