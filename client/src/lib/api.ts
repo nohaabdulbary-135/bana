@@ -4,7 +4,16 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 export type Currency = { code: string; decimals: number };
 export type Brand = { id: number; name: string; slug: string; tagline: string | null; logo_url: string | null };
 export type Category = { id: number; name: string; slug: string };
-export type Variant = { id: number; sku: string; color_name: string; color_hex: string; image_url: string | null; price: number };
+export type Variant = {
+  id: number;
+  sku: string;
+  color_name: string;
+  color_hex: string;
+  image_url: string | null;
+  price: number;
+  compare_at_price: number | null;
+};
+export type Badge = 'sale' | 'new' | 'bestseller';
 export type Product = {
   id: number;
   name: string;
@@ -13,6 +22,9 @@ export type Product = {
   category_slugs: string[];
   image_url: string | null;
   price: number;
+  compare_at_price: number | null;
+  discount_percent: number | null;
+  badges: Badge[];
   variants: Variant[];
 };
 export type Home = { currency: Currency; brands: Brand[]; categories: Category[]; new_arrivals: Product[] };

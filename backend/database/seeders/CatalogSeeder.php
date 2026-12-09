@@ -38,13 +38,13 @@ class CatalogSeeder extends Seeder
     /**
      * Prices are in the smallest currency unit (YER × 100). Image NN.png matches the product number.
      *
-     * @var list<array{brand: string, slug: string, name: string, shape: string, material: string, size: array{int, int, int}, categories: list<string>, variants: list<array{sku: string, color: string, hex: string, price: int, image?: string}>}>
+     * @var list<array{brand: string, slug: string, name: string, shape: string, material: string, size: array{int, int, int}, categories: list<string>, variants: list<array{sku: string, color: string, hex: string, price: int, compare_at?: int, image?: string}>}>
      */
     private const PRODUCTS = [
         ['brand' => 'bana', 'slug' => 'bana-classic-rectangle', 'name' => 'مستطيل كلاسيك', 'shape' => 'rectangle', 'material' => 'acetate', 'size' => [50, 20, 145], 'categories' => ['men', 'optical'],
-            'variants' => [['sku' => 'BN-001-BLK', 'color' => 'أسود', 'hex' => '#1A1A1A', 'price' => 1850000, 'image' => '01.png'], ['sku' => 'BN-001-HAV', 'color' => 'هافانا', 'hex' => '#6B4226', 'price' => 1850000]]],
+            'variants' => [['sku' => 'BN-001-BLK', 'color' => 'أسود', 'hex' => '#1A1A1A', 'price' => 1850000, 'compare_at' => 2300000, 'image' => '01.png'], ['sku' => 'BN-001-HAV', 'color' => 'هافانا', 'hex' => '#6B4226', 'price' => 1850000]]],
         ['brand' => 'blur', 'slug' => 'blur-havana-round', 'name' => 'دائري هافانا', 'shape' => 'round', 'material' => 'acetate', 'size' => [47, 22, 145], 'categories' => ['men', 'women', 'optical'],
-            'variants' => [['sku' => 'BL-002-HAV', 'color' => 'هافانا', 'hex' => '#7A4A24', 'price' => 2600000, 'image' => '02.png']]],
+            'variants' => [['sku' => 'BL-002-HAV', 'color' => 'هافانا', 'hex' => '#7A4A24', 'price' => 2600000, 'compare_at' => 3200000, 'image' => '02.png']]],
         ['brand' => 'bana', 'slug' => 'bana-oval-metal', 'name' => 'بيضاوي معدني', 'shape' => 'oval', 'material' => 'metal', 'size' => [51, 19, 140], 'categories' => ['men', 'optical'],
             'variants' => [['sku' => 'BN-003-SLV', 'color' => 'فضي', 'hex' => '#B8BCC2', 'price' => 2100000, 'image' => '03.png'], ['sku' => 'BN-003-GLD', 'color' => 'ذهبي', 'hex' => '#C9A227', 'price' => 2100000]]],
         ['brand' => 'lucile', 'slug' => 'lucile-crystal-square', 'name' => 'مربع كريستال', 'shape' => 'square', 'material' => 'acetate', 'size' => [52, 18, 145], 'categories' => ['women', 'optical'],
@@ -54,14 +54,20 @@ class CatalogSeeder extends Seeder
         ['brand' => 'lucile', 'slug' => 'lucile-golden-round', 'name' => 'دائري ذهبي', 'shape' => 'round', 'material' => 'metal', 'size' => [49, 21, 140], 'categories' => ['women', 'optical'],
             'variants' => [['sku' => 'LC-006-GLD', 'color' => 'ذهبي', 'hex' => '#C9A227', 'price' => 2400000, 'image' => '06.png'], ['sku' => 'LC-006-RSG', 'color' => 'وردي ذهبي', 'hex' => '#B76E79', 'price' => 2400000]]],
         ['brand' => 'lucile', 'slug' => 'lucile-cat-eye', 'name' => 'عين القطة', 'shape' => 'cat-eye', 'material' => 'acetate', 'size' => [52, 18, 140], 'categories' => ['women', 'optical'],
-            'variants' => [['sku' => 'LC-007-HAV', 'color' => 'هافانا', 'hex' => '#6B4226', 'price' => 2950000, 'image' => '07.png']]],
+            'variants' => [['sku' => 'LC-007-HAV', 'color' => 'هافانا', 'hex' => '#6B4226', 'price' => 2950000, 'compare_at' => 3700000, 'image' => '07.png']]],
         ['brand' => 'letchi', 'slug' => 'letchi-clear-rectangle', 'name' => 'مستطيل شفاف', 'shape' => 'rectangle', 'material' => 'acetate', 'size' => [53, 19, 145], 'categories' => ['men', 'women', 'optical'],
             'variants' => [['sku' => 'LT-008-CLR', 'color' => 'شفاف', 'hex' => '#E9EEF2', 'price' => 1950000, 'image' => '08.png']]],
         ['brand' => 'letchi', 'slug' => 'letchi-navy-square', 'name' => 'مربع كحلي', 'shape' => 'square', 'material' => 'acetate', 'size' => [50, 21, 145], 'categories' => ['men', 'optical'],
             'variants' => [['sku' => 'LT-009-NVY', 'color' => 'كحلي', 'hex' => '#1F3A6B', 'price' => 2200000, 'image' => '09.png']]],
         ['brand' => 'blur', 'slug' => 'blur-metal-aviator', 'name' => 'أفياتور معدني', 'shape' => 'aviator', 'material' => 'metal', 'size' => [57, 15, 140], 'categories' => ['men', 'optical'],
-            'variants' => [['sku' => 'BL-010-SLV', 'color' => 'فضي', 'hex' => '#B8BCC2', 'price' => 3100000, 'image' => '10.png']]],
+            'variants' => [['sku' => 'BL-010-SLV', 'color' => 'فضي', 'hex' => '#B8BCC2', 'price' => 3100000, 'compare_at' => 3900000, 'image' => '10.png']]],
     ];
+
+    /** Products shown with the "new" badge. */
+    private const NEW = ['lucile-crystal-square', 'lucile-golden-round', 'letchi-clear-rectangle', 'letchi-navy-square'];
+
+    /** Products shown with the "bestseller" badge. */
+    private const BESTSELLERS = ['bana-classic-rectangle', 'bana-browline'];
 
     /**
      * Seed the catalog.
@@ -89,7 +95,8 @@ class CatalogSeeder extends Seeder
                 'lens_width' => $lens,
                 'bridge_width' => $bridge,
                 'temple_length' => $temple,
-                'is_new' => true,
+                'is_new' => in_array($data['slug'], self::NEW, true),
+                'is_bestseller' => in_array($data['slug'], self::BESTSELLERS, true),
             ]);
 
             $product->categories()->sync($categories->only($data['categories'])->pluck('id'));
@@ -99,6 +106,7 @@ class CatalogSeeder extends Seeder
                     'color_name' => $variant['color'],
                     'color_hex' => $variant['hex'],
                     'price' => $variant['price'],
+                    'compare_at_price' => $variant['compare_at'] ?? null,
                     'image_path' => isset($variant['image']) ? $this->publishImage($variant['image']) : null,
                     'sort_order' => $sort,
                 ]);

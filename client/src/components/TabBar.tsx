@@ -1,9 +1,11 @@
 import type { Tabs } from 'expo-router';
-import type { ComponentProps } from 'react';
+import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Text from '@/components/Text';
 
 import { BellIcon, CartIcon } from '@/components/icons';
+import { PressableScale, useAnimValue, useReducedMotion } from '@/components/motion';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { colors } from '@/theme/colors';
 
@@ -29,7 +31,9 @@ export default function TabBar({ state, descriptors, navigateToTab, insets }: Ta
         accessibilityState={{ selected: focused }}
         accessibilityLabel={options.title}
         style={desktop ? styles.topItem : styles.bottomItem}>
-        {options.tabBarIcon?.({ focused, color, size: 24 })}
+        <ActiveMotion focused={focused} desktop={desktop}>
+          {options.tabBarIcon?.({ focused, color, size: 24 })}
+        </ActiveMotion>
         <Text style={[desktop ? styles.topLabel : styles.bottomLabel, { color }, focused && styles.labelOn]}>{options.title}</Text>
       </Pressable>
     );
@@ -49,13 +53,13 @@ export default function TabBar({ state, descriptors, navigateToTab, insets }: Ta
         </View>
         <View style={styles.topItems}>{items}</View>
         <View style={styles.actions}>
-          <Pressable style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('home.notifications')}>
+          <PressableScale style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('home.notifications')}>
             <BellIcon size={20} />
-          </Pressable>
+          </PressableScale>
           {cart && (
-            <Pressable style={styles.iconBtn} onPress={() => navigateToTab(cart.key)} accessibilityRole="button" accessibilityLabel={t('tabs.cart')}>
+            <PressableScale style={styles.iconBtn} onPress={() => navigateToTab(cart.key)} accessibilityRole="button" accessibilityLabel={t('tabs.cart')}>
               <CartIcon size={20} />
-            </Pressable>
+            </PressableScale>
           )}
         </View>
       </View>
@@ -63,7 +67,38 @@ export default function TabBar({ state, descriptors, navigateToTab, insets }: Ta
   );
 }
 
+/**
+ * Active-tab motion: the icon springs up in scale and a teal indicator grows in
+ * (a pill above the icon on the bottom bar, an underline on the desktop top nav).
+ */
+function ActiveMotion({ focused, desktop, children }: { focused: boolean; desktop: boolean; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const on = useAnimValue(focused ? 1 : 0);
+
+  useEffect(() => {
+    if (reduced) {
+      on.setValue(focused ? 1 : 0);
+      return;
+    }
+    Animated.spring(on, { toValue: focused ? 1 : 0, speed: 14, bounciness: 10, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [focused, reduced, on]);
+
+  const indicator = {
+    opacity: on,
+    transform: [{ scaleX: on.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }],
+  };
+  return (
+    <View style={styles.iconWrap}>
+      <Animated.View style={[desktop ? styles.underline : styles.pill, indicator]} />
+      <Animated.View style={{ transform: [{ scale: on.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] }) }] }}>{children}</Animated.View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  iconWrap: { alignItems: 'center', justifyContent: 'center' },
+  pill: { position: 'absolute', top: -10, width: 28, height: 4, borderRadius: 2, backgroundColor: colors.teal },
+  underline: { position: 'absolute', bottom: -14, width: 24, height: 3, borderRadius: 2, backgroundColor: colors.teal },
   bottomBar: {
     flexDirection: 'row',
     backgroundColor: colors.background,

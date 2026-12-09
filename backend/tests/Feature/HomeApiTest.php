@@ -28,6 +28,27 @@ it('returns brands, categories and new arrivals with the lowest variant price', 
         ->assertJsonCount(2, 'data.new_arrivals.0.variants');
 });
 
+it('computes the discount from the cheapest variant and orders the card badges', function () {
+    $product = Product::factory()->create(['is_new' => true, 'is_bestseller' => true]);
+    ProductVariant::factory()->for($product)->create(['price' => 2000000, 'compare_at_price' => 2500000]);
+    ProductVariant::factory()->for($product)->create(['price' => 3000000, 'compare_at_price' => null]);
+    $plain = Product::factory()->create(['is_new' => false, 'is_bestseller' => false]);
+    // A compare-at price that is not higher is not a discount.
+    ProductVariant::factory()->for($plain)->create(['price' => 1500000, 'compare_at_price' => 1500000]);
+
+    $products = collect($this->getJson('/api/v1/home')->assertOk()->json('data.new_arrivals'))->keyBy('slug');
+
+    expect($products[$product->slug])
+        ->price->toBe(2000000)
+        ->compare_at_price->toBe(2500000)
+        ->discount_percent->toBe(20)
+        ->badges->toBe(['sale', 'new', 'bestseller'])
+        ->and($products[$plain->slug])
+        ->discount_percent->toBeNull()
+        ->compare_at_price->toBeNull()
+        ->badges->toBe([]);
+});
+
 it('hides inactive brands and products, and categories without visible products', function () {
     $inactiveBrand = Brand::factory()->inactive()->create();
     ProductVariant::factory()->for(Product::factory()->for($inactiveBrand))->create();

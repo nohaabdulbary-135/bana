@@ -3,6 +3,7 @@
 Usage: python make_lottie.py <out dir>
 """
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -30,7 +31,7 @@ def anim(*frames):
 
 
 def tr(p=(0, 0), a=(0, 0), s=None, o=None, r=0):
-    return {"ty": "tr", "p": st(list(p)), "a": st(list(a)), "s": s or st([100, 100]), "r": st(r), "o": o or st(100)}
+    return {"ty": "tr", "p": st(list(p)), "a": st(list(a)), "s": s or st([100, 100]), "r": r if isinstance(r, dict) else st(r), "o": o or st(100)}
 
 
 def stroke(color, w, cap=2):
@@ -167,9 +168,140 @@ def brand_mark():
     return comp("brand-mark", 640, 440, op, [layer(1, [glint], op), layer(2, left_lens, op), layer(3, [frame, stem_bowl], op)])
 
 
+def star(r):
+    """Four-point sparkle centred on (0, 0)."""
+    q = r * 0.22
+    return path([(0, -r, Z, Z), (q, -q, Z, Z), (r, 0, Z, Z), (q, q, Z, Z), (0, r, Z, Z), (-q, q, Z, Z), (-r, 0, Z, Z), (-q, -q, Z, Z)], closed=True)
+
+
+def heart_pop():
+    op = 24
+    heart = path([
+        (24, 40, (8, -6), (-8, -6)), (10, 19, (0, 8), (0, -5)), (17, 12, (-4, 0), (4, 0)),
+        (24, 17, (-2, -3), (2, -3)), (31, 12, (-4, 0), (4, 0)), (38, 19, (0, -5), (0, 8)),
+    ], closed=True)
+    pop = anim((0, [100, 100]), (4, [82, 82]), (10, [118, 118]), (16, [100, 100]))
+    body = group(heart, stroke(NAVY, 3), fill(TEAL, anim((4, 0), (10, 100))), transform=tr(p=(24, 26), a=(24, 26), s=pop))
+    dots = []
+    for n in range(6):
+        ang = n * 60 - 90
+        dx, dy = round(math.cos(math.radians(ang)), 4), round(math.sin(math.radians(ang)), 4)
+        dot = group(ellipse(0, 0, 4), fill(TEAL), transform=tr(o=anim((6, 0), (9, 100), (20, 0))))
+        dot["it"][-1]["p"] = anim((6, [24 + dx * 15, 26 + dy * 15]), (20, [24 + dx * 23, 26 + dy * 23]))
+        dots.append(dot)
+    return comp("heart-pop", 48, 48, op, [layer(1, dots, op), layer(2, [body], op)])
+
+
+def banner_sparkles():
+    op = 90
+    spots = [(48, 46, 15, TEAL, 0), (272, 40, 11, WHITE, 18), (296, 118, 16, TEAL, 36), (36, 150, 11, WHITE, 54), (244, 170, 13, TEAL, 10), (128, 22, 10, WHITE, 46)]
+    shapes = []
+    for x, y, r, color, o in spots:
+        s = anim((0, [0, 0]), (o, [0, 0]), (o + 15, [100, 100]), (o + 30, [0, 0]), (op, [0, 0]))
+        shapes.append(group(star(r), fill(color), transform=tr(p=(x, y), s=s, r=anim((o, 0), (o + 30, 45)))))
+    return comp("banner-sparkles", 320, 200, op, [layer(1, shapes, op)])
+
+
+def scan_prescription():
+    op = 60
+    doc = group(rect(24, 24, 26, 34, 3), stroke(NAVY, 3))
+    lines = group(path([(17, 18, Z, Z), (31, 18, Z, Z)]), path([(17, 24, Z, Z), (31, 24, Z, Z)]), path([(17, 30, Z, Z), (25, 30, Z, Z)]), stroke(NAVY, 2))
+    scan = group(rect(0, 0, 24, 3, 1.5), fill(TEAL), transform=tr(o=anim((0, 0), (6, 100), (44, 100), (50, 0), (op, 0))))
+    scan["it"][-1]["p"] = anim((0, [24, 10]), (50, [24, 38]), (op, [24, 38]))
+    return comp("scan-prescription", 48, 48, op, [layer(1, [scan], op), layer(2, [lines, doc], op)])
+
+
+def chat_typing():
+    op = 42
+    bubble = group(rect(24, 21, 34, 26, 10), path([(15, 33, Z, Z), (11, 41, Z, Z), (21, 34, Z, Z)]), stroke(NAVY, 3))
+    dots = []
+    for x, o in [(32, 0), (24, 6), (16, 12)]:  # RTL: the first dot is on the right
+        d = group(ellipse(0, 0, 5), fill(TEAL))
+        d["it"][-1]["p"] = anim((0, [x, 21]), (o, [x, 21]), (o + 6, [x, 16]), (o + 12, [x, 21]), (op, [x, 21]))
+        dots.append(d)
+    return comp("chat-typing", 48, 48, op, [layer(1, dots, op), layer(2, [bubble], op)])
+
+
+def truck_drive():
+    op = 36
+    bob = anim((0, [0, 0, 0]), (9, [0, -1, 0]), (18, [0, 0, 0]), (27, [0, -1, 0]), (36, [0, 0, 0]))
+    body = group(rect(29, 21, 18, 14, 2), rect(14, 24, 10, 8, 2), stroke(NAVY, 2.5))
+
+    def wheel(cx):
+        return group(ellipse(cx, 31, 7), path([(cx - 3, 31, Z, Z), (cx + 3, 31, Z, Z)]), stroke(TEAL, 2.5),
+                     transform=tr(p=(cx, 31), a=(cx, 31), r=anim((0, 0), (op, -360))))
+
+    speed = group(path([(41, 16, Z, Z), (46, 16, Z, Z)]), path([(42, 22, Z, Z), (47, 22, Z, Z)]), stroke(TEAL, 2),
+                  transform=tr(o=anim((0, 100), (18, 0), (19, 100), (36, 0))))
+    speed["it"][-1]["p"] = anim((0, [0, 0]), (18, [3, 0]), (19, [0, 0]), (36, [3, 0]))
+    wheels = [wheel(14), wheel(32)]
+    for w in wheels:  # linear spin so the loop is seamless
+        w["it"][-1]["r"]["k"][0].update({"i": {"x": [1], "y": [1]}, "o": {"x": [0], "y": [0]}})
+    return comp("truck-drive", 48, 48, op, [layer(1, [speed], op), layer(2, wheels, op), layer(3, [body], op, p=bob)])
+
+
+LINEAR = {"i": {"x": [1], "y": [1]}, "o": {"x": [0], "y": [0]}}
+
+
+def gear(cx, cy, d, teeth, color, opacity, turn, op):
+    """Ring + dashed teeth; turning exactly one tooth pitch per loop keeps it seamless."""
+    pitch = math.pi * (d + 6) / (teeth * 2)
+    teeth_stroke = stroke(color, 5)
+    teeth_stroke["o"] = st(opacity)
+    teeth_stroke["d"] = [{"n": "d", "nm": "dash", "v": st(round(pitch, 4))}, {"n": "g", "nm": "gap", "v": st(round(pitch, 4))}]
+    ring = stroke(color, 3)
+    ring["o"] = st(opacity)
+    spin = anim((0, 0), (op, turn))
+    spin["k"][0].update(LINEAR)
+    return group(group(ellipse(cx, cy, d), ring), group(ellipse(cx, cy, d + 6), teeth_stroke),
+                 transform=tr(p=(cx, cy), a=(cx, cy), r=spin))
+
+
+def coming_soon():
+    op = 120
+    cy = 112
+
+    def lens(cx, delay):
+        drop = anim((0, [0, -80]), (delay + 14, [0, 6]), (delay + 19, [0, -3]), (delay + 23, [0, 0]),
+                    (106, [0, 0]), (118, [0, -30]), (119, [0, -80]))
+        g = group(rect(cx, cy, 62, 42, 13), fill(TEAL, st(28)),
+                  transform=tr(o=anim((0, 0), (delay + 6, 100), (108, 100), (118, 0))))
+        g["it"][-1]["p"] = drop
+        return g
+
+    settle = anim((0, [100, 100]), (22, [100, 100]), (26, [104, 104]), (31, [100, 100]), (36, [103, 103]), (41, [100, 100]))
+    frame = group(
+        rect(78, cy, 70, 50, 16), rect(162, cy, 70, 50, 16),
+        path([(113, cy - 6, Z, (4, -6)), (127, cy - 6, (-4, -6), Z)]),
+        path([(43, cy - 10, Z, Z), (28, cy - 22, Z, Z)]), path([(197, cy - 10, Z, Z), (212, cy - 22, Z, Z)]),
+        stroke(NAVY, 6), transform=tr(p=(120, cy), a=(120, cy), s=settle),
+    )
+    swoosh = group(path([(46, cy + 22, Z, (18, -4)), (110, cy - 26, (-16, 18), Z)]),
+                   {"ty": "tm", "s": anim((64, 0), (80, 100)), "e": anim((58, 0), (72, 100)), "o": st(0), "m": 1},
+                   stroke(TEAL, 6))
+    glint_o = anim((0, 0), (76, 0), (82, 100), (104, 100), (112, 0))
+    shine = group(path([(60, cy - 4, Z, (2, -9)), (74, cy - 14, (-9, 1), Z)]),
+                  path([(146, cy - 4, Z, (2, -9)), (160, cy - 14, (-9, 1), Z)]),
+                  stroke(TEAL, 4), transform=tr(o=glint_o))
+    sparkles = []
+    for x, y, r, o in [(120, 44, 8, 70), (224, 128, 6, 82), (18, 132, 7, 90)]:
+        s = anim((0, [0, 0]), (o, [0, 0]), (o + 10, [100, 100]), (o + 22, [0, 0]), (op, [0, 0]))
+        sparkles.append(group(star(r), fill(TEAL), transform=tr(p=(x, y), s=s, r=anim((o, 0), (o + 22, 45)))))
+    gears = [gear(196, 44, 30, 8, TEAL, 45, 45, op), gear(42, 52, 20, 6, NAVY, 25, -60, op), gear(212, 178, 16, 6, NAVY, 25, 60, op)]
+    return comp("coming-soon", 240, 200, op, [
+        layer(1, sparkles, op), layer(2, [shine], op), layer(3, [swoosh], op),
+        layer(4, [frame], op), layer(5, [lens(78, 0), lens(162, 10)], op), layer(6, gears, op),
+    ])
+
+
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
-for name, build in [("glasses-loader", glasses_loader), ("hero-glasses", hero_glasses), ("blink-empty", blink_empty), ("brand-mark", brand_mark)]:
+builders = [
+    ("glasses-loader", glasses_loader), ("hero-glasses", hero_glasses), ("blink-empty", blink_empty), ("brand-mark", brand_mark),
+    ("heart-pop", heart_pop), ("banner-sparkles", banner_sparkles), ("scan-prescription", scan_prescription),
+    ("chat-typing", chat_typing), ("truck-drive", truck_drive), ("coming-soon", coming_soon),
+]
+for name, build in builders:
     data = build()
     assert data["op"] > data["ip"] and data["fr"] == 30 and data["layers"]
     (out / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")

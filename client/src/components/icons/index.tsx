@@ -18,6 +18,74 @@ function Icon({ size = 24, color = colors.navy, children }: IconProps & { childr
   );
 }
 
+/** Points in the reading direction (left in Arabic): navy head + teal shaft. Mirror it for LTR. */
+export const ArrowForwardIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M19 12H7" stroke={teal} strokeWidth={2.2} />
+    <Path d="M11 6 5 12l6 6" strokeWidth={2.2} />
+  </Icon>
+);
+
+// ── Category icons (shopping chips) ──────────────────────────────────────────
+
+export const AllCategoriesIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={7} cy={7} r={3} />
+    <Circle cx={17} cy={7} r={3} />
+    <Circle cx={7} cy={17} r={3} />
+    <Circle cx={17} cy={17} r={3.2} fill={teal} stroke="none" />
+  </Icon>
+);
+
+export const MenIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={12} cy={8} r={4} />
+    <Path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+    <Path d="m10 14.6 2 1.4 2-1.4v2.8L12 16l-2 1.4z" fill={teal} stroke={teal} strokeWidth={1.2} />
+  </Icon>
+);
+
+export const WomenIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M7.5 13.5C6 10 6.5 4 12 4s6 6 4.5 9.5" />
+    <Circle cx={12} cy={9} r={3.4} />
+    <Path d="M4.5 21a7.5 7.5 0 0 1 15 0" />
+    <Circle cx={15.6} cy={11.6} r={1.1} fill={teal} stroke="none" />
+  </Icon>
+);
+
+export const KidsIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={10} cy={10} r={3.4} />
+    <Path d="M4 21a6 6 0 0 1 12 0" />
+    <Path d="m18.5 3 .8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z" fill={teal} stroke={teal} strokeWidth={1} />
+  </Icon>
+);
+
+export const OpticalIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={6.5} cy={15} r={3.8} />
+    <Circle cx={17.5} cy={15} r={3.8} />
+    <Path d="M10.3 14.4a2 2 0 0 1 3.4 0" />
+    <Path d="M12 3.5v5M9.5 6h5" stroke={teal} strokeWidth={2} />
+  </Icon>
+);
+
+export const SunIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M2.5 13h8l-.6 3.4a2.6 2.6 0 0 1-2.6 2.1H5.6A2.6 2.6 0 0 1 3 16.4zM13.5 13h8L21 16.4a2.6 2.6 0 0 1-2.6 2.1h-1.7a2.6 2.6 0 0 1-2.6-2.1z" />
+    <Path d="M10.5 13.5h3" />
+    <Circle cx={12} cy={6} r={2} stroke={teal} />
+    <Path d="M12 1.8v.6M16.2 6h-.6M8.4 6h-.6M14.9 3.1l-.4.4M9.5 3.5l-.4-.4" stroke={teal} />
+  </Icon>
+);
+
+const categoryIcons: Record<string, (p: IconProps) => ReactNode> = { men: MenIcon, women: WomenIcon, kids: KidsIcon, optical: OpticalIcon, sun: SunIcon };
+
+/** Chip icon by category slug (null = all). shortcut: slug map, move to an admin-picked icon field when categories get one. */
+export const CategoryIcon = ({ slug, ...p }: IconProps & { slug: string | null }) =>
+  slug === null ? <AllCategoriesIcon {...p} /> : (categoryIcons[slug] ?? OpticalIcon)(p);
+
 export const BellIcon = (p: IconProps) => (
   <Icon {...p}>
     <Path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />

@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'brand_id', 'name', 'slug', 'description', 'shape', 'material',
-    'lens_width', 'bridge_width', 'temple_length', 'is_new', 'is_active',
+    'lens_width', 'bridge_width', 'temple_length', 'is_new', 'is_bestseller', 'is_active',
 ])]
 class Product extends Model
 {
@@ -62,6 +62,7 @@ class Product extends Model
     {
         return [
             'is_new' => 'boolean',
+            'is_bestseller' => 'boolean',
             'is_active' => 'boolean',
         ];
     }

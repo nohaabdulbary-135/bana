@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One color of a product, with its own SKU, image and price.
  */
-#[Fillable(['product_id', 'sku', 'color_name', 'color_hex', 'image_path', 'price', 'sort_order', 'is_active'])]
+#[Fillable(['product_id', 'sku', 'color_name', 'color_hex', 'image_path', 'price', 'compare_at_price', 'sort_order', 'is_active'])]
 class ProductVariant extends Model
 {
     /** @use HasFactory<ProductVariantFactory> */
@@ -32,6 +32,7 @@ class ProductVariant extends Model
     {
         return [
             'price' => 'integer',
+            'compare_at_price' => 'integer',
             'is_active' => 'boolean',
         ];
     }

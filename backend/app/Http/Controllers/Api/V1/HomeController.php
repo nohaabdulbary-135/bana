@@ -27,7 +27,6 @@ class HomeController extends Controller
 
         $newArrivals = Product::query()
             ->tap($activeProducts)
-            ->where('is_new', true)
             ->with([
                 'brand',
                 'categories' => fn ($query) => $query->active(),
