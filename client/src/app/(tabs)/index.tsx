@@ -1,18 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, ScrollView, StyleSheet, View } from 'react-native';
+import Text from '@/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BlinkEmpty, GlassesLoader, HeroGlasses } from '@/components/animations/BanaLottie';
-import { BellIcon, CartIcon, ChatIcon, PrescriptionIcon, SearchIcon, TruckIcon } from '@/components/icons';
+import { BlinkEmpty, ChatTyping, GlassesLoader, ScanPrescription, TruckDrive } from '@/components/animations/BanaLottie';
+import BrandIntro, { introDelay } from '@/components/BrandIntro';
+import HeroBanner from '@/components/HeroBanner';
+import { BellIcon, CartIcon, CategoryIcon, SearchIcon } from '@/components/icons';
+import { FadeInUp, FocusFade, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
+import ViewAllLink from '@/components/ViewAllLink';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { getHome, type Home } from '@/lib/api';
 import { colors } from '@/theme/colors';
 
-type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; home: Home };
+// `delay` = what's left of the brand intro when the data arrived, so data sections enter right after it.
+type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; home: Home; delay: number };
 
 const COLUMNS = { phone: 2, tablet: 3, desktop: 4 } as const;
+
+const quickActions = [
+  { key: 'uploadPrescription', Anim: ScanPrescription },
+  { key: 'talkToTechnician', Anim: ChatTyping },
+  { key: 'trackOrder', Anim: TruckDrive },
+] as const;
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -20,10 +32,16 @@ export default function HomeScreen() {
   const desktop = breakpoint === 'desktop';
   const [state, setState] = useState<State>({ status: 'loading' });
   const [category, setCategory] = useState<string | null>(null);
+  // Entrances wait for the brand intro; data-driven sections only wait for whatever is left of it.
+  const [base] = useState(introDelay);
+  const introEndsAt = useRef(0);
+  useEffect(() => {
+    introEndsAt.current = Date.now() + base;
+  }, [base]);
 
   const fetchHome = useCallback(() => {
     getHome()
-      .then((home) => setState({ status: 'ready', home }))
+      .then((home) => setState({ status: 'ready', home, delay: Math.max(0, introEndsAt.current - Date.now()) }))
       .catch(() => setState({ status: 'error' }));
   }, []);
 
@@ -34,150 +52,203 @@ export default function HomeScreen() {
     fetchHome();
   };
 
-  const quickActions = [
-    { key: 'uploadPrescription', Icon: PrescriptionIcon },
-    { key: 'talkToTechnician', Icon: ChatIcon },
-    { key: 'trackOrder', Icon: TruckIcon },
-  ] as const;
+  const dataBase = state.status === 'ready' ? state.delay : 0;
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={[styles.content, breakpoint !== 'phone' && styles.contentWide]}>
-        <View style={styles.inner}>
-        {/* On desktop the top navigation bar already shows the logo, bell and cart. */}
-        {!desktop && (
-        <View style={styles.header}>
-          <View style={styles.brandRow}>
-            <Image source={require('../../../assets/brand/logo-mark.png')} style={styles.logo} resizeMode="contain" accessibilityLabel={t('home.logoLabel')} />
-            <Text style={styles.wordmark}>{t('home.wordmark')}</Text>
-          </View>
-          <View style={styles.headerIcons}>
-            <Pressable style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('home.notifications')}>
-              <BellIcon size={20} />
-            </Pressable>
-            <Pressable style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('tabs.cart')}>
-              <CartIcon size={20} />
-            </Pressable>
-          </View>
-        </View>
-        )}
+      <FocusFade>
+        <ScrollView contentContainerStyle={[styles.content, breakpoint !== 'phone' && styles.contentWide]}>
+          <View style={styles.inner}>
+            {/* On desktop the top navigation bar already shows the logo, bell and cart. */}
+            {!desktop && (
+              <View style={styles.header}>
+                <FadeInUp axis="start" delay={base} style={styles.brandRow}>
+                  <Image
+                    source={require('../../../assets/brand/logo-mark.png')}
+                    style={styles.logo}
+                    resizeMode="contain"
+                    accessibilityLabel={t('home.logoLabel')}
+                  />
+                  <Text style={styles.wordmark}>{t('home.wordmark')}</Text>
+                </FadeInUp>
+                <View style={styles.headerIcons}>
+                  <FadeInUp delay={base + 80} fromScale={0.6} distance={0}>
+                    <PressableScale style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('home.notifications')}>
+                      <BellIcon size={20} />
+                    </PressableScale>
+                  </FadeInUp>
+                  <FadeInUp delay={base + 140} fromScale={0.6} distance={0}>
+                    <PressableScale style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('tabs.cart')}>
+                      <CartIcon size={20} />
+                    </PressableScale>
+                  </FadeInUp>
+                </View>
+              </View>
+            )}
 
-        <Text style={styles.greeting}>{t('home.greeting')}</Text>
-        <Text style={styles.title}>{t('home.title')}</Text>
+            <FadeInUp delay={base + 100}>
+              <Text style={styles.greeting}>{t('home.greeting')}</Text>
+            </FadeInUp>
+            <FadeInUp delay={base + 160}>
+              <Text style={styles.title}>{t('home.title')}</Text>
+            </FadeInUp>
 
-        <View style={styles.search}>
-          <SearchIcon size={18} color={colors.muted} />
-          <Text style={styles.searchText}>{t('home.searchPlaceholder')}</Text>
-        </View>
+            <FadeInUp delay={base + 220} fromScale={0.97} distance={8}>
+              <View style={styles.search}>
+                <SearchIcon size={18} color={colors.muted} />
+                <Text style={styles.searchText}>{t('home.searchPlaceholder')}</Text>
+              </View>
+            </FadeInUp>
 
-        <View style={desktop && styles.heroRow}>
-          <View style={[styles.hero, desktop && styles.heroDesktop]}>
-            <View style={styles.heroText}>
-              <Text style={styles.heroEyebrow}>{t('home.heroEyebrow')}</Text>
-              <Text style={[styles.heroTitle, desktop && styles.heroTitleDesktop]}>{t('home.heroTitle')}</Text>
-              <View style={styles.heroCta}>
-                <Text style={styles.heroCtaText}>{t('home.heroCta')}</Text>
+            <View style={[styles.heroArea, desktop && styles.heroRow]}>
+              <HeroBanner wide={desktop} delay={base + 280} style={desktop ? styles.heroDesktop : styles.heroPhone} />
+
+              <View style={[styles.quick, desktop && styles.quickDesktop]}>
+                {quickActions.map(({ key, Anim }, i) => (
+                  <FadeInUp key={key} delay={base + 360 + stagger(i, 80)} fromScale={0.85} style={[styles.quickCell, desktop && styles.quickCellDesktop]}>
+                    <PressableScale style={[styles.quickItem, desktop && styles.quickItemDesktop]} accessibilityRole="button">
+                      <Anim size={28} />
+                      <Text style={styles.quickText}>{t(`home.${key}`)}</Text>
+                    </PressableScale>
+                  </FadeInUp>
+                ))}
               </View>
             </View>
-            <View style={styles.heroArt}>
-              <HeroGlasses size={desktop ? 220 : 130} />
-            </View>
-          </View>
 
-          <View style={[styles.quick, desktop && styles.quickDesktop]}>
-            {quickActions.map(({ key, Icon }) => (
-              <Pressable key={key} style={[styles.quickItem, desktop && styles.quickItemDesktop]} accessibilityRole="button">
-                <Icon size={26} />
-                <Text style={styles.quickText}>{t(`home.${key}`)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
+            {state.status === 'loading' && <LoadingSkeleton desktop={desktop} columns={COLUMNS[breakpoint]} />}
 
-        {state.status === 'loading' && (
-          <View style={styles.status}>
-            <GlassesLoader size={140} accessibilityLabel={t('animations.loading')} />
-          </View>
-        )}
+            {state.status === 'error' && (
+              <FadeInUp style={styles.status}>
+                <BlinkEmpty size={140} />
+                <Text style={styles.statusText}>{t('common.loadError')}</Text>
+                <PressableScale style={styles.retry} onPress={retry} accessibilityRole="button">
+                  <Text style={styles.retryText}>{t('common.retry')}</Text>
+                </PressableScale>
+              </FadeInUp>
+            )}
 
-        {state.status === 'error' && (
-          <View style={styles.status}>
-            <BlinkEmpty size={140} />
-            <Text style={styles.statusText}>{t('common.loadError')}</Text>
-            <Pressable style={styles.retry} onPress={retry} accessibilityRole="button">
-              <Text style={styles.retryText}>{t('common.retry')}</Text>
-            </Pressable>
-          </View>
-        )}
-
-        {state.status === 'ready' && (
-          <>
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>{t('home.brands')}</Text>
-              <Text style={styles.viewAll}>{t('common.viewAll')}</Text>
-            </View>
-            <View style={styles.brands}>
-              {state.home.brands.map((b) => (
-                <View key={b.id} style={styles.brand}>
-                  <View style={[styles.brandBox, desktop && styles.brandBoxDesktop]}>
-                    {b.logo_url ? (
-                      <Image source={{ uri: b.logo_url }} style={styles.brandLogo} resizeMode="contain" accessibilityLabel={b.name} />
-                    ) : (
-                      <Text style={[styles.brandName, desktop && styles.brandNameDesktop]}>{b.name}</Text>
-                    )}
-                  </View>
-                  {b.tagline ? <Text style={styles.brandTagline}>{b.tagline}</Text> : null}
+            {state.status === 'ready' && (
+              <>
+                <FadeInUp delay={dataBase} style={styles.section}>
+                  <Text style={styles.sectionTitle}>{t('home.brands')}</Text>
+                  <ViewAllLink label={t('common.viewAll')} />
+                </FadeInUp>
+                <View style={styles.brands}>
+                  {state.home.brands.map((b, i) => (
+                    <FadeInUp key={b.id} delay={dataBase + 60 + stagger(i)} style={styles.brand}>
+                      <PressableScale style={[styles.brandBox, desktop && styles.brandBoxDesktop]} accessibilityRole="button" accessibilityLabel={b.name}>
+                        {b.logo_url ? (
+                          <Image source={{ uri: b.logo_url }} style={styles.brandLogo} resizeMode="contain" accessibilityLabel={b.name} />
+                        ) : (
+                          <Text style={[styles.brandName, desktop && styles.brandNameDesktop]}>{b.name}</Text>
+                        )}
+                      </PressableScale>
+                      {b.tagline ? <Text style={styles.brandTagline}>{b.tagline}</Text> : null}
+                    </FadeInUp>
+                  ))}
                 </View>
-              ))}
-            </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              {[{ slug: null, name: t('home.allCategories') }, ...state.home.categories].map((c) => {
-                const selected = c.slug === category;
-                return (
-                  <Pressable
-                    key={c.slug ?? 'all'}
-                    style={[styles.chip, selected && styles.chipOn]}
-                    onPress={() => setCategory(c.slug)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}>
-                    <Text style={[styles.chipText, selected && styles.chipTextOn]}>{c.name}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                  {[{ slug: null, name: t('home.allCategories') }, ...state.home.categories].map((c, i) => (
+                    <FadeInUp key={c.slug ?? 'all'} axis="start" distance={20} delay={dataBase + 200 + stagger(i, 50)}>
+                      <Chip label={c.name} slug={c.slug} selected={c.slug === category} onPress={() => setCategory(c.slug)} />
+                    </FadeInUp>
+                  ))}
+                </ScrollView>
 
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>{t('home.newArrivals')}</Text>
-              <Text style={styles.viewAll}>{t('common.viewAll')}</Text>
-            </View>
-            <ProductGrid home={state.home} category={category} columns={COLUMNS[breakpoint]} />
-          </>
-        )}
-        </View>
-      </ScrollView>
+                <FadeInUp delay={dataBase + 260} style={styles.section}>
+                  <Text style={styles.sectionTitle}>{t('home.newArrivals')}</Text>
+                  <ViewAllLink label={t('common.viewAll')} startDelay={900} />
+                </FadeInUp>
+                {/* Remounting on category change replays the grid's staggered entrance instead of jumping. */}
+                <ProductGrid
+                  key={category ?? 'all'}
+                  home={state.home}
+                  category={category}
+                  columns={COLUMNS[breakpoint]}
+                  delay={category === null ? dataBase + 300 : 0}
+                />
+              </>
+            )}
+          </View>
+        </ScrollView>
+      </FocusFade>
+      <BrandIntro />
     </SafeAreaView>
   );
 }
 
-function ProductGrid({ home, category, columns }: { home: Home; category: string | null; columns: number }) {
+/** Category chip whose fill and border cross-fade on selection. */
+function Chip({ label, slug, selected, onPress }: { label: string; slug: string | null; selected: boolean; onPress: () => void }) {
+  const reduced = useReducedMotion();
+  const on = useAnimValue(selected ? 1 : 0);
+
+  useEffect(() => {
+    // Colors can't run on the native driver.
+    Animated.timing(on, { toValue: selected ? 1 : 0, duration: reduced ? 0 : 250, easing: Easing.out(Easing.quad), useNativeDriver: false }).start();
+  }, [selected, reduced, on]);
+
+  return (
+    <PressableScale onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }}>
+      <Animated.View
+        style={[
+          styles.chip,
+          {
+            backgroundColor: on.interpolate({ inputRange: [0, 1], outputRange: ['rgba(75,195,198,0)', 'rgba(75,195,198,0.15)'] }),
+            borderColor: on.interpolate({ inputRange: [0, 1], outputRange: [colors.border, colors.teal] }),
+          },
+        ]}>
+        <CategoryIcon slug={slug} size={18} color={selected ? colors.navy : colors.muted} />
+        <Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
+      </Animated.View>
+    </PressableScale>
+  );
+}
+
+/** Loading placeholder shaped like the real content: brands row and product cards. */
+function LoadingSkeleton({ desktop, columns }: { desktop: boolean; columns: number }) {
+  const { t } = useTranslation();
+  return (
+    <FadeInUp>
+      <View style={styles.status}>
+        <GlassesLoader size={120} accessibilityLabel={t('animations.loading')} />
+      </View>
+      <View style={styles.brands}>
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} style={[styles.brand, styles.skeletonBrand, desktop && styles.brandBoxDesktop]} />
+        ))}
+      </View>
+      <View style={styles.grid}>
+        {Array.from({ length: columns * 2 }, (_, i) => (
+          <View key={i} style={[styles.gridItem, { width: `${100 / columns}%` }]}>
+            <Skeleton style={styles.skeletonImage} />
+            <Skeleton style={styles.skeletonLine} />
+            <Skeleton style={[styles.skeletonLine, styles.skeletonShort]} />
+          </View>
+        ))}
+      </View>
+    </FadeInUp>
+  );
+}
+
+function ProductGrid({ home, category, columns, delay }: { home: Home; category: string | null; columns: number; delay: number }) {
   const { t } = useTranslation();
   const products = category ? home.new_arrivals.filter((p) => p.category_slugs.includes(category)) : home.new_arrivals;
 
   if (products.length === 0) {
     return (
-      <View style={styles.status}>
+      <FadeInUp style={styles.status}>
         <BlinkEmpty size={140} />
         <Text style={styles.statusText}>{t('home.empty')}</Text>
-      </View>
+      </FadeInUp>
     );
   }
   return (
     <View style={styles.grid}>
-      {products.map((p) => (
-        <View key={p.id} style={[styles.gridItem, { width: `${100 / columns}%` }]}>
+      {products.map((p, i) => (
+        <FadeInUp key={p.id} delay={delay + stagger(i, 50)} duration={360} style={[styles.gridItem, { width: `${100 / columns}%` }]}>
           <ProductCard product={p} currency={home.currency} />
-        </View>
+        </FadeInUp>
       ))}
     </View>
   );
@@ -206,31 +277,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    marginBottom: 20,
+    marginBottom: 8,
   },
   searchText: { fontSize: 14, color: colors.muted },
-  heroRow: { flexDirection: 'row', gap: 16, marginBottom: 32 },
-  hero: { backgroundColor: colors.navy, borderRadius: 16, padding: 20, marginBottom: 24, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heroDesktop: { flex: 2, marginBottom: 0, padding: 32 },
-  heroText: { flex: 1 },
-  heroArt: { alignItems: 'center', justifyContent: 'center' },
-  heroEyebrow: { fontSize: 12, fontWeight: '500', color: colors.teal },
-  heroTitle: { fontSize: 18, fontWeight: '700', color: colors.background, marginTop: 4, marginBottom: 12, lineHeight: 28 },
-  heroTitleDesktop: { fontSize: 28, lineHeight: 42 },
-  heroCta: { alignSelf: 'flex-start', backgroundColor: colors.teal, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 16 },
-  heroCtaText: { fontSize: 14, fontWeight: '700', color: colors.navy },
-  quick: { flexDirection: 'row', gap: 10, marginBottom: 24 },
-  quickDesktop: { flex: 1, flexDirection: 'column', marginBottom: 0 },
-  quickItem: { flex: 1, backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 8, alignItems: 'center', gap: 6 },
+  heroArea: { marginBottom: 24 },
+  heroRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 16, marginBottom: 32 },
+  heroPhone: { marginBottom: 16 },
+  heroDesktop: { flex: 2 },
+  quick: { flexDirection: 'row', gap: 10 },
+  quickDesktop: { flex: 1, flexDirection: 'column' },
+  quickCell: { flex: 1 },
+  quickCellDesktop: { flex: 0 },
+  quickItem: { backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 8, alignItems: 'center', gap: 6 },
   quickItemDesktop: { flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 20, gap: 12 },
   quickText: { fontSize: 12, fontWeight: '500', color: colors.navy, textAlign: 'center' },
-  status: { alignItems: 'center', paddingVertical: 32, gap: 12 },
+  status: { alignItems: 'center', paddingVertical: 24, gap: 12 },
   statusText: { fontSize: 14, color: colors.muted, textAlign: 'center' },
   retry: { borderWidth: 1, borderColor: colors.navy, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 20 },
   retryText: { fontSize: 14, fontWeight: '500', color: colors.navy },
   section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.navy },
-  viewAll: { fontSize: 12, color: colors.muted },
   brands: { flexDirection: 'row', gap: 12, marginBottom: 20 },
   brand: { flex: 1, alignItems: 'center', gap: 6 },
   brandBox: {
@@ -248,10 +314,13 @@ const styles = StyleSheet.create({
   brandNameDesktop: { fontSize: 22 },
   brandTagline: { fontSize: 11, color: colors.muted },
   chips: { gap: 8, marginBottom: 20 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 },
-  chipOn: { backgroundColor: 'rgba(75,195,198,0.15)', borderColor: colors.teal },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
   chipText: { fontSize: 13, color: colors.foreground },
   chipTextOn: { color: colors.navy, fontWeight: '500' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
   gridItem: { paddingHorizontal: 6, marginBottom: 12 },
+  skeletonBrand: { height: 64, borderRadius: 16 },
+  skeletonImage: { aspectRatio: 1.45, borderRadius: 16, marginBottom: 8 },
+  skeletonLine: { height: 12, borderRadius: 6, marginBottom: 6, width: '70%' },
+  skeletonShort: { width: '40%' },
 });

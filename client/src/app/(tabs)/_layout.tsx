@@ -1,7 +1,9 @@
 import { Tabs } from 'expo-router';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
 
+import BotAssistant from '@/components/bot/BotAssistant';
 import { AccountIcon, CartIcon, HomeIcon, type IconProps, OrdersIcon, StoreIcon } from '@/components/icons';
 import TabBar from '@/components/TabBar';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
@@ -19,16 +21,19 @@ export default function TabsLayout() {
   const desktop = useBreakpoint() === 'desktop';
 
   return (
-    <Tabs
-      tabBar={(props) => <TabBar {...props} />}
-      screenOptions={{ headerShown: false, tabBarPosition: desktop ? 'top' : 'bottom' }}>
-      {tabs.map(({ name, title, Icon }) => (
-        <Tabs.Screen
-          key={name}
-          name={name}
-          options={{ title: t(`tabs.${title}`), tabBarIcon: ({ color }) => <Icon color={color} /> }}
-        />
-      ))}
-    </Tabs>
+    <View style={{ flex: 1 }}>
+      <Tabs
+        tabBar={(props) => <TabBar {...props} />}
+        screenOptions={{ headerShown: false, tabBarPosition: desktop ? 'top' : 'bottom' }}>
+        {tabs.map(({ name, title, Icon }) => (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{ title: t(`tabs.${title}`), tabBarIcon: ({ color }) => <Icon color={color} /> }}
+          />
+        ))}
+      </Tabs>
+      <BotAssistant />
+    </View>
   );
 }

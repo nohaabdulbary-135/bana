@@ -24,6 +24,7 @@ class ProductVariantResource extends JsonResource
             'color_hex' => $this->color_hex,
             'image_url' => $this->image_path ? Storage::disk('public')->url($this->image_path) : null,
             'price' => $this->price,
+            'compare_at_price' => $this->compare_at_price,
         ];
     }
 }

@@ -25,6 +25,36 @@ const animations = {
     loop: false,
     ratio: 640 / 440,
   },
+  heartPop: {
+    source: require('../../../assets/lottie/heart-pop.json'),
+    loop: false,
+    ratio: 1,
+  },
+  bannerSparkles: {
+    source: require('../../../assets/lottie/banner-sparkles.json'),
+    loop: true,
+    ratio: 1.6,
+  },
+  scanPrescription: {
+    source: require('../../../assets/lottie/scan-prescription.json'),
+    loop: true,
+    ratio: 1,
+  },
+  chatTyping: {
+    source: require('../../../assets/lottie/chat-typing.json'),
+    loop: true,
+    ratio: 1,
+  },
+  truckDrive: {
+    source: require('../../../assets/lottie/truck-drive.json'),
+    loop: true,
+    ratio: 1,
+  },
+  comingSoon: {
+    source: require('../../../assets/lottie/coming-soon.json'),
+    loop: true,
+    ratio: 1.2,
+  },
 } as const;
 
 type Name = keyof typeof animations;
@@ -35,10 +65,12 @@ type Props = {
   size?: number | { width: number; height: number };
   loop?: boolean;
   autoPlay?: boolean;
+  /** Playback speed; 100 effectively jumps to the last frame. */
+  speed?: number;
   accessibilityLabel?: string;
 };
 
-export function BanaLottie({ source, size = 120, loop, autoPlay = true, accessibilityLabel }: Props) {
+export function BanaLottie({ source, size = 120, loop, autoPlay = true, speed = 1, accessibilityLabel }: Props) {
   const animation = animations[source];
   const ref = useRef<LottieView>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -69,7 +101,7 @@ export function BanaLottie({ source, size = 120, loop, autoPlay = true, accessib
         autoPlay={autoPlay}
         // Reduced motion: jump straight to the final (fully drawn) frame and stop.
         loop={reduceMotion ? false : (loop ?? animation.loop)}
-        speed={reduceMotion ? 100 : 1}
+        speed={reduceMotion ? 100 : speed}
         onAnimationFinish={(cancelled) => {
           if (!cancelled && !reduceMotion && loopFrom !== undefined) {
             ref.current?.play(loopFrom, totalFrames);
@@ -86,3 +118,39 @@ export const GlassesLoader = (props: ShortcutProps) => <BanaLottie source="glass
 export const HeroGlasses = (props: ShortcutProps) => <BanaLottie source="heroGlasses" {...props} />;
 export const BlinkEmpty = (props: ShortcutProps) => <BanaLottie source="blinkEmpty" {...props} />;
 export const BrandMarkIntro = (props: ShortcutProps) => <BanaLottie source="brandMark" {...props} />;
+
+/**
+ * Favorite toggle. Remounts per state because the web player can't seek without playing:
+ * off = frame 0 (outline), toggled on = play once and hold, already on at mount = jump to the filled frame.
+ */
+export function HeartPop({ active, size = 28 }: { active: boolean; size?: number }) {
+  const mounted = useRef(false);
+  const [mode, setMode] = useState<'off' | 'play' | 'on'>(active ? 'on' : 'off');
+
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    setMode(active ? 'play' : 'off');
+  }, [active]);
+
+  return (
+    <BanaLottie key={mode} source="heartPop" size={size} autoPlay={mode !== 'off'} speed={mode === 'on' ? 100 : 1} />
+  );
+}
+
+export function BannerSparkles({ width, height }: { width: number; height: number }) {
+  return (
+    <View pointerEvents="none" style={{ width, height }}>
+      <BanaLottie source="bannerSparkles" size={{ width, height }} />
+    </View>
+  );
+}
+
+type IconAnimationProps = { size?: number };
+
+export const ScanPrescription = ({ size = 28 }: IconAnimationProps) => <BanaLottie source="scanPrescription" size={size} />;
+export const ChatTyping = ({ size = 28 }: IconAnimationProps) => <BanaLottie source="chatTyping" size={size} />;
+export const TruckDrive = ({ size = 28 }: IconAnimationProps) => <BanaLottie source="truckDrive" size={size} />;
+export const ComingSoonAnim = ({ size = 200 }: IconAnimationProps) => <BanaLottie source="comingSoon" size={size} />;

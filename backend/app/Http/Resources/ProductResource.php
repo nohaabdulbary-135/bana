@@ -19,6 +19,8 @@ class ProductResource extends JsonResource
     public function toArray(Request $request): array
     {
         $variants = ProductVariantResource::collection($this->variants)->resolve($request);
+        $cheapest = $this->variants->sortBy('price')->first();
+        $discountPercent = $this->discountPercent($cheapest?->price, $cheapest?->compare_at_price);
 
         return [
             'id' => $this->id,
@@ -31,8 +33,28 @@ class ProductResource extends JsonResource
             ],
             'category_slugs' => $this->categories->pluck('slug')->values(),
             'image_url' => collect($variants)->pluck('image_url')->filter()->first(),
-            'price' => $this->variants->min('price'),
+            'price' => $cheapest?->price,
+            'compare_at_price' => $discountPercent ? $cheapest->compare_at_price : null,
+            'discount_percent' => $discountPercent,
+            // Display order of the card badges; labels and styles live in the app.
+            'badges' => array_values(array_filter([
+                $discountPercent ? 'sale' : null,
+                $this->is_new ? 'new' : null,
+                $this->is_bestseller ? 'bestseller' : null,
+            ])),
             'variants' => $variants,
         ];
+    }
+
+    /**
+     * Whole-number discount, or null when there is no real reduction.
+     */
+    private function discountPercent(?int $price, ?int $compareAt): ?int
+    {
+        if (! $price || ! $compareAt || $compareAt <= $price) {
+            return null;
+        }
+
+        return (int) round(($compareAt - $price) / $compareAt * 100);
     }
 }
