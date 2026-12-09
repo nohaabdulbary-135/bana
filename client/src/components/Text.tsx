@@ -1,11 +1,11 @@
 import { StyleSheet, Text as RNText, type TextProps } from 'react-native';
 
-/** IBM Plex Sans Arabic (docs/design/DESIGN.md) covers Arabic and Latin, so one family gives the whole app one voice. */
+/** Rubik (picked from an OpenDesign font comparison) covers Arabic and Latin, so one family gives the whole app one voice. */
 export const FONT_FAMILY = {
-  regular: 'IBMPlexSansArabic_400Regular',
-  medium: 'IBMPlexSansArabic_500Medium',
-  semibold: 'IBMPlexSansArabic_600SemiBold',
-  bold: 'IBMPlexSansArabic_700Bold',
+  regular: 'Rubik_400Regular',
+  medium: 'Rubik_500Medium',
+  semibold: 'Rubik_600SemiBold',
+  bold: 'Rubik_700Bold',
 } as const;
 
 function familyFor(weight: unknown) {

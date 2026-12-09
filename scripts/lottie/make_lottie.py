@@ -294,12 +294,92 @@ def coming_soon():
     ])
 
 
+# ── Tab bar icons ──────────────────────────────────────────────────────────────
+# Drawn on the same 24-unit grid as client/src/components/icons (stroke 1.8), scaled x4 into a 96 canvas.
+# Frame 0 and the last frame are the resting icon, so frame 0 doubles as the inactive state.
+
+def tab_comp(name, op, layers):
+    for lay in layers:
+        lay["shapes"] = [group(*lay["shapes"], transform=tr(s=st([400, 400])))]
+    return comp(name, 96, 96, op, layers)
+
+
+def line(*pts):
+    return path([(x, y, Z, Z) for x, y in pts])
+
+
+def tab_home():
+    op = 26
+    squash = anim((0, [100, 100]), (4, [108, 88]), (10, [95, 108]), (15, [102, 98]), (20, [100, 100]))
+    body = group(path([(3, 11, Z, Z), (12, 4, Z, Z), (21, 11, Z, Z), (21, 20, Z, Z), (3, 20, Z, Z)], closed=True),
+                 stroke(NAVY, 1.8), transform=tr(p=(12, 20), a=(12, 20), s=squash))
+    door = group(line((10, 20), (10, 15), (14, 15), (14, 20)), trim(anim((0, 100), (5, 0), (16, 100))),
+                 stroke(TEAL, 1.8), transform=tr(p=(12, 20), a=(12, 20), s=squash))
+    puff = group(ellipse(0, 0, 2.6), fill(TEAL), transform=tr(o=anim((0, 0), (8, 0), (11, 100), (22, 0)),
+                                                             s=anim((8, [40, 40]), (22, [130, 130]))))
+    puff["it"][-1]["p"] = anim((8, [17, 6]), (22, [18.5, 1.5]))
+    return tab_comp("tab-home", op, [layer(1, [puff], op), layer(2, [door, body], op)])
+
+
+def tab_store():
+    op = 28
+    tiles = []
+    for n, (x, y, teal) in enumerate([(16.5, 7.5, True), (7.5, 7.5, False), (16.5, 16.5, False), (7.5, 16.5, False)]):
+        o = n * 3
+        pop = anim((0, [100, 100]), (o + 2, [100, 100]), (o + 5, [70, 70]), (o + 10, [115, 115]), (o + 15, [100, 100]))
+        paint = fill(TEAL) if teal else stroke(NAVY, 1.8)
+        # A square turned 90 degrees looks the same, so the spin ends on the resting pose.
+        spin = anim((0, 0), (o + 4, 0), (o + 15, 90)) if teal else st(0)
+        tiles.append(group(rect(x, y, 7, 7, 1.5), paint, transform=tr(p=(x, y), a=(x, y), s=pop, r=spin)))
+    return tab_comp("tab-store", op, [layer(1, tiles, op)])
+
+
+def tab_cart():
+    op = 30
+    roll = anim((0, [0, 0]), (6, [2, 0]), (14, [-1.5, 0]), (20, [0.5, 0]), (24, [0, 0]))
+    land = anim((0, [100, 100]), (12, [100, 100]), (15, [104, 93]), (19, [100, 100]))
+    basket = group(line((3, 4), (5, 4)), path([(5, 4, Z, Z), (7.4, 15.2, Z, (0.2, 1)), (9.4, 16.8, (-1, 0), Z), (17.1, 16.8, Z, (1, 0)),
+                                             (19.1, 15.3, (-0.2, 0.9), Z), (21, 8, Z, Z), (6, 8, Z, Z)]),
+                   stroke(NAVY, 1.8), transform=tr(p=(12, 20), a=(12, 20), s=land))
+    wheels = group(ellipse(10, 20, 3.4), ellipse(18, 20, 3.4), fill(TEAL), transform=tr(p=(12, 20), a=(12, 20), s=land))
+    item = group(rect(0, 0, 5, 4, 1.2), fill(TEAL), transform=tr(o=anim((0, 0), (3, 0), (5, 100), (18, 100), (24, 0))))
+    item["it"][-1]["p"] = anim((3, [13.5, -1]), (13, [13.5, 11]), (op, [13.5, 11]))
+    rolling = [group(item), group(basket, wheels)]
+    for g in rolling:
+        g["it"][-1]["p"] = roll
+    return tab_comp("tab-cart", op, [layer(1, [rolling[0]], op), layer(2, [rolling[1]], op)])
+
+
+def tab_orders():
+    op = 34
+    bump = anim((0, [100, 100]), (3, [94, 104]), (9, [103, 98]), (14, [100, 100]))
+    sheet = group(rect(12, 12, 14, 18, 2), stroke(NAVY, 1.8), transform=tr(p=(12, 21), a=(12, 21), s=bump))
+    l1 = group(line((9, 8), (15, 8)), trim(anim((0, 100), (3, 0), (11, 100))), stroke(TEAL, 1.8))
+    l2 = group(line((9, 12), (15, 12)), trim(anim((0, 100), (6, 0), (14, 100))), stroke(TEAL, 1.8))
+    check = group(line((9.5, 16.2), (11.3, 17.8), (14.8, 14.6)), trim(anim((0, 0), (13, 0), (19, 100))), stroke(TEAL, 1.8),
+                  transform=tr(o=anim((0, 0), (12, 0), (13, 100), (27, 100), (32, 0))))
+    return tab_comp("tab-orders", op, [layer(1, [check, l1, l2], op), layer(2, [sheet], op)])
+
+
+def tab_account():
+    op = 28
+    bob = anim((0, [12, 8]), (5, [12, 5.6]), (11, [12, 8.8]), (15, [12, 7.7]), (19, [12, 8]))
+    head = group(ellipse(0, 0, 8), stroke(TEAL, 1.8))
+    head["it"][-1]["p"] = bob
+    shoulders = group(path([(4, 21, Z, (0, -4.4)), (12, 13, (-4.4, 0), (4.4, 0)), (20, 21, (0, -4.4), Z)]), stroke(NAVY, 1.8),
+                      transform=tr(p=(12, 21), a=(12, 21), s=anim((0, [100, 100]), (5, [106, 94]), (11, [97, 103]), (16, [100, 100]))))
+    spark = group(star(2.4), fill(TEAL), transform=tr(p=(18.8, 4.2), s=anim((0, [0, 0]), (7, [0, 0]), (12, [120, 120]), (16, [100, 100]), (22, [0, 0])),
+                                                       r=anim((7, 0), (22, 90))))
+    return tab_comp("tab-account", op, [layer(1, [spark], op), layer(2, [head, shoulders], op)])
+
+
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 builders = [
     ("glasses-loader", glasses_loader), ("hero-glasses", hero_glasses), ("blink-empty", blink_empty), ("brand-mark", brand_mark),
     ("heart-pop", heart_pop), ("banner-sparkles", banner_sparkles), ("scan-prescription", scan_prescription),
     ("chat-typing", chat_typing), ("truck-drive", truck_drive), ("coming-soon", coming_soon),
+    ("tab-home", tab_home), ("tab-store", tab_store), ("tab-cart", tab_cart), ("tab-orders", tab_orders), ("tab-account", tab_account),
 ]
 for name, build in builders:
     data = build()

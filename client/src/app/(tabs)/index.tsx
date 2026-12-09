@@ -90,7 +90,7 @@ export default function HomeScreen() {
               <Text style={styles.greeting}>{t('home.greeting')}</Text>
             </FadeInUp>
             <FadeInUp delay={base + 160}>
-              <Text style={styles.title}>{t('home.title')}</Text>
+              <RotatingTitle />
             </FadeInUp>
 
             <FadeInUp delay={base + 220} fromScale={0.97} distance={8}>
@@ -175,6 +175,34 @@ export default function HomeScreen() {
       </FocusFade>
       <BrandIntro />
     </SafeAreaView>
+  );
+}
+
+/** Headline that cycles through friendly prompts with a fade-up swap. */
+function RotatingTitle() {
+  const { t } = useTranslation();
+  const titles = t('home.titles', { returnObjects: true }) as string[];
+  const reduced = useReducedMotion();
+  const [index, setIndex] = useState(0);
+  const fade = useAnimValue(1);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      Animated.timing(fade, { toValue: 0, duration: reduced ? 0 : 250, useNativeDriver: true }).start(() => {
+        setIndex((i) => (i + 1) % titles.length);
+        Animated.timing(fade, { toValue: 1, duration: reduced ? 0 : 350, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+      });
+    }, 4000);
+    return () => clearInterval(id);
+  }, [fade, reduced, titles.length]);
+
+  return (
+    <Animated.View
+      accessibilityLiveRegion="polite"
+      style={{ opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }}>
+      {/* Titles are kept short (one line) so swapping them never shifts the page. */}
+      <Text style={styles.title}>{titles[index]}</Text>
+    </Animated.View>
   );
 }
 
