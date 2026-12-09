@@ -8,6 +8,7 @@ use App\Http\Resources\CategoryResource;
 use App\Http\Resources\ProductResource;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\Currency;
 use App\Models\Product;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +33,7 @@ class HomeController extends Controller
             ->get();
 
         return response()->json(['data' => [
-            'currency' => config('bana.currency'),
+            'currency' => Currency::base(),
             'brands' => BrandResource::collection(Brand::active()->orderBy('sort_order')->get())->resolve($request),
             // Only categories that currently have something to show.
             'categories' => CategoryResource::collection(

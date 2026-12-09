@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LensAddons\Tables;
 
+use App\Models\Currency;
 use App\Models\LensAddon;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -13,7 +14,7 @@ class LensAddonsTable
 {
     public static function configure(Table $table): Table
     {
-        $factor = 10 ** config('bana.currency.decimals');
+        $factor = 10 ** Currency::base()['decimals'];
 
         return $table
             ->defaultSort('sort_order')
@@ -23,7 +24,7 @@ class LensAddonsTable
                 TextColumn::make('group')->label('المجموعة')->formatStateUsing(fn (string $state): string => LensAddon::GROUPS[$state] ?? $state),
                 TextColumn::make('price')
                     ->label('السعر')
-                    ->formatStateUsing(fn (int $state): string => number_format($state / $factor).' '.config('bana.currency.code')),
+                    ->formatStateUsing(fn (int $state): string => number_format($state / $factor).' '.Currency::base()['code']),
                 ToggleColumn::make('is_active')->label('مفعّلة'),
             ])
             ->recordActions([

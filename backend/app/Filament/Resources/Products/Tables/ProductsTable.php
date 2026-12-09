@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Products\Tables;
 
 use App\Filament\Resources\Products\Schemas\ProductForm;
+use App\Models\Currency;
 use App\Models\Product;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -19,7 +20,7 @@ class ProductsTable
 {
     public static function configure(Table $table): Table
     {
-        $factor = 10 ** config('bana.currency.decimals');
+        $factor = 10 ** Currency::base()['decimals'];
 
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['variants', 'categories']))
@@ -44,7 +45,7 @@ class ProductsTable
                 TextColumn::make('price')
                     ->label('يبدأ من')
                     ->state(fn (Product $record): ?int => $record->variants->min('price'))
-                    ->formatStateUsing(fn (?int $state): string => $state === null ? '—' : number_format($state / $factor).' '.config('bana.currency.code')),
+                    ->formatStateUsing(fn (?int $state): string => $state === null ? '—' : number_format($state / $factor).' '.Currency::base()['code']),
                 TextColumn::make('variants_count')
                     ->label('الألوان')
                     ->counts('variants'),
