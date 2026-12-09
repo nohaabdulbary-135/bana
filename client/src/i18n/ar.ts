@@ -6,6 +6,9 @@ export default {
     loadError: 'تعذّر تحميل البيانات، تحقق من الاتصال.',
     viewAll: 'عرض الكل',
   },
+  animations: {
+    loading: 'جارٍ التحميل',
+  },
   tabs: {
     home: 'الرئيسية',
     store: 'المتجر',

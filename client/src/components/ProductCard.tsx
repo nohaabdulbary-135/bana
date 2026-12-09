@@ -41,8 +41,9 @@ export default function ProductCard({ product, currency }: { product: Product; c
 
 const styles = StyleSheet.create({
   card: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.background },
-  imageBox: { height: 120, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  image: { width: '90%', height: '80%' },
+  // Fixed aspect ratio keeps cards proportional at any column width (phone 2, tablet 3, desktop 4).
+  imageBox: { aspectRatio: 1.45, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  image: { width: '86%', height: '76%' },
   fav: {
     position: 'absolute',
     top: 8,
