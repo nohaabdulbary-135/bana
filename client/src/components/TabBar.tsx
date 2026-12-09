@@ -5,7 +5,7 @@ import { Animated, Image, Platform, Pressable, StyleSheet, View } from 'react-na
 import Text from '@/components/Text';
 
 import { TabLottie } from '@/components/animations/BanaLottie';
-import { BellIcon, CartIcon } from '@/components/icons';
+import { BellIcon, CartIcon, HeartIcon } from '@/components/icons';
 import { PressableScale, useAnimValue, useReducedMotion } from '@/components/motion';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { colors } from '@/theme/colors';
@@ -49,6 +49,7 @@ export default function TabBar({ state, descriptors, navigateToTab, insets }: Ta
   }
 
   const cart = state.routes.find((r) => r.name === 'cart');
+  const favorites = state.routes.find((r) => r.name === 'favorites');
   return (
     <View style={[styles.topBar, { paddingTop: insets.top }]}>
       <View style={styles.topInner}>
@@ -61,6 +62,11 @@ export default function TabBar({ state, descriptors, navigateToTab, insets }: Ta
           <PressableScale style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('home.notifications')}>
             <BellIcon size={20} />
           </PressableScale>
+          {favorites && (
+            <PressableScale style={styles.iconBtn} onPress={() => navigateToTab(favorites.key)} accessibilityRole="button" accessibilityLabel={t('tabs.favorites')}>
+              <HeartIcon size={20} />
+            </PressableScale>
+          )}
           {cart && (
             <PressableScale style={styles.iconBtn} onPress={() => navigateToTab(cart.key)} accessibilityRole="button" accessibilityLabel={t('tabs.cart')}>
               <CartIcon size={20} />

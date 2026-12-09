@@ -10,7 +10,7 @@ import HeroBanner from '@/components/HeroBanner';
 import { router } from 'expo-router';
 
 import Chip from '@/components/Chip';
-import { BellIcon, CartIcon, CategoryIcon, SearchIcon } from '@/components/icons';
+import { BellIcon, CartIcon, CategoryIcon, HeartIcon, SearchIcon } from '@/components/icons';
 import { FadeInUp, FocusFade, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
 import ViewAllLink from '@/components/ViewAllLink';
@@ -81,6 +81,11 @@ export default function HomeScreen() {
                       <BellIcon size={20} />
                     </PressableScale>
                   </FadeInUp>
+                  <FadeInUp delay={base + 110} fromScale={0.6} distance={0}>
+                    <PressableScale style={styles.iconBtn} onPress={() => router.navigate('/favorites')} accessibilityRole="button" accessibilityLabel={t('tabs.favorites')}>
+                      <HeartIcon size={20} />
+                    </PressableScale>
+                  </FadeInUp>
                   <FadeInUp delay={base + 140} fromScale={0.6} distance={0}>
                     <PressableScale style={styles.iconBtn} onPress={() => router.navigate('/cart')} accessibilityRole="button" accessibilityLabel={t('tabs.cart')}>
                       <CartIcon size={20} />
@@ -114,7 +119,7 @@ export default function HomeScreen() {
                   <FadeInUp key={key} delay={base + 360 + stagger(i, 80)} fromScale={0.85} style={[styles.quickCell, desktop && styles.quickCellDesktop]}>
                     <PressableScale style={[styles.quickItem, desktop && styles.quickItemDesktop]} onPress={open} accessibilityRole="button">
                       <Anim size={28} />
-                      <Text style={styles.quickText}>{t(`home.${key}`)}</Text>
+                      <Text style={styles.quickText} numberOfLines={2}>{t(`home.${key}`)}</Text>
                     </PressableScale>
                   </FadeInUp>
                 ))}
@@ -308,8 +313,8 @@ const styles = StyleSheet.create({
   quickDesktop: { flex: 1, flexDirection: 'column' },
   quickCell: { flex: 1 },
   quickCellDesktop: { flex: 0 },
-  quickItem: { backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 8, alignItems: 'center', gap: 6 },
-  quickItemDesktop: { flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 20, gap: 12 },
+  quickItem: { flex: 1, minHeight: 88, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 8, alignItems: 'center', gap: 6 },
+  quickItemDesktop: { flex: 0, minHeight: 0, flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 20, gap: 12 },
   quickText: { fontSize: 12, fontWeight: '500', color: colors.navy, textAlign: 'center' },
   status: { alignItems: 'center', paddingVertical: 24, gap: 12 },
   statusText: { fontSize: 14, color: colors.muted, textAlign: 'center' },
