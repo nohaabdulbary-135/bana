@@ -148,3 +148,4 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 | `eas.json` + EAS Update | مع إعادة هيكلة `client/` |
 | Supervisor (queue + Reverb) و Cron على السيرفر | مع أول نشر للخلفية |
 | تفعيل `DEPLOY_ENABLED` | بعد الهيكلة — أول نشر حقيقي |
+| حذف بيانات العرض: `php artisan bana:wipe-demo` (يعرض ما سيُحذف ويطلب كتابة «حذف»؛ يرفض الإنتاج إلا مع `--allow-production`) | قبل أن يُدخل العميل بياناته الحقيقية |

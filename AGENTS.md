@@ -61,6 +61,7 @@ vendor/bin/pest                  # الاختبارات — إلزامي
 vendor/bin/pint                  # تنسيق الكود — إلزامي (CI يشغّل pint --test)
 composer audit                   # ثغرات المكتبات
 php artisan bana:create-admin    # إنشاء حساب للوحة التحكم بدور (لا تستخدم make:filament-user: ينتج حسابًا بلا دور لا يدخل اللوحة)
+php artisan bana:wipe-demo       # حذف الإطارات والفروع التجريبية وكل الطلبات والعملاء التجريبيين قبل الإطلاق (يطلب تأكيدًا)
 ```
 
 محليًا SQLite افتراضيًا (أو MySQL حق WAMP)، والاختبارات في CI على MariaDB 10.6 مثل السيرفر.

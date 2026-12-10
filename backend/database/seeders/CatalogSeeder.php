@@ -85,6 +85,16 @@ class CatalogSeeder extends Seeder
     private const BESTSELLERS = ['bana-classic-rectangle', 'bana-browline'];
 
     /**
+     * Slugs of the demo frames, so `bana:wipe-demo` removes exactly what this seeder added.
+     *
+     * @return list<string>
+     */
+    public static function demoSlugs(): array
+    {
+        return array_column(self::PRODUCTS, 'slug');
+    }
+
+    /**
      * Seed the catalog.
      */
     public function run(): void
