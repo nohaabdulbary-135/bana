@@ -28,6 +28,9 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login()
             ->brandName('bana')
+            // The bell: staff alerts (StaffAlerts). Polled, since there is no websocket server yet.
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('30s')
             ->colors([
                 'primary' => Color::generateV3Palette('#1F3A6B'),
             ])
