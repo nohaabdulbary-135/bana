@@ -83,11 +83,14 @@ class Product extends Model
      */
     public function scopeWithCardRelations(Builder $query): void
     {
+        $safety = Setting::safetyStock();
+
         $query->with([
             'brand',
             'categories' => fn ($categories) => $categories->active(),
             'variants' => fn (HasMany $variants) => $variants->where('is_active', true)->withSum(
-                ['stocks as stock_total' => fn (Builder $stock) => $stock->whereHas('branch', fn (Builder $branch) => $branch->active())],
+                // Only branches holding more than the safety stock count, so the app never shows a color it cannot sell.
+                ['stocks as stock_total' => fn (Builder $stock) => $stock->where('quantity', '>', $safety)->whereHas('branch', fn (Builder $branch) => $branch->active())],
                 'quantity',
             ),
         ]);

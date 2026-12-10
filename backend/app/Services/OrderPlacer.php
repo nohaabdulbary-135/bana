@@ -11,6 +11,7 @@ use App\Models\LensType;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\ProductVariant;
+use App\Models\Setting;
 use App\Models\StockHold;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -218,10 +219,13 @@ class OrderPlacer
             ? Branch::active()->whereKey($data['branch_id'])->get()
             : Branch::active()->orderBy('sort_order')->get();
 
+        // Units kept back per color in each branch (SRS §5): the app never sells below this.
+        $safety = Setting::safetyStock();
+
         foreach ($candidates as $branch) {
             $stocks = BranchStock::where('branch_id', $branch->id)->whereIn('product_variant_id', $needed->keys())->lockForUpdate()->get()->keyBy('product_variant_id');
 
-            $covers = $needed->every(fn (int $quantity, int $variantId): bool => ($stocks[$variantId]->quantity ?? 0) - StockHold::heldAt($variantId, $branch->id) >= $quantity);
+            $covers = $needed->every(fn (int $quantity, int $variantId): bool => ($stocks[$variantId]->quantity ?? 0) - StockHold::heldAt($variantId, $branch->id) - $safety >= $quantity);
             if ($covers) {
                 return $branch;
             }
