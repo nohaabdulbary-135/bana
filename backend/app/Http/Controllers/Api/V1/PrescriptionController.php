@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\PrescriptionRequest;
 use App\Http\Resources\PrescriptionResource;
 use App\Models\Customer;
+use App\Services\StaffAlerts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -45,6 +46,7 @@ class PrescriptionController extends Controller
             'image_path' => $request->file('image')?->store('prescriptions', 'local'),
             'status' => 'pending',
         ]);
+        app(StaffAlerts::class)->prescriptionSubmitted($prescription);
 
         return response()->json(['data' => (new PrescriptionResource($prescription->load('reviews')))->resolve($request)], 201);
     }

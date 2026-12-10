@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Notifications\OrderStatusNotification;
 use App\Services\OrderPlacer;
+use App\Services\StaffAlerts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -59,6 +60,7 @@ class OrderController extends Controller
     {
         $order = $placer->place($this->customer($request), $request->validated())->load(['branch', 'items']);
         $this->customer($request)->notify(new OrderStatusNotification($order));
+        app(StaffAlerts::class)->orderPlaced($order);
 
         return response()->json(['data' => (new OrderResource($order))->resolve($request)], 201);
     }
@@ -70,6 +72,7 @@ class OrderController extends Controller
         $cancelled = $placer->transition($order, 'cancelled', fn (Order $fresh): bool => $fresh->isCancellableByCustomer());
 
         abort_if($cancelled === null, 422, 'لا يمكن إلغاء الطلب بعد تأكيده، تواصل معنا.');
+        app(StaffAlerts::class)->orderCancelledByCustomer($cancelled->load('branch'));
 
         return response()->json(['data' => (new OrderResource($cancelled->load(['branch', 'items'])))->resolve($request)]);
     }
