@@ -22,6 +22,16 @@ class StockSeeder extends Seeder
         ['name' => 'فرع الدمام', 'city' => 'الدمام', 'phone' => '0130000003'],
     ];
 
+    /**
+     * Names of the demo branches, so `bana:wipe-demo` removes exactly what this seeder added.
+     *
+     * @return list<string>
+     */
+    public static function demoBranchNames(): array
+    {
+        return array_column(self::BRANCHES, 'name');
+    }
+
     public function run(): void
     {
         $branches = collect(self::BRANCHES)->map(fn (array $branch, int $index): Branch => Branch::updateOrCreate(
