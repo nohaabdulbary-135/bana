@@ -12,15 +12,19 @@ import {
   BackIcon,
   BellIcon,
   ChevronForwardIcon,
+  DocumentIcon,
   DoctorIcon,
   KeyIcon,
   MapPinIcon,
   OrdersIcon,
   PencilIcon,
+  ReturnIcon,
   SavedRxIcon,
+  ShieldIcon,
   SignOutIcon,
   TechnicianIcon,
   UserPlusIcon,
+  UserRemoveIcon,
   type IconProps,
 } from '@/components/icons';
 import { FadeInUp, FocusFade, PressableScale, stagger } from '@/components/motion';
@@ -43,6 +47,50 @@ const menu: { key: MenuKey; Icon: ComponentType<IconProps>; open: () => void }[]
   { key: 'addresses', Icon: MapPinIcon, open: () => router.push('/addresses') },
   { key: 'prescriptions', Icon: SavedRxIcon, open: () => router.push('/prescriptions') },
 ];
+
+const policies = [
+  { key: 'privacy', Icon: ShieldIcon },
+  { key: 'terms', Icon: DocumentIcon },
+  { key: 'returns', Icon: ReturnIcon },
+] as const;
+const openPolicy = (key: (typeof policies)[number]['key']) => router.push({ pathname: '/page/[key]', params: { key } });
+
+/** Policy links: a row list on phone (signed in), compact links elsewhere. Required by the app stores. */
+function PolicyLinks({ variant, delay = 0 }: { variant: 'list' | 'links'; delay?: number }) {
+  const { t } = useTranslation();
+  if (variant === 'links') {
+    return (
+      <FadeInUp delay={delay} style={styles.policyLinks}>
+        {policies.map(({ key, Icon }) => (
+          <PressableScale key={key} style={styles.policyLink} onPress={() => openPolicy(key)} accessibilityRole="link">
+            <Icon size={18} />
+            <Text style={styles.policyLinkText}>{t(`account.pages.${key}`)}</Text>
+          </PressableScale>
+        ))}
+      </FadeInUp>
+    );
+  }
+  return (
+    <>
+      <FadeInUp delay={delay}>
+        <Text style={styles.section}>{t('account.about')}</Text>
+      </FadeInUp>
+      <View style={styles.list}>
+        {policies.map(({ key, Icon }, i) => (
+          <FadeInUp key={key} delay={delay + 30 + stagger(i, 50)}>
+            <PressableScale style={[styles.row, i > 0 && styles.rowDivider]} onPress={() => openPolicy(key)} accessibilityRole="link">
+              <View style={styles.tile}>
+                <Icon size={22} />
+              </View>
+              <Text style={[styles.rowTitle, styles.flex]}>{t(`account.pages.${key}`)}</Text>
+              <ChevronForwardIcon size={18} color={colors.muted} />
+            </PressableScale>
+          </FadeInUp>
+        ))}
+      </View>
+    </>
+  );
+}
 
 /** Only in-app paths are followed after sign-in (`/account?next=/checkout`), never another origin. */
 const safeNext = (next?: string): Href | null => (next && /^\/[a-z]/i.test(next) ? (next as Href) : null);
@@ -133,6 +181,7 @@ function Login({ desktop }: { desktop: boolean }) {
           </FadeInUp>
         ))}
       </View>
+      <PolicyLinks variant="links" delay={420} />
     </View>
   );
 }
@@ -278,6 +327,16 @@ function SignedIn({ desktop }: { desktop: boolean }) {
     </PressableScale>
   );
 
+  // Destructive and rare: a quiet row after sign out, confirmed on its own screen.
+  const remove = (
+    <PressableScale style={styles.signOut} onPress={() => router.push('/delete-account')} accessibilityRole="button">
+      <View style={styles.tile}>
+        <UserRemoveIcon size={22} />
+      </View>
+      <Text style={[styles.signOutText, styles.dangerText]}>{t('account.deleteAccount')}</Text>
+    </PressableScale>
+  );
+
   if (desktop) {
     return (
       <>
@@ -286,6 +345,8 @@ function SignedIn({ desktop }: { desktop: boolean }) {
           <FadeInUp axis="start" distance={24} style={styles.aside}>
             <ProfileCard />
             {signOut}
+            {remove}
+            <PolicyLinks variant="links" delay={200} />
           </FadeInUp>
           <View style={styles.grid}>
             {menu.map(({ key, Icon, open }, i) => (
@@ -332,7 +393,9 @@ function SignedIn({ desktop }: { desktop: boolean }) {
           </FadeInUp>
         ))}
       </View>
-      <FadeInUp delay={480}>{signOut}</FadeInUp>
+      <PolicyLinks variant="list" delay={440} />
+      <FadeInUp delay={560}>{signOut}</FadeInUp>
+      <FadeInUp delay={600}>{remove}</FadeInUp>
     </>
   );
 }
@@ -458,6 +521,10 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 12, fontWeight: '700', color: colors.navy },
   signOut: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, alignSelf: 'flex-start' },
   signOutText: { fontSize: 15, fontWeight: '500', color: colors.muted },
+  dangerText: { color: colors.danger },
+  policyLinks: { gap: 2, marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border },
+  policyLink: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, alignSelf: 'flex-start' },
+  policyLinkText: { fontSize: 14, color: colors.navy },
   desktopRow: { flexDirection: 'row', gap: 28, alignItems: 'flex-start' },
   aside: { width: 340, gap: 8 },
   grid: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 16 },

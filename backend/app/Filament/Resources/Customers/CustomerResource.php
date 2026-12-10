@@ -9,6 +9,7 @@ use App\Filament\Support\RequiresPermission;
 use App\Models\Customer;
 use Filament\Resources\Resource;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /**
@@ -29,6 +30,16 @@ class CustomerResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = 'العملاء';
 
     protected static ?int $navigationSort = 1;
+
+    /**
+     * Accounts their owners deleted stay only as an anonymous link for old orders; they are not listed.
+     *
+     * @return Builder<Customer>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->whereNull('deleted_at');
+    }
 
     public static function table(Table $table): Table
     {

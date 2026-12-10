@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ProfileRequest;
 use App\Http\Resources\CustomerResource;
 use App\Models\Customer;
+use App\Services\AccountDeleter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,6 +26,24 @@ class MeController extends Controller
         $customer->update($request->validated());
 
         return response()->json(['data' => (new CustomerResource($customer))->resolve($request)]);
+    }
+
+    /**
+     * Deletes the account (App Store rule). The customer types the confirmation word shown in the app;
+     * an account with an order still in progress is refused, so staff are never left with an orphaned order.
+     */
+    public function destroy(Request $request, AccountDeleter $deleter): JsonResponse
+    {
+        $request->validate(['confirm' => ['required', 'string', 'in:حذف']]);
+        $customer = $this->customer($request);
+
+        if ($deleter->hasOpenOrders($customer)) {
+            return response()->json(['message' => 'لديك طلب قيد التنفيذ. يمكنك حذف حسابك بعد اكتماله أو إلغائه.', 'code' => 'open_orders'], 409);
+        }
+
+        $deleter->delete($customer);
+
+        return response()->json(null, 204);
     }
 
     public function logout(Request $request): JsonResponse
