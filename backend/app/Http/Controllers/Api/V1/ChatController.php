@@ -7,6 +7,7 @@ use App\Http\Requests\SendMessageRequest;
 use App\Models\Conversation;
 use App\Models\Customer;
 use App\Models\Message;
+use App\Services\StaffAlerts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -51,6 +52,7 @@ class ChatController extends Controller
             'image_path' => $request->file('image')?->store('chat', 'local'),
         ]);
         $conversation->update(['last_message_at' => now()]);
+        app(StaffAlerts::class)->customerMessage($conversation);
 
         return response()->json(['data' => $this->payload($message)], 201);
     }
