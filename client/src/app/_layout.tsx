@@ -59,6 +59,8 @@ export default function RootLayout() {
         <Stack.Screen name="notifications" />
         <Stack.Screen name="chat" />
         <Stack.Screen name="order/[number]" />
+        <Stack.Screen name="page/[key]" />
+        <Stack.Screen name="delete-account" />
       </Stack>
       <StatusBar style="dark" />
     </>

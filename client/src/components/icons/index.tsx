@@ -334,6 +334,39 @@ export const SignOutIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** Privacy policy: shield with a teal check. */
+export const ShieldIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M12 3 5 6v5.5c0 4.2 3 7.8 7 9.5 4-1.7 7-5.3 7-9.5V6z" />
+    <Path d="m9 12 2.2 2.2L15.5 10" stroke={teal} />
+  </Icon>
+);
+
+/** Terms of use: page with teal text lines. */
+export const DocumentIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M6 3h8l4 4v14H6z" />
+    <Path d="M9 11h6M9 14.5h6M9 18h4" stroke={teal} />
+  </Icon>
+);
+
+/** Returns and exchange: box with a teal return arrow. */
+export const ReturnIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5z" />
+    <Path d="M15.5 12H9m2.5-2.5L9 12l2.5 2.5" stroke={teal} />
+  </Icon>
+);
+
+/** Delete account: person with a teal minus. */
+export const UserRemoveIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={10} cy={8} r={3.5} />
+    <Path d="M3.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" />
+    <Path d="M16.5 9h5" stroke={teal} />
+  </Icon>
+);
+
 /** Sign in with an existing account: key with a teal bow. */
 export const KeyIcon = (p: IconProps) => (
   <Icon {...p}>

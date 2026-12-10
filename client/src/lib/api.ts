@@ -163,6 +163,12 @@ export const verifyOtp = (phone: string, code: string, name?: string) =>
   request<{ data: { token: string; customer: Customer } }>('/auth/otp/verify', { method: 'POST', body: JSON.stringify({ phone, code, name }) }).then((r) => r.data);
 export const getMe = () => request<{ data: Customer }>('/me').then((r) => r.data);
 export const updateMe = (name: string) => request<{ data: Customer }>('/me', { method: 'PATCH', body: JSON.stringify({ name }) }).then((r) => r.data);
+export type PageKey = 'privacy' | 'terms' | 'returns';
+export type PageBlock = { type: 'heading' | 'paragraph'; text: string };
+export type PolicyPage = { key: PageKey; title: string; blocks: PageBlock[]; updated_at: string | null };
+export const getPage = (key: string) => request<{ data: PolicyPage }>(`/pages/${encodeURIComponent(key)}`).then((r) => r.data);
+/** Deletes the signed-in account; `confirm` is the word the customer typed. */
+export const deleteAccount = (confirm: string) => request<void>('/me', { method: 'DELETE', body: JSON.stringify({ confirm }) });
 export const logoutRequest = () => request<void>('/auth/logout', { method: 'POST' });
 export const getAddresses = () => request<{ data: Address[] }>('/me/addresses').then((r) => r.data);
 export const createAddress = (input: AddressInput) => request<{ data: Address }>('/me/addresses', { method: 'POST', body: JSON.stringify(input) }).then((r) => r.data);
