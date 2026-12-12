@@ -42,6 +42,24 @@ class OrderResource extends Resource
             ->when(auth()->user()?->restrictedBranchId(), fn (Builder $query, int $branchId) => $query->where('branch_id', $branchId));
     }
 
+    /** Orders still waiting for confirmation, shown beside «الطلبات» in the sidebar. */
+    public static function getNavigationBadge(): ?string
+    {
+        $pending = static::getEloquentQuery()->where('status', 'pending')->count();
+
+        return $pending > 0 ? (string) $pending : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'طلبات بانتظار التأكيد';
+    }
+
     public static function table(Table $table): Table
     {
         return $table

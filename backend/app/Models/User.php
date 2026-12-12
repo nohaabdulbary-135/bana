@@ -16,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
  * Staff account for the admin panel (doctors, technicians, branch staff, admins).
  * Customers are a separate model (SRS §9).
  */
-#[Fillable(['name', 'email', 'password', 'role_id', 'branch_id', 'is_active'])]
+#[Fillable(['name', 'email', 'phone', 'password', 'role_id', 'branch_id', 'is_active'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {

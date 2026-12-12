@@ -14,6 +14,13 @@ class Setting extends Model
     /** Units kept back in every branch for each color (SRS §5): the app never sells them. */
     public const SAFETY_STOCK = 'stock.safety_quantity';
 
+    public const EMAIL_ALERTS = 'alerts.email';
+
+    public const WHATSAPP_ALERTS = 'alerts.whatsapp';
+
+    /** Hours an order may wait for confirmation before staff are reminded; 0 switches the reminder off. */
+    public const PENDING_REMINDER_HOURS = 'alerts.pending_order_hours';
+
     public static function get(string $key, mixed $default = null): mixed
     {
         $value = static::query()->where('key', $key)->value('value');
@@ -24,6 +31,21 @@ class Setting extends Model
     public static function put(string $key, mixed $value): void
     {
         static::query()->updateOrCreate(['key' => $key], ['value' => json_encode($value)]);
+    }
+
+    public static function emailAlerts(): bool
+    {
+        return (bool) static::get(self::EMAIL_ALERTS, true);
+    }
+
+    public static function whatsAppAlerts(): bool
+    {
+        return (bool) static::get(self::WHATSAPP_ALERTS, true);
+    }
+
+    public static function pendingReminderHours(): int
+    {
+        return max(0, (int) static::get(self::PENDING_REMINDER_HOURS, 2));
     }
 
     public static function safetyStock(): int

@@ -134,6 +134,10 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 - [ ] Supervisor: الـ queue workers و Reverb (مع أول نشر للخلفية)
 - [ ] Cron: `php artisan schedule:run` كل دقيقة (مع أول نشر للخلفية)
 - [ ] مفاتيح واتساب و S3 في `shared/.env` (تُضاف مباشرة على السيرفر)
+- [ ] خادم البريد في `shared/.env` (`MAIL_MAILER=smtp` و`MAIL_HOST/PORT/USERNAME/PASSWORD/FROM_ADDRESS`) و`APP_URL` برابط اللوحة، وإلا لا تصل تنبيهات البريد
+- [ ] واتساب: `WHATSAPP_TOKEN` و`WHATSAPP_PHONE_NUMBER_ID`، واعتماد قالبين (فئة Utility، لغة العربية) في WhatsApp Manager:
+  - `bana_new_order`: «طلب جديد رقم {{1}} بانتظار تأكيد التوفر في {{2}}. افتح لوحة التحكم للمتابعة.»
+  - `bana_pending_orders`: «لديك طلبات معلقة بانتظار التأكيد، عددها {{1}}: {{2}}. افتح لوحة التحكم للمتابعة.»
 - [ ] النسخ الاحتياطي اليومي (SRS §10)
 - [ ] الأسرار في GitHub Environments (§4)
 
