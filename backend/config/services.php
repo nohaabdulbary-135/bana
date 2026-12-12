@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    // Meta WhatsApp Cloud API (SRS §8). Empty token or phone number id: nothing is sent.
+    'whatsapp' => [
+        'token' => env('WHATSAPP_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'version' => env('WHATSAPP_API_VERSION', 'v23.0'),
+        'language' => env('WHATSAPP_TEMPLATE_LANGUAGE', 'ar'),
+        // Names of the templates approved in the company's WhatsApp Manager.
+        'templates' => [
+            'new_order' => env('WHATSAPP_TEMPLATE_NEW_ORDER', 'bana_new_order'),
+            'pending_orders' => env('WHATSAPP_TEMPLATE_PENDING_ORDERS', 'bana_pending_orders'),
+        ],
+    ],
+
 ];

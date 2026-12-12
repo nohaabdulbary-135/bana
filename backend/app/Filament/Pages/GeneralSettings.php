@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\Setting;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -15,7 +16,7 @@ use Filament\Schemas\Schema;
 use UnitEnum;
 
 /**
- * Business values that are one number for the whole company. Today: the safety stock (SRS §5).
+ * Business values that hold for the whole company: the safety stock (SRS §5) and order alerts.
  */
 class GeneralSettings extends Page
 {
@@ -41,7 +42,12 @@ class GeneralSettings extends Page
 
     public function mount(): void
     {
-        $this->form->fill(['safety_stock' => Setting::safetyStock()]);
+        $this->form->fill([
+            'safety_stock' => Setting::safetyStock(),
+            'email_alerts' => Setting::emailAlerts(),
+            'whatsapp_alerts' => Setting::whatsAppAlerts(),
+            'pending_hours' => Setting::pendingReminderHours(),
+        ]);
     }
 
     public function form(Schema $schema): Schema
@@ -58,6 +64,23 @@ class GeneralSettings extends Page
                             ->integer()
                             ->minValue(0)
                             ->maxValue(1000)
+                            ->required(),
+                    ]),
+                Section::make('تنبيهات الطلبات')
+                    ->description('تنبيه الجرس في اللوحة يعمل دائمًا. هنا تختار ما يُرسل معه لموظفي الطلبات عند طلب جديد وعند تأخر تأكيد طلب.')
+                    ->schema([
+                        Toggle::make('email_alerts')
+                            ->label('إرسال بالبريد الإلكتروني')
+                            ->helperText('يصل على بريد حساب الموظف. يحتاج ضبط خادم البريد على السيرفر.'),
+                        Toggle::make('whatsapp_alerts')
+                            ->label('إرسال بالواتساب')
+                            ->helperText('يصل على رقم واتساب الموظف (صفحة المستخدمين). يحتاج حساب WhatsApp Business للشركة وقوالب معتمدة.'),
+                        TextInput::make('pending_hours')
+                            ->label('التذكير بالطلب المعلّق بعد (ساعات)')
+                            ->helperText('إذا بقي الطلب «بانتظار التأكيد» هذه المدة يُرسل تذكير، ويتكرر كل نفس المدة. 0 يوقف التذكير.')
+                            ->integer()
+                            ->minValue(0)
+                            ->maxValue(168)
                             ->required(),
                     ]),
             ]);
@@ -79,6 +102,9 @@ class GeneralSettings extends Page
     {
         $data = $this->form->getState();
         Setting::put(Setting::SAFETY_STOCK, (int) $data['safety_stock']);
+        Setting::put(Setting::EMAIL_ALERTS, (bool) $data['email_alerts']);
+        Setting::put(Setting::WHATSAPP_ALERTS, (bool) $data['whatsapp_alerts']);
+        Setting::put(Setting::PENDING_REMINDER_HOURS, (int) $data['pending_hours']);
 
         Notification::make()->title('تم الحفظ')->success()->send();
     }

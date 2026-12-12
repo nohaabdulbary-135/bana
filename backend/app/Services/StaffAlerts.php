@@ -8,15 +8,19 @@ use App\Filament\Resources\Prescriptions\PrescriptionResource;
 use App\Models\Conversation;
 use App\Models\Order;
 use App\Models\Prescription;
+use App\Models\Setting;
 use App\Models\User;
+use App\Notifications\StaffOrderNotification;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Throwable;
 
 /**
  * Bell notifications in the dashboard for what needs a staff member: a new or cancelled order, a customer message,
  * a prescription to review. Each goes only to the staff who may open it (same rules as the screens).
+ * A new order and orders left pending also go by email and WhatsApp (StaffOrderNotification), after the response.
  * Texts carry no medical data and no message body. Sent immediately (no queue worker is guaranteed on the server),
  * and a failure here never fails the customer's request.
  */
@@ -24,8 +28,18 @@ class StaffAlerts
 {
     public function orderPlaced(Order $order): void
     {
+        $recipients = $this->orderStaff($order);
+
+        $this->sendOutside($recipients, fn () => new StaffOrderNotification(
+            title: "طلب جديد {$order->number}",
+            body: 'وصل طلب جديد بانتظار تأكيد التوفر. الفرع: '.$order->branch->name,
+            url: OrderResource::getUrl('view', ['record' => $order]),
+            template: 'new_order',
+            params: [$order->number, $order->branch->name],
+        ));
+
         $this->send(
-            $this->orderStaff($order),
+            $recipients,
             fn () => Notification::make()
                 ->title("طلب جديد {$order->number}")
                 ->body('الفرع: '.$order->branch->name)
@@ -46,6 +60,64 @@ class StaffAlerts
                 ->iconColor('warning')
                 ->actions([$this->open(OrderResource::getUrl('view', ['record' => $order]))]),
         );
+    }
+
+    /**
+     * One summary per staff member of the orders they may see that have waited longer than the set hours,
+     * repeated every that many hours while they stay pending.
+     *
+     * @return int how many orders were reminded about
+     */
+    public function remindPendingOrders(): int
+    {
+        $hours = Setting::pendingReminderHours();
+        if ($hours === 0) {
+            return 0;
+        }
+
+        $due = now()->subHours($hours);
+        $orders = Order::query()->where('status', 'pending')->where('created_at', '<=', $due)
+            ->where(fn (Builder $query) => $query->whereNull('reminded_at')->orWhere('reminded_at', '<=', $due))
+            ->oldest()->get();
+
+        if ($orders->isEmpty()) {
+            return 0;
+        }
+
+        $reminded = collect();
+
+        foreach ($this->staff()->filter(fn (User $user): bool => $user->hasPermission('orders.manage')) as $user) {
+            $mine = $orders->filter(fn (Order $order): bool => in_array($user->restrictedBranchId(), [null, $order->branch_id], true));
+            if ($mine->isEmpty()) {
+                continue;
+            }
+
+            $count = $mine->count();
+            $numbers = $mine->take(10)->pluck('number')->implode('، ').($count > 10 ? ' وغيرها' : '');
+            $title = "طلبات معلقة بانتظار التأكيد: {$count}";
+            $url = OrderResource::getUrl('index');
+
+            $this->send(collect([$user]), fn () => Notification::make()
+                ->title($title)
+                ->body($numbers)
+                ->icon('heroicon-o-clock')
+                ->iconColor('warning')
+                ->actions([$this->open($url)]));
+            $this->sendOutside(collect([$user]), fn () => new StaffOrderNotification(
+                title: $title,
+                body: "هذه الطلبات تنتظر أكثر من {$hours} ساعة: {$numbers}",
+                url: $url,
+                template: 'pending_orders',
+                params: [(string) $count, $numbers],
+            ));
+
+            $reminded = $reminded->merge($mine->modelKeys());
+        }
+
+        $reminded = $reminded->unique();
+        Order::query()->whereKey($reminded->all())->update(['reminded_at' => now()]);
+
+        return $reminded->count();
     }
 
     /**
@@ -84,6 +156,38 @@ class StaffAlerts
                 ->iconColor('primary')
                 ->actions([$this->open(PrescriptionResource::getUrl('view', ['record' => $prescription]))]),
         );
+    }
+
+    /**
+     * Email and WhatsApp, after the response is sent so a slow mail server never delays the customer's order.
+     * One failure never stops the others.
+     *
+     * @param  Collection<int, User>  $recipients
+     * @param  callable(): StaffOrderNotification  $build
+     */
+    private function sendOutside(Collection $recipients, callable $build): void
+    {
+        if ($recipients->isEmpty()) {
+            return;
+        }
+
+        try {
+            $notification = $build();
+        } catch (Throwable $e) {
+            report($e);
+
+            return;
+        }
+
+        defer(function () use ($recipients, $notification): void {
+            foreach ($recipients as $user) {
+                try {
+                    $user->notifyNow($notification);
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            }
+        });
     }
 
     /**

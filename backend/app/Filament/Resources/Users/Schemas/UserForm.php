@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Models\Customer;
 use App\Models\Role;
 use App\Models\User;
 use Closure;
@@ -24,6 +25,19 @@ class UserForm
                     ->schema([
                         TextInput::make('name')->label('الاسم')->required()->maxLength(255),
                         TextInput::make('email')->label('البريد الإلكتروني')->email()->required()->maxLength(255)->unique(ignoreRecord: true),
+                        TextInput::make('phone')
+                            ->label('رقم الواتساب')
+                            ->tel()
+                            ->maxLength(20)
+                            ->helperText('اختياري، لتنبيهات الطلبات. مثال: 05xxxxxxxx')
+                            ->rules([
+                                fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                    if (filled($value) && Customer::normalizePhone((string) $value) === null) {
+                                        $fail('رقم غير صحيح.');
+                                    }
+                                },
+                            ])
+                            ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? Customer::normalizePhone($state) : null),
                         TextInput::make('password')
                             ->label('كلمة المرور')
                             ->password()
