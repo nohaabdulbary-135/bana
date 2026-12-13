@@ -80,10 +80,10 @@ class ViewConversation extends ViewRecord
         $conversation->update(['last_message_at' => now()]);
 
         // One alert is enough until the customer reads it, so a burst of replies does not flood their inbox.
-        // Counted per thread, so a waiting technician reply does not hide a new reply from the doctor.
-        $alreadyWaiting = $conversation->customer->unreadNotifications()->where('type', ChatReplyNotification::class)->where('data->data->topic', $conversation->topic)->exists();
+        // Counted per thread, so a waiting reply from one person does not hide a new reply from another.
+        $alreadyWaiting = $conversation->customer->unreadNotifications()->where('type', ChatReplyNotification::class)->where('data->data->topic', $conversation->topic)->where('data->data->staff', $conversation->staff_id)->exists();
         if (! $alreadyWaiting) {
-            $conversation->customer->notify(new ChatReplyNotification($conversation->topic));
+            $conversation->customer->notify(new ChatReplyNotification($conversation->topic, $conversation->staff_id));
         }
 
         Notification::make()->title('تم إرسال الرد.')->success()->send();

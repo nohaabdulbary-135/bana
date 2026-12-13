@@ -164,11 +164,16 @@ class OrderPlacer
     private function priceLens(Customer $customer, array $lens, int $index): array
     {
         $type = LensType::with('prices')->findOrFail($lens['type_id']);
-        $addons = LensAddon::whereIn('id', $lens['addon_ids'] ?? [])->get();
+        $addons = LensAddon::with('typePrices')->whereIn('id', $lens['addon_ids'] ?? [])->get();
 
         $overPicked = $addons->whereNotIn('group', LensAddon::MULTIPLE_GROUPS)->countBy('group')->filter(fn (int $count): bool => $count > 1);
         if ($overPicked->isNotEmpty()) {
             throw ValidationException::withMessages(["items.{$index}.lens.addon_ids" => 'اختر إضافة واحدة فقط من كل مجموعة.']);
+        }
+
+        $missing = LensAddon::active()->whereIn('group', LensAddon::REQUIRED_GROUPS)->pluck('group')->unique()->diff($addons->pluck('group'));
+        if ($missing->isNotEmpty()) {
+            throw ValidationException::withMessages(["items.{$index}.lens.addon_ids" => 'اختر '.LensAddon::GROUPS[$missing->first()].'.']);
         }
 
         $rx = $lens['rx'] ?? null;
@@ -196,8 +201,8 @@ class OrderPlacer
         return [
             'lens_name' => $type->name,
             'lens_price' => $exact ?? $type->priceFrom() ?? 0,
-            'addons' => $addons->map(fn (LensAddon $addon): array => ['name' => $addon->name, 'price' => $addon->price])->values()->all(),
-            'addons_price' => (int) $addons->sum('price'),
+            'addons' => $addons->map(fn (LensAddon $addon): array => ['name' => $addon->name, 'price' => $addon->priceFor($type->id)])->values()->all(),
+            'addons_price' => (int) $addons->sum(fn (LensAddon $addon): int => $addon->priceFor($type->id)),
             'is_estimated' => $exact === null,
             'rx_mode' => $mode,
             'prescription' => $values,

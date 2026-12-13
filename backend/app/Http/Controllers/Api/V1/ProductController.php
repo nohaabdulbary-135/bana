@@ -30,6 +30,10 @@ class ProductController extends Controller
                 'categories',
                 fn (Builder $category) => $category->active()->where('slug', $slug),
             ))
+            ->when($request->validated('type'), fn (Builder $query, string $slug) => $query->whereHas(
+                'categories',
+                fn (Builder $category) => $category->active()->where('slug', $slug),
+            ))
             ->when($request->validated('brand'), fn (Builder $query, string $slug) => $query->whereHas(
                 'brand',
                 fn (Builder $brand) => $brand->where('slug', $slug),

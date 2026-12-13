@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Schemas;
 
+use App\Models\Conversation;
 use App\Models\Customer;
 use App\Models\Role;
 use App\Models\User;
@@ -64,8 +65,10 @@ class UserForm
                             ->label('الفرع')
                             ->relationship('branch', 'name')
                             ->preload()
-                            ->helperText('يرى هذا المستخدم بيانات هذا الفرع فقط.')
-                            ->visible(fn (Get $get): bool => (bool) Role::find($get('role_id'))?->is_branch_scoped)
+                            ->helperText(fn (Get $get): string => Role::find($get('role_id'))?->is_branch_scoped
+                                ? 'يرى هذا المستخدم بيانات هذا الفرع فقط.'
+                                : 'يظهر للعميل بجانب الاسم عند اختيار من يحادثه.')
+                            ->visible(fn (Get $get): bool => self::usesBranch(Role::find($get('role_id'))))
                             ->required(fn (Get $get): bool => (bool) Role::find($get('role_id'))?->is_branch_scoped),
                         Toggle::make('is_active')
                             ->label('مفعّل')
@@ -74,6 +77,12 @@ class UserForm
                             ->disabled(fn (?User $record): bool => $record?->is(auth()->user()) ?? false),
                     ]),
             ]);
+    }
+
+    /** Branch-limited roles, plus doctors and technicians whose branch customers see in the app. */
+    private static function usesBranch(?Role $role): bool
+    {
+        return $role !== null && ($role->is_branch_scoped || in_array($role->key, Conversation::TOPIC_ROLES, true));
     }
 
     private static function actorIsSuper(): bool

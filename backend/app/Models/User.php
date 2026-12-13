@@ -7,6 +7,8 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -58,6 +60,20 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->hasPermission('prescriptions.review_all')
             || ($this->hasPermission('prescriptions.review') && $prescription->assigned_to === $this->id);
+    }
+
+    /**
+     * Active doctors or technicians a customer may choose for this topic: only those who can actually answer.
+     *
+     * @return Collection<int, User>
+     */
+    public static function chatStaff(string $topic): Collection
+    {
+        return static::query()->where('is_active', true)
+            ->whereHas('role', fn (Builder $role) => $role->where('key', Conversation::TOPIC_ROLES[$topic]))
+            ->with(['role', 'branch'])->orderBy('name')->get()
+            ->filter(fn (User $user): bool => $user->hasPermission('chat.reply') || $user->hasPermission('chat.reply_all'))
+            ->values();
     }
 
     /**

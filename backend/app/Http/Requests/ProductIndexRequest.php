@@ -30,6 +30,8 @@ class ProductIndexRequest extends FormRequest
     {
         return [
             'category' => ['nullable', 'string', 'max:255'],
+            // A second category narrowing the first: the glasses type after the audience.
+            'type' => ['nullable', 'string', 'max:255'],
             'brand' => ['nullable', 'string', 'max:255'],
             'shape' => ['nullable', Rule::in(array_keys(ProductForm::SHAPES))],
             'q' => ['nullable', 'string', 'max:100'],

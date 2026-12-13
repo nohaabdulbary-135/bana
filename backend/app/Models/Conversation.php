@@ -7,10 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['customer_id', 'topic', 'assigned_to', 'last_message_at'])]
+#[Fillable(['customer_id', 'topic', 'staff_id', 'assigned_to', 'last_message_at'])]
 class Conversation extends Model
 {
     public const TOPICS = ['technician' => 'فني البصريات', 'doctor' => 'الطبيب'];
+
+    /** The role whose members customers may pick for each topic. */
+    public const TOPIC_ROLES = ['technician' => 'optics_technician', 'doctor' => 'doctor'];
 
     /**
      * @return BelongsTo<Customer, $this>

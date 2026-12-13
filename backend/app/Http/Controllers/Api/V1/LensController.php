@@ -18,7 +18,7 @@ class LensController extends Controller
     public function index(): JsonResponse
     {
         $types = LensType::active()->with('prices')->orderBy('sort_order')->get();
-        $addons = LensAddon::active()->orderBy('sort_order')->get();
+        $addons = LensAddon::active()->with('typePrices')->orderBy('sort_order')->get();
 
         return response()->json(['data' => [
             'currency' => Currency::base(),
@@ -45,11 +45,14 @@ class LensController extends Controller
                 'description' => $addon->description,
                 'group' => $addon->group,
                 'price' => $addon->price,
+                // By lens type id; a type not listed costs `price`.
+                'type_prices' => (object) $addon->pricesByType(),
             ]),
             'groups' => collect(LensAddon::GROUPS)->map(fn (string $label, string $key): array => [
                 'key' => $key,
                 'label' => $label,
                 'multiple' => in_array($key, LensAddon::MULTIPLE_GROUPS, true),
+                'required' => in_array($key, LensAddon::REQUIRED_GROUPS, true),
             ])->values(),
         ]]);
     }
@@ -62,7 +65,8 @@ class LensController extends Controller
         $lensPrice = $type->requires_prescription && $prescription === null
             ? null
             : $type->priceForPrescription($prescription);
-        $addonsPrice = (int) LensAddon::whereIn('id', $request->validated('addon_ids') ?? [])->sum('price');
+        $addonsPrice = (int) LensAddon::with('typePrices')->whereIn('id', $request->validated('addon_ids') ?? [])->get()
+            ->sum(fn (LensAddon $addon): int => $addon->priceFor($type->id));
 
         return response()->json(['data' => [
             'lens_price' => $lensPrice,

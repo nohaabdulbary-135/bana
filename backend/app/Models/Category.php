@@ -12,11 +12,28 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 /**
  * Shopping category (men, women, kids, optical, sun…), managed from the admin panel.
  */
-#[Fillable(['name', 'slug', 'icon', 'sort_order', 'is_active'])]
+#[Fillable(['name', 'slug', 'kind', 'icon', 'sort_order', 'is_active'])]
 class Category extends Model
 {
     /** @use HasFactory<CategoryFactory> */
     use HasFactory;
+
+    /**
+     * How the app uses the category: the audience is picked first, the glasses type after it.
+     *
+     * @var array<string, string>
+     */
+    public const KINDS = [
+        'audience' => 'لمن النظارة (تظهر أولًا)',
+        'type' => 'نوع النظارة (تظهر بعدها)',
+    ];
+
+    /**
+     * Mirrors the column default.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['kind' => 'audience'];
 
     /**
      * Icons the app ships (client/src/components/icons, CategoryIcon), keyed as stored in `icon`.

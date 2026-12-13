@@ -21,6 +21,13 @@ class CategoryForm
                     ->schema([
                         SlugField::source('name')->label('الاسم')->required()->maxLength(255),
                         SlugField::slug(),
+                        Select::make('kind')
+                            ->label('تصنيفها')
+                            ->helperText('في التطبيق يختار العميل «لمن النظارة» أولًا ثم «نوع النظارة».')
+                            ->options(Category::KINDS)
+                            ->default('audience')
+                            ->selectablePlaceholder(false)
+                            ->required(),
                         Select::make('icon')
                             ->label('الأيقونة')
                             ->helperText('من أيقونات التطبيق. بدون اختيار تظهر أيقونة نظارة.')
