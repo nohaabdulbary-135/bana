@@ -15,7 +15,7 @@ import { colors } from '@/theme/colors';
 import BotMascot, { type BotAction } from './BotMascot';
 
 
-const PROMPTS = ['prescription', 'track', 'browse', 'technician', 'doctor'] as const;
+const PROMPTS = ['prescription', 'track', 'browse'] as const;
 const FIRST_PROMPT_MS = 2500;
 const PROMPT_EVERY_MS = 8000;
 const BUBBLE_MS = 5000; // a prompt hides itself; it never waits on the customer to close it
@@ -30,11 +30,9 @@ export const BOT_CLEARANCE = PHONE_GAP + BOT_SIZE.phone * 1.1 + 24;
 const TASK_SCREENS = [/^\/checkout/, /^\/chat/, /^\/prescriptions/, /^\/addresses/, /^\/notifications/, /^\/product\/[^/]+\/lenses/];
 const useNative = Platform.OS !== 'web';
 
-const CHIPS: { key: 'prescription' | 'track' | 'technician' | 'doctor' | 'browse'; href: Href }[] = [
+const CHIPS: { key: 'prescription' | 'track' | 'browse'; href: Href }[] = [
   { key: 'prescription', href: { pathname: '/prescriptions', params: { new: '1' } } },
   { key: 'track', href: '/orders' },
-  { key: 'technician', href: { pathname: '/chat', params: { with: 'technician' } } },
-  { key: 'doctor', href: { pathname: '/chat', params: { with: 'doctor' } } },
   { key: 'browse', href: '/store' },
 ];
 

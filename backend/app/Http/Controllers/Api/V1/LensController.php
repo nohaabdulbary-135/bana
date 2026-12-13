@@ -50,6 +50,7 @@ class LensController extends Controller
                 'key' => $key,
                 'label' => $label,
                 'multiple' => in_array($key, LensAddon::MULTIPLE_GROUPS, true),
+                'required' => in_array($key, LensAddon::REQUIRED_GROUPS, true),
             ])->values(),
         ]]);
     }

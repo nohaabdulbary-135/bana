@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BlinkEmpty, CartSuccess, ScanPrescription } from '@/components/animations/BanaLottie';
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
+import ChatHelp from '@/components/ChatHelp';
 import Field from '@/components/Field';
 import { CameraIcon, CheckIcon, ClockIcon, CloseIcon, EyeIcon, InfoIcon, PencilIcon, PlusIcon, PrescriptionIcon, RulerIcon, TrashIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, Skeleton, stagger } from '@/components/motion';
@@ -22,18 +23,21 @@ import { colors } from '@/theme/colors';
 type Eye = { sph: number; cyl: number; axis: string; add: number };
 type Side = 'right' | 'left';
 type Picked = { uri: string; name: string; type: string };
-type Form = { label: string; right: Eye; left: Eye; pd: string; image: Picked | null; withValues: boolean };
+type Form = { label: string; right: Eye; left: Eye; pd: string; image: Picked | null };
 type Errors = Partial<Record<'rightAxis' | 'leftAxis' | 'pd', true>>;
 
 const emptyEye: Eye = { sph: 0, cyl: 0, axis: '', add: 0 };
-const emptyForm: Form = { label: '', right: emptyEye, left: emptyEye, pd: '', image: null, withValues: false };
+const emptyForm: Form = { label: '', right: emptyEye, left: emptyEye, pd: '', image: null };
 const LIST_MAX = 960;
 const FORM_MAX = 640;
+
+/** Untouched fields mean «no values»: zeros are never sent as if the customer had typed them. */
+const hasValues = (f: Form) => f.pd.trim() !== '' || [f.right, f.left].some((e) => e.sph !== 0 || e.cyl !== 0 || e.add !== 0);
 
 /** Field errors for typed values (empty = valid). Steppers keep SPH −20..+20, CYL −10..+10 and ADD 0..4 in 0.25 steps. */
 function validate(f: Form): Errors {
   const errors: Errors = {};
-  if (!f.withValues) return errors;
+  if (!hasValues(f)) return errors;
   for (const side of ['right', 'left'] as const) {
     const eye = f[side];
     const axis = Number(eye.axis);
@@ -46,8 +50,8 @@ function validate(f: Form): Errors {
 
 if (__DEV__) {
   const eye = (p: Partial<Eye>) => ({ ...emptyEye, ...p });
-  const f = (p: Partial<Form>) => ({ ...emptyForm, withValues: true, ...p });
-  console.assert(Object.keys(validate(f({}))).length === 0, 'rx: plano is valid');
+  const f = (p: Partial<Form>) => ({ ...emptyForm, ...p });
+  console.assert(!hasValues(f({})) && hasValues(f({ pd: '62' })), 'rx: untouched fields are not values');
   console.assert(validate(f({ right: eye({ cyl: -1 }) })).rightAxis, 'rx: CYL needs AXIS');
   console.assert(validate(f({ left: eye({ cyl: 1, axis: '181' }) })).leftAxis, 'rx: AXIS max 180');
   console.assert(!validate(f({ left: eye({ cyl: 1, axis: '90' }) })).leftAxis, 'rx: AXIS ok');
@@ -116,7 +120,7 @@ export default function PrescriptionsScreen() {
 
   const save = async () => {
     if (!form) return;
-    if (!form.withValues && !form.image) return setError('prescriptions.needData');
+    if (!hasValues(form) && !form.image) return setError('prescriptions.needData');
     if (Object.keys(validate(form)).length > 0) {
       setShowErrors(true);
       return setError('prescriptions.errors.fix');
@@ -128,7 +132,7 @@ export default function PrescriptionsScreen() {
       const pd = form.pd.trim() === '' ? undefined : Number(form.pd.replace(',', '.'));
       await createPrescription({
         label: form.label.trim() || undefined,
-        ...(form.withValues ? { right: eye(form.right), left: eye(form.left), ...(pd !== undefined ? { pd } : {}) } : {}),
+        ...(hasValues(form) ? { right: eye(form.right), left: eye(form.left), ...(pd !== undefined ? { pd } : {}) } : {}),
         image: form.image ?? undefined,
       });
       setSaved(true);
@@ -351,82 +355,71 @@ function FormCard({
         )}
       </FadeInUp>
 
-      {/* 2. Or the values, folded until asked for. */}
-      <FadeInUp delay={120}>
-        <PressableScale
-          style={[styles.toggle, form.withValues && styles.toggleOn]}
-          onPress={() => patch({ withValues: !form.withValues })}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: form.withValues }}>
-          <PencilIcon size={22} />
-          <View style={styles.flex}>
-            <Text style={styles.sectionTitle}>{t('prescriptions.valuesTitle')}</Text>
-            <Text style={styles.meta}>{t('prescriptions.valuesHint')}</Text>
-          </View>
-          <View style={[styles.checkBox, form.withValues && styles.checkBoxOn]}>{form.withValues ? <CheckIcon size={18} /> : <PlusIcon size={16} />}</View>
-        </PressableScale>
+      {/* 2. And/or the values: both may be sent together. */}
+      <FadeInUp delay={120} style={styles.rowCenter}>
+        <PencilIcon size={22} />
+        <View style={styles.flex}>
+          <Text style={styles.sectionTitle}>{t('prescriptions.valuesTitle')}</Text>
+          <Text style={styles.meta}>{t('prescriptions.valuesHint')}</Text>
+        </View>
       </FadeInUp>
 
-      {form.withValues && (
-        <>
-          {(['right', 'left'] as const).map((side, i) => {
-            const eye = form[side];
-            const axisError = errors[`${side}Axis`];
-            return (
-              <FadeInUp key={side} delay={stagger(i, 80)} style={styles.section}>
-                <View style={styles.rowCenter}>
-                  <EyeIcon size={20} />
-                  <Text style={styles.sectionTitle}>{t(`prescriptions.${side}`)}</Text>
-                </View>
-                <View style={styles.fields}>
-                  <Cell label={t('prescriptions.sph')} desktop={desktop}>
-                    <Stepper value={eye.sph} min={-20} max={20} label={`${t('prescriptions.sph')} ${t(`prescriptions.${side}`)}`} onChange={(sph) => setEye(side, { sph })} />
-                  </Cell>
-                  <Cell label={t('prescriptions.cyl')} desktop={desktop}>
-                    <Stepper value={eye.cyl} min={-10} max={10} label={`${t('prescriptions.cyl')} ${t(`prescriptions.${side}`)}`} onChange={(cyl) => setEye(side, { cyl })} />
-                  </Cell>
-                  <View style={desktop ? styles.cellDesktop : styles.cell}>
-                    <Field
-                      label={t('prescriptions.axis')}
-                      value={eye.cyl === 0 ? '' : eye.axis}
-                      editable={eye.cyl !== 0}
-                      onChangeText={(axis) => setEye(side, { axis: axis.replace(/[^0-9]/g, '') })}
-                      keyboardType="number-pad"
-                      maxLength={3}
-                      placeholder={eye.cyl === 0 ? '—' : '0–180'}
-                      accessibilityLabel={`${t('prescriptions.axis')} ${t(`prescriptions.${side}`)}`}
-                      error={axisError ? t('prescriptions.errors.axis') : null}
-                      style={[styles.numInput, eye.cyl === 0 && styles.inputOff]}
-                    />
-                  </View>
-                  <Cell label={t('prescriptions.addPower')} desktop={desktop}>
-                    <Stepper value={eye.add} min={0} max={4} label={`${t('prescriptions.addPower')} ${t(`prescriptions.${side}`)}`} onChange={(add) => setEye(side, { add })} />
-                  </Cell>
-                </View>
-              </FadeInUp>
-            );
-          })}
-          <FadeInUp delay={200} style={styles.section}>
+      {(['right', 'left'] as const).map((side, i) => {
+        const eye = form[side];
+        const axisError = errors[`${side}Axis`];
+        return (
+          <FadeInUp key={side} delay={stagger(i, 80)} style={styles.section}>
             <View style={styles.rowCenter}>
-              <RulerIcon size={20} />
-              <Text style={styles.sectionTitle}>{t('prescriptions.pdTitle')}</Text>
+              <EyeIcon size={20} />
+              <Text style={styles.sectionTitle}>{t(`prescriptions.${side}`)}</Text>
             </View>
-            <View style={desktop ? styles.pdDesktop : undefined}>
-              <Field
-                label={t('prescriptions.pd')}
-                value={form.pd}
-                onChangeText={(pd) => patch({ pd: pd.replace(/[^0-9.,]/g, '') })}
-                keyboardType="decimal-pad"
-                maxLength={4}
-                placeholder="62"
-                error={errors.pd ? t('prescriptions.errors.pd') : null}
-                style={styles.numInput}
-              />
+            <View style={styles.fields}>
+              <Cell label={t('prescriptions.sph')} desktop={desktop}>
+                <Stepper value={eye.sph} min={-20} max={20} label={`${t('prescriptions.sph')} ${t(`prescriptions.${side}`)}`} onChange={(sph) => setEye(side, { sph })} />
+              </Cell>
+              <Cell label={t('prescriptions.cyl')} desktop={desktop}>
+                <Stepper value={eye.cyl} min={-10} max={10} label={`${t('prescriptions.cyl')} ${t(`prescriptions.${side}`)}`} onChange={(cyl) => setEye(side, { cyl })} />
+              </Cell>
+              <View style={desktop ? styles.cellDesktop : styles.cell}>
+                <Field
+                  label={t('prescriptions.axis')}
+                  value={eye.cyl === 0 ? '' : eye.axis}
+                  editable={eye.cyl !== 0}
+                  onChangeText={(axis) => setEye(side, { axis: axis.replace(/[^0-9]/g, '') })}
+                  keyboardType="number-pad"
+                  maxLength={3}
+                  placeholder={eye.cyl === 0 ? '—' : '0–180'}
+                  accessibilityLabel={`${t('prescriptions.axis')} ${t(`prescriptions.${side}`)}`}
+                  error={axisError ? t('prescriptions.errors.axis') : null}
+                  style={[styles.numInput, eye.cyl === 0 && styles.inputOff]}
+                />
+              </View>
+              <Cell label={t('prescriptions.addPower')} desktop={desktop}>
+                <Stepper value={eye.add} min={0} max={4} label={`${t('prescriptions.addPower')} ${t(`prescriptions.${side}`)}`} onChange={(add) => setEye(side, { add })} />
+              </Cell>
             </View>
-            <Text style={styles.meta}>{t('prescriptions.pdHint')}</Text>
           </FadeInUp>
-        </>
-      )}
+        );
+      })}
+      <FadeInUp delay={200} style={styles.section}>
+        <View style={styles.rowCenter}>
+          <RulerIcon size={20} />
+          <Text style={styles.sectionTitle}>{t('prescriptions.pdTitle')}</Text>
+        </View>
+        <View style={desktop ? styles.pdDesktop : undefined}>
+          <Field
+            label={t('prescriptions.pd')}
+            value={form.pd}
+            onChangeText={(pd) => patch({ pd: pd.replace(/[^0-9.,]/g, '') })}
+            keyboardType="decimal-pad"
+            maxLength={4}
+            placeholder="62"
+            error={errors.pd ? t('prescriptions.errors.pd') : null}
+            style={styles.numInput}
+          />
+        </View>
+        <Text style={styles.meta}>{t('prescriptions.pdHint')}</Text>
+      </FadeInUp>
 
       <FadeInUp delay={160}>
         <Field label={t('prescriptions.label')} placeholder={t('prescriptions.labelPlaceholder')} value={form.label} onChangeText={(label) => patch({ label })} maxLength={100} />
@@ -442,6 +435,7 @@ function FormCard({
       ) : null}
 
       <Text style={styles.disclaimer}>{t('prescriptions.disclaimer')}</Text>
+      <ChatHelp />
 
       <View style={[styles.actions, desktop && styles.actionsDesktop]}>
         <Button label={t(busy ? 'prescriptions.saving' : 'prescriptions.save')} onPress={onSave} disabled={busy} style={desktop ? styles.actionBtn : undefined} />
@@ -508,10 +502,6 @@ const styles = StyleSheet.create({
   rowCenter: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   smallBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border },
   smallBtnText: { fontSize: 13, fontWeight: '500', color: colors.navy },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.border },
-  toggleOn: { borderColor: colors.teal, backgroundColor: 'rgba(75,195,198,0.06)' },
-  checkBox: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  checkBoxOn: { backgroundColor: colors.background },
   section: { gap: 10, padding: 14, borderRadius: 16, backgroundColor: colors.surface },
   sectionTitle: { fontSize: 15, fontWeight: '600', color: colors.navy },
   fields: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },

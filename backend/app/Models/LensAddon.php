@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A lens extra (coating, thickness, tint) added on top of the lens type price.
+ * A lens choice (origin of manufacture, coating, thickness, tint) added on top of the lens type price.
  */
 #[Fillable(['name', 'slug', 'description', 'group', 'price', 'sort_order', 'is_active'])]
 class LensAddon extends Model
@@ -23,6 +23,7 @@ class LensAddon extends Model
      * @var array<string, string>
      */
     public const GROUPS = [
+        'origin' => 'صناعة العدسة',
         'coating' => 'طبقات الحماية',
         'thickness' => 'سماكة العدسة',
         'tint' => 'لون العدسة',
@@ -34,6 +35,13 @@ class LensAddon extends Model
      * @var list<string>
      */
     public const MULTIPLE_GROUPS = ['coating'];
+
+    /**
+     * Groups the customer must pick from once staff have added an active choice to them.
+     *
+     * @var list<string>
+     */
+    public const REQUIRED_GROUPS = ['origin'];
 
     /**
      * @param  Builder<LensAddon>  $query

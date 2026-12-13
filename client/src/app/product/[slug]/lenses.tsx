@@ -1,3 +1,4 @@
+import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,13 +9,14 @@ import AddedToCart from '@/components/AddedToCart';
 import { BlinkEmpty, EyeRx, GlassesLoader, LensLayers } from '@/components/animations/BanaLottie';
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
+import ChatHelp from '@/components/ChatHelp';
 import Chip from '@/components/Chip';
-import { BackIcon, CheckIcon, FrameIcon, InfoIcon, LensTypeIcon, PencilIcon, PhoneIcon, SavedRxIcon } from '@/components/icons';
+import { BackIcon, CameraIcon, CheckIcon, CloseIcon, FrameIcon, InfoIcon, LensTypeIcon, PencilIcon, PhoneIcon, SavedRxIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import Stepper from '@/components/Stepper';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { getLenses, getPrescriptions, getProduct, quoteLens, type Prescription as SavedPrescription, type LensAddon, type LensQuote, type Lenses, type LensType, type ProductDetail } from '@/lib/api';
+import { createPrescription, getLenses, getPrescriptions, getProduct, quoteLens, type Prescription as SavedPrescription, type LensAddon, type LensQuote, type Lenses, type LensType, type ProductDetail } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cart, type Prescription } from '@/lib/cart';
 import { estimateLensPrice } from '@/lib/lens';
@@ -71,6 +73,11 @@ export default function LensesScreen() {
   const [dir, setDir] = useState(1);
   const [quote, setQuote] = useState<QuoteState>({ status: 'idle' });
   const [added, setAdded] = useState(false);
+  // Optional photo sent along with typed values; kept in memory until the item is added to the cart.
+  const [photo, setPhoto] = useState<{ uri: string; name: string; type: string } | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
+  const { status: authStatus } = useAuth();
 
   const [attempt, setAttempt] = useState(0);
 
@@ -91,7 +98,11 @@ export default function LensesScreen() {
 
   const type = data?.lenses.types.find((x) => x.id === typeId);
   const withAdd = needsAdd(type);
-  const steps: Step[] = ['type', ...(type?.requires_prescription ? (['rx'] as const) : []), ...(data?.lenses.addons.length ? (['addons'] as const) : []), 'summary'];
+  // Required groups (the lens origin) are picked with the lens type; the rest are the optional extras step.
+  const requiredGroups = data?.lenses.groups.filter((g) => g.required && data.lenses.addons.some((a) => a.group === g.key)) ?? [];
+  const extras = data?.lenses.addons.filter((a) => !requiredGroups.some((g) => g.key === a.group)) ?? [];
+  const requiredPicked = requiredGroups.every((g) => data?.lenses.addons.some((a) => a.group === g.key && addonIds.includes(a.id)));
+  const steps: Step[] = ['type', ...(type?.requires_prescription ? (['rx'] as const) : []), ...(extras.length ? (['addons'] as const) : []), 'summary'];
   const step = steps[Math.min(stepIndex, steps.length - 1)];
   const errors = validateRx(rx, withAdd);
   const manualRx = type?.requires_prescription && rxMode === 'manual';
@@ -147,7 +158,7 @@ export default function LensesScreen() {
   const isFrom = type?.requires_prescription ? (ready ? ready.lens_price === null : rxMode === 'later' || rxMode === 'saved' || outOfRange) : false;
   const total = framePrice + (type ? lensPrice : 0) + addonsPrice;
 
-  const canNext = step === 'type' ? Boolean(type) : step === 'rx' ? rxMode === 'later' || (rxMode === 'saved' ? savedId !== null : Object.keys(errors).length === 0) : true;
+  const canNext = step === 'type' ? Boolean(type) && requiredPicked : step === 'rx' ? rxMode === 'later' || (rxMode === 'saved' ? savedId !== null : Object.keys(errors).length === 0) : true;
   const go = (delta: number) => {
     const target = Math.max(0, Math.min(steps.length - 1, steps.indexOf(step) + delta));
     setDir(delta);
@@ -175,8 +186,23 @@ export default function LensesScreen() {
     });
   };
 
-  const addToCart = () => {
+  const addToCart = async () => {
     if (!type || !variant || !ready) return;
+    // With a photo, the values and the photo are saved as one prescription and the order points to it.
+    let uploaded: { id: number } | null = null;
+    if (manualRx && photo) {
+      setUploading(true);
+      setUploadFailed(false);
+      try {
+        const { right, left, pd } = toPrescription(rx, withAdd);
+        uploaded = await createPrescription({ right, left, pd, image: photo });
+      } catch {
+        setUploadFailed(true);
+        return;
+      } finally {
+        setUploading(false);
+      }
+    }
     cart.add({
       product: { slug: product.slug, name: product.name, brand: product.brand.name },
       variant: { id: variant.id, color_name: variant.color_name, color_hex: variant.color_hex, image_url: variant.image_url ?? product.image_url },
@@ -185,7 +211,7 @@ export default function LensesScreen() {
         typeName: type.name,
         icon: type.icon,
         addons: selectedAddons.map((a) => ({ id: a.id, name: a.name })),
-        rx: !type.requires_prescription ? null : rxMode === 'later' ? { mode: 'later' } : rxMode === 'saved' && savedId ? { mode: 'saved', prescriptionId: savedId.id, label: savedId.label } : { mode: 'manual', prescription: toPrescription(rx, withAdd) },
+        rx: !type.requires_prescription ? null : uploaded ? { mode: 'saved', prescriptionId: uploaded.id, label: t('lenses.photoAttached') } : rxMode === 'later' ? { mode: 'later' } : rxMode === 'saved' && savedId ? { mode: 'saved', prescriptionId: savedId.id, label: savedId.label } : { mode: 'manual', prescription: toPrescription(rx, withAdd) },
       },
       framePrice,
       lensPrice: ready.lens_price ?? ready.price_from,
@@ -235,6 +261,27 @@ export default function LensesScreen() {
               </FadeInUp>
             ))}
           </View>
+          {type &&
+            requiredGroups.map((g) => (
+              <FadeInUp key={g.key} style={styles.group}>
+                <Text style={styles.groupTitle}>{g.label}</Text>
+                <View style={[styles.cards, desktop && styles.cardsRow]}>
+                  {lenses.addons
+                    .filter((a) => a.group === g.key)
+                    .map((a, i) => (
+                      <FadeInUp key={a.id} delay={stagger(i, 60)} style={desktop ? styles.cardHalf : undefined}>
+                        <SelectCard compact selected={addonIds.includes(a.id)} onPress={() => toggleAddon(a)}>
+                          <View style={styles.addonRow}>
+                            <Text style={[styles.cardTitle, styles.flex]}>{a.name}</Text>
+                            <Text style={styles.cardPrice}>{a.price > 0 ? `+${price(a.price)}` : t('lenses.free')}</Text>
+                          </View>
+                          {a.description ? <Text style={styles.cardText}>{a.description}</Text> : null}
+                        </SelectCard>
+                      </FadeInUp>
+                    ))}
+                </View>
+              </FadeInUp>
+            ))}
         </StepHeader>
       )}
 
@@ -262,8 +309,9 @@ export default function LensesScreen() {
           </View>
           {rxMode === 'manual' ? (
             <FadeInUp key="manual" delay={120}>
-              <RxForm rx={rx} setRx={setRx} withAdd={withAdd} errors={showErrors ? errors : {}} onTalk={() => setRxMode('later')} />
+              <RxForm rx={rx} setRx={setRx} withAdd={withAdd} errors={showErrors ? errors : {}} />
               {outOfRange ? <Text style={styles.warn}>{t('lenses.outOfRange')}</Text> : null}
+              <PhotoAttach photo={photo} onChange={setPhoto} signedIn={authStatus === 'signedIn'} />
             </FadeInUp>
           ) : rxMode === 'saved' ? (
             <FadeInUp key="saved" style={styles.note}>
@@ -274,13 +322,14 @@ export default function LensesScreen() {
               <Text style={styles.noteText}>{t('lenses.rxLaterNote')}</Text>
             </FadeInUp>
           )}
+          <ChatHelp />
         </StepHeader>
       )}
 
       {step === 'addons' && (
         <StepHeader anim={<LensLayers size={84} />} title={t('lenses.addonsTitle')} hint={t('lenses.addonsHint')}>
           {lenses.groups.map((g, gi) => {
-            const items = lenses.addons.filter((a) => a.group === g.key);
+            const items = extras.filter((a) => a.group === g.key);
             if (items.length === 0) return null;
             return (
               <FadeInUp key={g.key} delay={stagger(gi, 90)} style={styles.group}>
@@ -323,6 +372,7 @@ export default function LensesScreen() {
             </View>
           )}
           {ready?.lens_price === null && manualRx ? <Text style={styles.warn}>{t('lenses.outOfRange')}</Text> : null}
+          {uploadFailed ? <Text style={styles.warn}>{t('lenses.uploadError')}</Text> : null}
           <Text style={styles.privacy}>{type?.requires_prescription && rxMode === 'manual' ? t('lenses.rxPrivacy') : ''}</Text>
         </StepHeader>
       )}
@@ -332,9 +382,9 @@ export default function LensesScreen() {
   const nav = (
     <View style={styles.nav}>
       {step === 'summary' ? (
-        <Button label={t('lenses.addToCart')} onPress={addToCart} disabled={!ready} style={styles.flex} />
+        <Button label={t('lenses.addToCart')} onPress={() => void addToCart()} disabled={!ready || uploading} style={styles.flex} />
       ) : (
-        <Button label={t('lenses.next')} onPress={next} disabled={step === 'type' && !type} style={styles.flex} />
+        <Button label={t('lenses.next')} onPress={next} disabled={step === 'type' && !canNext} style={styles.flex} />
       )}
       {steps.indexOf(step) > 0 ? <Button variant="secondary" label={t('lenses.prev')} onPress={back} /> : null}
     </View>
@@ -380,6 +430,35 @@ export default function LensesScreen() {
 
       {added && <AddedToCart label={t('lenses.added')} onDone={goodbye} />}
     </SafeAreaView>
+  );
+}
+
+/** An optional prescription photo beside the typed values. Uploading needs an account. */
+function PhotoAttach({ photo, onChange, signedIn }: { photo: { uri: string } | null; onChange: (p: { uri: string; name: string; type: string } | null) => void; signedIn: boolean }) {
+  const { t } = useTranslation();
+  const pick = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
+    const asset = res.canceled ? null : res.assets[0];
+    if (asset) onChange({ uri: asset.uri, name: asset.fileName ?? 'prescription.jpg', type: asset.mimeType ?? 'image/jpeg' });
+  };
+
+  if (!signedIn) return <Text style={styles.muted}>{t('lenses.attachLogin')}</Text>;
+
+  return (
+    <View style={styles.attachRow}>
+      <PressableScale style={styles.attach} onPress={() => void pick()} accessibilityRole="button">
+        {photo ? <Image source={{ uri: photo.uri }} style={styles.attachThumb} accessibilityLabel={t('lenses.photoAttached')} /> : <CameraIcon size={24} />}
+        <View style={styles.flex}>
+          <Text style={styles.cardTitle}>{t(photo ? 'lenses.changePhoto' : 'lenses.attachPhoto')}</Text>
+          <Text style={styles.cardText}>{t(photo ? 'lenses.photoAttached' : 'lenses.attachPhotoHint')}</Text>
+        </View>
+      </PressableScale>
+      {photo ? (
+        <PressableScale style={styles.iconBtn} onPress={() => onChange(null)} accessibilityRole="button" accessibilityLabel={t('lenses.removePhoto')}>
+          <CloseIcon size={18} />
+        </PressableScale>
+      ) : null}
+    </View>
   );
 }
 
@@ -490,13 +569,11 @@ function RxForm({
   setRx,
   withAdd,
   errors,
-  onTalk,
 }: {
   rx: RxInput;
   setRx: (f: (r: RxInput) => RxInput) => void;
   withAdd: boolean;
   errors: ReturnType<typeof validateRx>;
-  onTalk: () => void;
 }) {
   const { t } = useTranslation();
   const [help, setHelp] = useState(false);
@@ -567,10 +644,6 @@ function RxForm({
           ))}
         </FadeInUp>
       )}
-      <PressableScale style={styles.helpBtn} onPress={onTalk} accessibilityRole="button">
-        <PhoneIcon size={20} />
-        <Text style={styles.link}>{t('lenses.talkToOptician')}</Text>
-      </PressableScale>
     </View>
   );
 }
@@ -654,6 +727,9 @@ function SummaryCard({
 }
 
 const styles = StyleSheet.create({
+  attachRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
+  attach: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.teal },
+  attachThumb: { width: 44, height: 44, borderRadius: 10 },
   safe: { flex: 1, backgroundColor: colors.background },
   inner: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
   header: { paddingHorizontal: 16, paddingBottom: 8, gap: 4 },

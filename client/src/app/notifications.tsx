@@ -67,9 +67,9 @@ export default function NotificationsScreen() {
     if (n.data.type === 'order' && n.data.number) router.push({ pathname: '/order/[number]', params: { number: n.data.number } });
     if (n.data.type === 'prescription') router.push('/prescriptions');
     if (n.data.type === 'chat') {
-      // `topic` comes with chat replies (backend); older notifications without it open the technician thread.
-      const topic = (n.data as { topic?: string }).topic === 'doctor' ? 'doctor' : 'technician';
-      router.push({ pathname: '/chat', params: { with: topic } });
+      // `topic` and `staff` come with chat replies (backend); without them the general technician thread opens.
+      const data = n.data as { topic?: string; staff?: number };
+      router.push({ pathname: '/chat', params: { with: data.topic === 'doctor' ? 'doctor' : 'technician', staff: String(data.staff ?? 0) } });
     }
   };
 

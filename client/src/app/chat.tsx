@@ -23,7 +23,7 @@ import { ChatAttachIcon, ChatSendIcon, CloseIcon, DoctorIcon, TechnicianIcon, ty
 import { FadeInUp, PressableScale, Skeleton, stagger } from '@/components/motion';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { chatImageUrl, getChat, sendChatMessage, type ChatMessage, type ChatTopic } from '@/lib/api';
+import { chatImageUrl, getChat, getChatStaff, sendChatMessage, type ChatMessage, type ChatStaff, type ChatTopic } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { colors } from '@/theme/colors';
 
@@ -50,8 +50,10 @@ export default function ChatScreen() {
   const { t } = useTranslation();
   const { status } = useAuth();
   const desktop = useBreakpoint() === 'desktop';
-  const params = useLocalSearchParams<{ with?: string }>();
+  const params = useLocalSearchParams<{ with?: string; staff?: string }>();
   const topic: ChatTopic = params.with === 'doctor' ? 'doctor' : 'technician';
+  // No `staff` yet = the customer is still choosing whom to talk to; 0 = whoever is available.
+  const staff = params.staff === undefined || params.staff === '' ? null : Number(params.staff) || 0;
 
   if (status === 'signedOut') {
     return (
@@ -70,7 +72,13 @@ export default function ChatScreen() {
     );
   }
 
-  const thread = <Thread key={topic} topic={topic} desktop={desktop} />;
+  const choose = (id: number) => router.setParams({ staff: String(id) });
+  const thread =
+    staff === null ? (
+      <StaffPicker key={topic} topic={topic} desktop={desktop} onPick={choose} />
+    ) : (
+      <Thread key={`${topic}-${staff}`} topic={topic} staff={staff} desktop={desktop} onChange={() => router.setParams({ staff: '' })} />
+    );
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -89,7 +97,7 @@ export default function ChatScreen() {
                     <FadeInUp key={key} delay={stagger(i, 80)} axis="start" distance={16}>
                       <PressableScale
                         style={[styles.threadCard, selected && styles.threadCardOn]}
-                        onPress={() => router.setParams({ with: key })}
+                        onPress={() => router.setParams({ with: key, staff: '' })}
                         accessibilityRole="tab"
                         accessibilityState={{ selected }}>
                         <View style={[styles.avatar, selected && styles.avatarOn]}>
@@ -118,8 +126,69 @@ export default function ChatScreen() {
   );
 }
 
-/** One thread: header, messages and the composer. Remounted per topic, so switching starts clean. */
-function Thread({ topic, desktop }: { topic: ChatTopic; desktop: boolean }) {
+/** Who to talk to: each doctor or technician by name and branch, or whoever is available. */
+function StaffPicker({ topic, desktop, onPick }: { topic: ChatTopic; desktop: boolean; onPick: (id: number) => void }) {
+  const { t } = useTranslation();
+  const { token } = useAuth();
+  const [people, setPeople] = useState<ChatStaff[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(() => {
+    getChatStaff(topic).then(setPeople, () => setFailed(true));
+  }, [topic]);
+  useEffect(() => {
+    if (token) load();
+  }, [token, load]);
+  const retry = () => {
+    setFailed(false);
+    setPeople(null);
+    load();
+  };
+
+  const Icon = topic === 'doctor' ? DoctorIcon : TechnicianIcon;
+  const options: (ChatStaff | null)[] = people ? [...people, null] : [];
+
+  return (
+    <View style={styles.flex}>
+      <View style={[styles.threadHeader, desktop && styles.threadHeaderDesktop]}>
+        {!desktop && <BackButton fallback="/account" />}
+        <View style={styles.flex}>
+          <Text style={styles.threadName}>{t(`chat.pick_${topic}`)}</Text>
+          <Text style={styles.threadHint}>{t('chat.pickHint')}</Text>
+        </View>
+      </View>
+      <ScrollView style={styles.flex} contentContainerStyle={[styles.pickList, (!people || failed) && styles.listCentered]}>
+        {failed ? (
+          <FadeInUp style={styles.center}>
+            <BlinkEmpty size={140} />
+            <Text style={styles.stateText}>{t('chat.staffError')}</Text>
+            <Button variant="secondary" label={t('common.retry')} onPress={retry} style={styles.cappedBtn} />
+          </FadeInUp>
+        ) : !people ? (
+          <BubbleSkeletons />
+        ) : (
+          options.map((person, i) => (
+            <FadeInUp key={person?.id ?? 0} delay={stagger(i, 70)}>
+              <PressableScale style={styles.threadCard} onPress={() => onPick(person?.id ?? 0)} accessibilityRole="button">
+                <View style={styles.avatar}>
+                  <Icon size={24} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.threadTitle}>{person ? person.name : t(`chat.any_${topic}`)}</Text>
+                  <Text style={styles.threadHint}>{person ? (person.branch ?? t('chat.noBranch')) : t('chat.anyHint')}</Text>
+                </View>
+              </PressableScale>
+            </FadeInUp>
+          ))
+        )}
+        {!desktop && <Text style={styles.disclaimerCenter}>{t('chat.disclaimer')}</Text>}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** One thread: header, messages and the composer. Remounted per topic and person, so switching starts clean. */
+function Thread({ topic, staff, desktop, onChange }: { topic: ChatTopic; staff: number; desktop: boolean; onChange: () => void }) {
   const { t } = useTranslation();
   const { token } = useAuth();
   const [phase, setPhase] = useState<Phase>('loading');
@@ -152,7 +221,7 @@ function Thread({ topic, desktop }: { topic: ChatTopic; desktop: boolean }) {
   useEffect(() => {
     if (!token) return; // session still restoring
     let current = true;
-    getChat(topic).then(
+    getChat(topic, staff).then(
       (res) => {
         if (!current) return;
         seen.current = new Set();
@@ -168,13 +237,13 @@ function Thread({ topic, desktop }: { topic: ChatTopic; desktop: boolean }) {
     return () => {
       current = false;
     };
-  }, [topic, attempt, merge, token]);
+  }, [topic, staff, attempt, merge, token]);
 
   const poll = useCallback(async () => {
     if (inFlight.current || !appVisible()) return;
     inFlight.current = true;
     try {
-      const res = await getChat(topic, lastId.current || undefined);
+      const res = await getChat(topic, staff, lastId.current || undefined);
       setAssignee(res.meta.assignee);
       merge(res.data);
     } catch {
@@ -182,7 +251,7 @@ function Thread({ topic, desktop }: { topic: ChatTopic; desktop: boolean }) {
     } finally {
       inFlight.current = false;
     }
-  }, [topic, merge]);
+  }, [topic, staff, merge]);
 
   useFocusEffect(
     useCallback(() => {
@@ -211,7 +280,7 @@ function Thread({ topic, desktop }: { topic: ChatTopic; desktop: boolean }) {
     setSendError(false);
     stick.current = true;
     try {
-      const sent = await sendChatMessage({ topic, body: text.trim() || undefined, image: image ?? undefined });
+      const sent = await sendChatMessage({ topic, staff, body: text.trim() || undefined, image: image ?? undefined });
       setText('');
       setImage(null);
       // Not counted in lastId: a staff reply older than this message must still arrive on the next poll.
@@ -241,6 +310,9 @@ function Thread({ topic, desktop }: { topic: ChatTopic; desktop: boolean }) {
             {assignee ? t('chat.assignedTo', { name: assignee }) : t(`chat.threadHint_${topic}`)}
           </Text>
         </View>
+        <PressableScale style={styles.changeBtn} onPress={onChange} accessibilityRole="button">
+          <Text style={styles.changeText}>{t('chat.change')}</Text>
+        </PressableScale>
       </View>
 
       <ScrollView
@@ -442,6 +514,9 @@ const styles = StyleSheet.create({
   avatarOn: { borderColor: colors.teal, backgroundColor: colors.background },
   threadName: { fontSize: 17, fontWeight: '700', color: colors.navy },
   threadHint: { fontSize: 13, color: colors.muted },
+  pickList: { flexGrow: 1, gap: 10, padding: 12 },
+  changeBtn: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
+  changeText: { fontSize: 13, fontWeight: '500', color: colors.navy },
   list: { flexGrow: 1, paddingVertical: 12, paddingHorizontal: 4 },
   listCentered: { justifyContent: 'center' },
   bubbles: { gap: 10, paddingHorizontal: 8 },

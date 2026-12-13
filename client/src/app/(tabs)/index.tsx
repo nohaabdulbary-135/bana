@@ -4,7 +4,7 @@ import { Animated, Easing, Image, ScrollView, StyleSheet, View } from 'react-nat
 import Text from '@/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BlinkEmpty, ChatTyping, GlassesLoader, ScanPrescription, TruckDrive } from '@/components/animations/BanaLottie';
+import { BlinkEmpty, GlassesLoader, ScanPrescription, TruckDrive } from '@/components/animations/BanaLottie';
 import { BOT_CLEARANCE } from '@/components/bot/BotAssistant';
 import BrandIntro, { introDelay } from '@/components/BrandIntro';
 import HeroBanner from '@/components/HeroBanner';
@@ -26,8 +26,6 @@ const COLUMNS = { phone: 2, tablet: 3, desktop: 4 } as const;
 
 const quickActions = [
   { key: 'uploadPrescription', Anim: ScanPrescription, open: () => router.push({ pathname: '/prescriptions', params: { new: '1' } }) },
-  { key: 'talkToTechnician', Anim: ChatTyping, open: () => router.push({ pathname: '/chat', params: { with: 'technician' } }) },
-  { key: 'talkToDoctor', Anim: ChatTyping, open: () => router.push({ pathname: '/chat', params: { with: 'doctor' } }) },
   { key: 'trackOrder', Anim: TruckDrive, open: () => router.navigate('/orders') },
 ] as const;
 
@@ -37,6 +35,7 @@ export default function HomeScreen() {
   const desktop = breakpoint === 'desktop';
   const [state, setState] = useState<State>({ status: 'loading' });
   const [category, setCategory] = useState<string | null>(null);
+  const [glasses, setGlasses] = useState<string | null>(null);
   // Entrances wait for the brand intro; data-driven sections only wait for whatever is left of it.
   const [base] = useState(introDelay);
   const introEndsAt = useRef(0);
@@ -169,32 +168,38 @@ export default function HomeScreen() {
                   ))}
                 </View>
 
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                  {[{ slug: null, name: t('home.allCategories'), icon: 'all' }, ...state.home.categories].map((c, i) => (
-                    <FadeInUp key={c.slug ?? 'all'} axis="start" distance={20} delay={dataBase + 200 + stagger(i, 50)}>
-                      <Chip
-                        label={c.name}
-                        icon={(color) => <CategoryIcon icon={c.icon} size={18} color={color} />}
-                        selected={c.slug === category}
-                        onPress={() => setCategory(c.slug)}
-                      />
-                    </FadeInUp>
-                  ))}
-                </ScrollView>
+                {/* The audience first; the glasses type appears once it is picked. */}
+                {[
+                  { kind: 'audience', selected: category, select: (slug: string | null) => { setCategory(slug); setGlasses(null); }, all: t('home.allCategories') },
+                  { kind: 'type', selected: glasses, select: setGlasses, all: t('store.allTypes') },
+                ].map(({ kind, selected, select, all }, row) => {
+                  const list = state.home.categories.filter((c) => (c.kind === 'type') === (kind === 'type'));
+                  if (kind === 'type' && (category === null || list.length === 0)) return null;
+                  return (
+                    <ScrollView key={kind} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                      {[{ slug: null, name: all, icon: 'all' }, ...list].map((c, i) => (
+                        <FadeInUp key={c.slug ?? 'all'} axis="start" distance={20} delay={(row === 0 ? dataBase + 200 : 0) + stagger(i, 50)}>
+                          <Chip label={c.name} icon={(color) => <CategoryIcon icon={c.icon} size={18} color={color} />} selected={c.slug === selected} onPress={() => select(c.slug)} />
+                        </FadeInUp>
+                      ))}
+                    </ScrollView>
+                  );
+                })}
 
                 <FadeInUp delay={dataBase + 260} style={styles.section}>
                   <Text style={styles.sectionTitle}>{t('home.newArrivals')}</Text>
                   <ViewAllLink
                     label={t('common.viewAll')}
                     startDelay={900}
-                    onPress={() => router.navigate(category ? { pathname: '/store', params: { category } } : '/store')}
+                    onPress={() => router.navigate(category ? { pathname: '/store', params: { category, ...(glasses ? { type: glasses } : {}) } } : '/store')}
                   />
                 </FadeInUp>
                 {/* Remounting on category change replays the grid's staggered entrance instead of jumping. */}
                 <ProductGrid
-                  key={category ?? 'all'}
+                  key={`${category}-${glasses}`}
                   home={state.home}
                   category={category}
+                  glasses={glasses}
                   columns={COLUMNS[breakpoint]}
                   delay={category === null ? dataBase + 300 : 0}
                 />
@@ -262,9 +267,9 @@ function LoadingSkeleton({ desktop, columns }: { desktop: boolean; columns: numb
   );
 }
 
-function ProductGrid({ home, category, columns, delay }: { home: Home; category: string | null; columns: number; delay: number }) {
+function ProductGrid({ home, category, glasses, columns, delay }: { home: Home; category: string | null; glasses: string | null; columns: number; delay: number }) {
   const { t } = useTranslation();
-  const products = category ? home.new_arrivals.filter((p) => p.category_slugs.includes(category)) : home.new_arrivals;
+  const products = home.new_arrivals.filter((p) => [category, glasses].every((slug) => !slug || p.category_slugs.includes(slug)));
 
   if (products.length === 0) {
     return (

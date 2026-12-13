@@ -25,14 +25,14 @@ class CatalogSeeder extends Seeder
     ];
 
     /**
-     * @var array<string, array{name: string, sort: int}>
+     * @var array<string, array{name: string, sort: int, kind?: string}>
      */
     private const CATEGORIES = [
         'men' => ['name' => 'رجالي', 'sort' => 1],
         'women' => ['name' => 'نسائي', 'sort' => 2],
         'kids' => ['name' => 'أطفال', 'sort' => 3],
-        'optical' => ['name' => 'طبي', 'sort' => 4],
-        'sun' => ['name' => 'شمسي', 'sort' => 5],
+        'optical' => ['name' => 'طبي', 'sort' => 4, 'kind' => 'type'],
+        'sun' => ['name' => 'شمسي', 'sort' => 5, 'kind' => 'type'],
     ];
 
     /**
@@ -106,7 +106,7 @@ class CatalogSeeder extends Seeder
 
         $categories = collect(self::CATEGORIES)->map(fn (array $category, string $slug): Category => Category::updateOrCreate(
             ['slug' => $slug],
-            ['name' => $category['name'], 'icon' => $slug, 'sort_order' => $category['sort']],
+            ['name' => $category['name'], 'kind' => $category['kind'] ?? 'audience', 'icon' => $slug, 'sort_order' => $category['sort']],
         ));
 
         foreach (self::PRODUCTS as $data) {

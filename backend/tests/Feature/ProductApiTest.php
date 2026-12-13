@@ -103,7 +103,7 @@ it('shows a product page with details, active categories and variants, and relat
         ->assertJsonPath('data.size', ['lens_width' => 50, 'bridge_width' => 20, 'temple_length' => 145])
         ->assertJsonPath('data.brand.tagline', $product->brand->tagline)
         ->assertJsonPath('data.brand.logo_url', null)
-        ->assertJsonPath('data.categories', [['id' => $category->id, 'name' => $category->name, 'slug' => $category->slug, 'icon' => null]])
+        ->assertJsonPath('data.categories', [['id' => $category->id, 'name' => $category->name, 'slug' => $category->slug, 'icon' => null, 'kind' => 'audience']])
         ->assertJsonCount(1, 'data.variants')
         ->assertJsonCount(1, 'data.related')
         ->assertJsonPath('data.related.0.slug', $related->slug);

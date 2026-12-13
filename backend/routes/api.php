@@ -51,6 +51,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/me/push-token', [NotificationController::class, 'storeToken'])->name('push-token.store');
         Route::delete('/me/push-token', [NotificationController::class, 'destroyToken'])->name('push-token.destroy');
 
+        Route::get('/me/chat/staff', [ChatController::class, 'staff'])->name('chat.staff');
         Route::get('/me/chat', [ChatController::class, 'index'])->name('chat.index');
         Route::post('/me/chat/messages', [ChatController::class, 'store'])->middleware('throttle:30,1')->name('chat.store');
         Route::get('/me/chat/messages/{message}/image', [ChatController::class, 'image'])->name('chat.image');

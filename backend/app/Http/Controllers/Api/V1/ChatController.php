@@ -7,22 +7,34 @@ use App\Http\Requests\SendMessageRequest;
 use App\Models\Conversation;
 use App\Models\Customer;
 use App\Models\Message;
+use App\Models\User;
 use App\Services\StaffAlerts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The signed-in customer's single thread with the team. Clients poll `?after=<last id>`; the message text and photos
+ * The signed-in customer's threads with the team: one per chosen doctor or technician, and one per topic for
+ * «whoever is available». Clients poll `?after=<last id>`; the message text and photos
  * are private and never logged. (A push channel such as Reverb can replace polling later without changing this shape.)
  */
 class ChatController extends Controller
 {
+    /** The doctors or technicians to choose from: names and branches only. */
+    public function staff(Request $request): JsonResponse
+    {
+        return response()->json(['data' => User::chatStaff($this->topic($request))->map(fn (User $user): array => [
+            'id' => $user->id,
+            'name' => $user->name,
+            'branch' => $user->branch?->name,
+        ])]);
+    }
+
     public function index(Request $request): JsonResponse
     {
-        $customer = $this->customer($request);
-        $conversation = $customer->conversations()->where('topic', $this->topic($request))->first();
+        $conversation = $this->conversation($request);
 
         if ($conversation === null) {
             return response()->json(['data' => [], 'meta' => ['assignee' => null]]);
@@ -44,7 +56,7 @@ class ChatController extends Controller
 
     public function store(SendMessageRequest $request): JsonResponse
     {
-        $conversation = $this->customer($request)->conversations()->firstOrCreate(['topic' => $this->topic($request)]);
+        $conversation = $this->conversation($request) ?? $this->open($request);
 
         $message = $conversation->messages()->create([
             'sender' => 'customer',
@@ -66,6 +78,35 @@ class ChatController extends Controller
         abort_unless($record->image_path && Storage::disk('local')->exists($record->image_path), 404);
 
         return Storage::disk('local')->response($record->image_path, null, ['Cache-Control' => 'private, no-store']);
+    }
+
+    private function conversation(Request $request): ?Conversation
+    {
+        $threads = $this->customer($request)->conversations()->where('topic', $this->topic($request));
+        $staff = $request->integer('staff');
+
+        if ($staff === 0) {
+            return $threads->whereNull('staff_id')->first();
+        }
+
+        // Their own thread with this person, or else an older general one that was assigned to them.
+        return (clone $threads)->where('staff_id', $staff)->first()
+            ?? $threads->whereNull('staff_id')->where('assigned_to', $staff)->first();
+    }
+
+    private function open(Request $request): Conversation
+    {
+        $topic = $this->topic($request);
+        $staff = $request->integer('staff');
+
+        if ($staff !== 0 && ! User::chatStaff($topic)->contains('id', $staff)) {
+            throw ValidationException::withMessages(['staff' => 'هذا المختص غير متاح حاليًا، اختر غيره.']);
+        }
+
+        return $this->customer($request)->conversations()->firstOrCreate(
+            ['topic' => $topic, 'staff_id' => $staff ?: null],
+            ['assigned_to' => $staff ?: null],
+        );
     }
 
     /**

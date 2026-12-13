@@ -171,6 +171,11 @@ class OrderPlacer
             throw ValidationException::withMessages(["items.{$index}.lens.addon_ids" => 'اختر إضافة واحدة فقط من كل مجموعة.']);
         }
 
+        $missing = LensAddon::active()->whereIn('group', LensAddon::REQUIRED_GROUPS)->pluck('group')->unique()->diff($addons->pluck('group'));
+        if ($missing->isNotEmpty()) {
+            throw ValidationException::withMessages(["items.{$index}.lens.addon_ids" => 'اختر '.LensAddon::GROUPS[$missing->first()].'.']);
+        }
+
         $rx = $lens['rx'] ?? null;
         if ($type->requires_prescription && $rx === null) {
             throw ValidationException::withMessages(["items.{$index}.lens.rx" => 'هذه العدسة تحتاج وصفة طبية أو متابعة من الفني.']);

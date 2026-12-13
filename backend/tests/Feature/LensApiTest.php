@@ -73,9 +73,10 @@ it('lists active lens types with price bands, addons and groups', function () {
         ->assertJsonCount(1, 'data.addons')
         ->assertJsonPath('data.addons.0', ['id' => $addon->id, 'name' => $addon->name, 'slug' => $addon->slug, 'description' => $addon->description, 'group' => 'tint', 'price' => 800000])
         ->assertJsonPath('data.groups', [
-            ['key' => 'coating', 'label' => LensAddon::GROUPS['coating'], 'multiple' => true],
-            ['key' => 'thickness', 'label' => LensAddon::GROUPS['thickness'], 'multiple' => false],
-            ['key' => 'tint', 'label' => LensAddon::GROUPS['tint'], 'multiple' => false],
+            ['key' => 'origin', 'label' => LensAddon::GROUPS['origin'], 'multiple' => false, 'required' => true],
+            ['key' => 'coating', 'label' => LensAddon::GROUPS['coating'], 'multiple' => true, 'required' => false],
+            ['key' => 'thickness', 'label' => LensAddon::GROUPS['thickness'], 'multiple' => false, 'required' => false],
+            ['key' => 'tint', 'label' => LensAddon::GROUPS['tint'], 'multiple' => false, 'required' => false],
         ]);
 });
 
