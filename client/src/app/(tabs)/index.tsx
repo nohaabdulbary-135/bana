@@ -157,6 +157,29 @@ export default function HomeScreen() {
 
             {state.status === 'ready' && (
               <>
+                <FadeInUp delay={dataBase} style={styles.section}>
+                  <Text style={styles.sectionTitle}>{t('home.brands')}</Text>
+                  <ViewAllLink label={t('common.viewAll')} />
+                </FadeInUp>
+                <View style={styles.brands}>
+                  {state.home.brands.map((b, i) => (
+                    <FadeInUp key={b.id} delay={dataBase + 60 + stagger(i)} style={styles.brand}>
+                      <PressableScale
+                        style={[styles.brandBox, desktop && styles.brandBoxDesktop]}
+                        onPress={() => router.navigate({ pathname: '/store', params: { brand: b.slug } })}
+                        accessibilityRole="button"
+                        accessibilityLabel={b.name}>
+                        {b.logo_url ? (
+                          <Image source={{ uri: b.logo_url }} style={styles.brandLogo} resizeMode="contain" accessibilityLabel={b.name} />
+                        ) : (
+                          <Text style={[styles.brandName, desktop && styles.brandNameDesktop]}>{b.name}</Text>
+                        )}
+                      </PressableScale>
+                      {b.tagline ? <Text style={styles.brandTagline}>{b.tagline}</Text> : null}
+                    </FadeInUp>
+                  ))}
+                </View>
+
                 {/* The audience first; the glasses type appears once it is picked. */}
                 {[
                   { kind: 'audience', selected: category, select: (slug: string | null) => { setCategory(slug); setGlasses(null); }, all: t('home.allCategories') },
@@ -192,29 +215,6 @@ export default function HomeScreen() {
                   columns={COLUMNS[breakpoint]}
                   delay={category === null ? dataBase + 300 : 0}
                 />
-
-                <FadeInUp delay={dataBase} style={styles.section}>
-                  <Text style={styles.sectionTitle}>{t('home.brands')}</Text>
-                  <ViewAllLink label={t('common.viewAll')} />
-                </FadeInUp>
-                <View style={styles.brands}>
-                  {state.home.brands.map((b, i) => (
-                    <FadeInUp key={b.id} delay={dataBase + 60 + stagger(i)} style={styles.brand}>
-                      <PressableScale
-                        style={[styles.brandBox, desktop && styles.brandBoxDesktop]}
-                        onPress={() => router.navigate({ pathname: '/store', params: { brand: b.slug } })}
-                        accessibilityRole="button"
-                        accessibilityLabel={b.name}>
-                        {b.logo_url ? (
-                          <Image source={{ uri: b.logo_url }} style={styles.brandLogo} resizeMode="contain" accessibilityLabel={b.name} />
-                        ) : (
-                          <Text style={[styles.brandName, desktop && styles.brandNameDesktop]}>{b.name}</Text>
-                        )}
-                      </PressableScale>
-                      {b.tagline ? <Text style={styles.brandTagline}>{b.tagline}</Text> : null}
-                    </FadeInUp>
-                  ))}
-                </View>
               </>
             )}
           </View>
