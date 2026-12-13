@@ -27,7 +27,7 @@ class ShowcaseSeeder extends Seeder
 {
     public const BRANCHES = ['فرع مكة' => 'مكة المكرمة', 'فرع المدينة' => 'المدينة المنورة'];
 
-    public const PRODUCT_SLUGS = ['demo-frame-gold', 'demo-frame-sun', 'demo-lens-monthly', 'demo-lens-toric', 'demo-solution', 'demo-lens-case'];
+    public const PRODUCT_SLUGS = ['demo-frame-gold', 'demo-frame-sun', 'demo-lens-monthly', 'demo-lens-toric', 'demo-lens-cosmetic', 'demo-solution', 'demo-lens-case'];
 
     public const ADDON_SLUGS = ['demo-german', 'demo-korean'];
 
@@ -99,7 +99,14 @@ class ShowcaseSeeder extends Seeder
         }
         $monthly[] = ['sku' => 'DEMO-CL-GRY0', 'color_name' => 'رمادية', 'color_hex' => '#8A8F98', 'sph' => 0, 'price' => 14000];
         $this->product('demo-lens-monthly', ['kind' => 'contact', 'brand_id' => $brand('bana'), 'name' => 'عدسات شهرية',
-            'wear_period' => 'monthly', 'lens_design' => 'sphere', 'pack_size' => 6], [], $monthly);
+            'wear_period' => 'monthly', 'lens_design' => 'sphere', 'pack_size' => 6], ['lens-medical-clear', 'lens-medical-color'], $monthly);
+
+        $cosmetic = [];
+        foreach ([['HZL', 'بندقية', '#8E6B3A'], ['GRN', 'خضراء', '#4F7A5A'], ['BLU', 'زرقاء', '#4A78B5']] as [$code, $color, $hex]) {
+            $cosmetic[] = ['sku' => 'DEMO-COS-'.$code, 'color_name' => $color, 'color_hex' => $hex, 'price' => 9000, 'compare_at_price' => 12000];
+        }
+        $this->product('demo-lens-cosmetic', ['kind' => 'contact', 'brand_id' => $brand('bana'), 'name' => 'عدسات ملونة تجميلية',
+            'wear_period' => 'monthly', 'lens_design' => 'sphere', 'pack_size' => 2], ['lens-cosmetic'], $cosmetic);
 
         $toric = [];
         foreach ([-1.0, -2.0] as $sph) {
@@ -111,16 +118,22 @@ class ShowcaseSeeder extends Seeder
             }
         }
         $this->product('demo-lens-toric', ['kind' => 'contact', 'brand_id' => $brand('bana'), 'name' => 'عدسات يومية للانحراف',
-            'wear_period' => 'daily', 'lens_design' => 'toric', 'pack_size' => 30], [], $toric);
+            'wear_period' => 'daily', 'lens_design' => 'toric', 'pack_size' => 30], ['lens-medical-clear'], $toric);
 
-        $this->product('demo-solution', ['kind' => 'accessory', 'brand_id' => $brand('bana'), 'name' => 'محلول العدسات'], [], [
+        $this->product('demo-solution', ['kind' => 'accessory', 'brand_id' => $brand('bana'), 'name' => 'محلول العدسات'], ['solutions'], [
             ['sku' => 'DEMO-SOL-120', 'color_name' => '120 مل', 'price' => 2500],
             ['sku' => 'DEMO-SOL-360', 'color_name' => '360 مل', 'price' => 5500],
         ]);
-        $this->product('demo-lens-case', ['kind' => 'accessory', 'brand_id' => $brand('bana'), 'name' => 'علبة حفظ العدسات'], [], [
+        $this->product('demo-lens-case', ['kind' => 'accessory', 'brand_id' => $brand('bana'), 'name' => 'علبة حفظ العدسات'], ['lens-cases'], [
             ['sku' => 'DEMO-CASE-BLU', 'color_name' => 'أزرق', 'price' => 1000],
             ['sku' => 'DEMO-CASE-PNK', 'color_name' => 'وردي', 'price' => 1000],
         ]);
+
+        // Something on sale in every section, so the discount filter has results to show.
+        ProductVariant::whereIn('sku', ['DEMO-CL-HNY0', 'DEMO-CL-HNY100', 'DEMO-CL-HNY200', 'DEMO-SOL-360'])
+            ->whereNull('compare_at_price')
+            ->get()
+            ->each(fn (ProductVariant $variant) => $variant->update(['compare_at_price' => intdiv($variant->price * 5, 4)]));
 
         // One frame entirely, one color of another and one lens power.
         return ['DEMO-F2-HAV', 'DEMO-F1-BLK', 'DEMO-CL-CLR300'];

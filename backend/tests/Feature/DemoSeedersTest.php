@@ -13,10 +13,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-it('gives every shopping category frames and every color stock in every branch', function () {
+it('gives every frame category frames and every color stock in every branch', function () {
     $this->seed([CatalogSeeder::class, StockSeeder::class]);
 
-    expect(Category::all()->every(fn (Category $category) => Product::listable()->whereHas('categories', fn ($q) => $q->whereKey($category->id))->exists()))->toBeTrue()
+    // Lens and accessory types get their samples from ShowcaseSeeder.
+    expect(Category::whereIn('kind', ['audience', 'type'])->get()->every(fn (Category $category) => Product::listable()->whereHas('categories', fn ($q) => $q->whereKey($category->id))->exists()))->toBeTrue()
         ->and(ProductVariant::count())->toBeGreaterThan(13)
         ->and(BranchStock::count())->toBe(ProductVariant::count() * 3)
         ->and(BranchStock::where('quantity', '<=', 0)->count())->toBe(0);

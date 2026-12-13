@@ -23,7 +23,7 @@ class CategoryForm
                         SlugField::slug(),
                         Select::make('kind')
                             ->label('تصنيفها')
-                            ->helperText('في التطبيق يختار العميل «لمن النظارة» أولًا ثم «نوع النظارة».')
+                            ->helperText('في التطبيق يختار العميل «لمن النظارة» أولًا ثم «نوع النظارة»، وأنواع العدسات اللاصقة والمحاليل تظهر في أقسامها.')
                             ->options(Category::KINDS)
                             ->default('audience')
                             ->selectablePlaceholder(false)

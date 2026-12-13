@@ -22,7 +22,11 @@ class ProductResource extends JsonResource
     {
         $variants = ProductVariantResource::collection($this->listedVariants())->resolve($request);
         $cheapest = $this->variants->sortBy('price')->first();
-        $discountPercent = $this->discountPercent($cheapest?->price, $cheapest?->compare_at_price);
+        $cheapestDiscount = $this->discountPercent($cheapest?->price, $cheapest?->compare_at_price);
+        // A reduction on any option counts, so whatever the offers filter lists also carries the badge.
+        $discountPercent = $this->variants
+            ->map(fn (ProductVariant $variant): ?int => $this->discountPercent($variant->price, $variant->compare_at_price))
+            ->max();
 
         return [
             'id' => $this->id,
@@ -37,7 +41,8 @@ class ProductResource extends JsonResource
             'category_slugs' => $this->categories->pluck('slug')->values(),
             'image_url' => collect($variants)->pluck('image_url')->filter()->first(),
             'price' => $cheapest?->price,
-            'compare_at_price' => $discountPercent ? $cheapest->compare_at_price : null,
+            // The struck-through price must belong to the price shown.
+            'compare_at_price' => $cheapestDiscount ? $cheapest->compare_at_price : null,
             'discount_percent' => $discountPercent,
             // Display order of the card badges; labels and styles live in the app.
             'badges' => array_values(array_filter([

@@ -13,7 +13,7 @@ import FrameSizeCard from '@/components/FrameSizeCard';
 import { CartIcon, KindIcon, ShapeIcon } from '@/components/icons';
 import { FadeInUp, Float, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
-import ShelfBuy from '@/components/ShelfBuy';
+import ShelfBuy, { type ShelfBar } from '@/components/ShelfBuy';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { ApiError, getCatalogMeta, getLenses, getProduct, quoteLens, type Currency, type ProductDetail, type Variant } from '@/lib/api';
@@ -37,6 +37,7 @@ export default function ProductScreen() {
   const [variantId, setVariantId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
+  const [shelfBar, setShelfBar] = useState<ShelfBar | null>(null);
   const [addError, setAddError] = useState(false);
 
   const [attempt, setAttempt] = useState(0);
@@ -96,6 +97,9 @@ export default function ProductScreen() {
   const choices = product.variants.filter((v, i, all) => all.findIndex((x) => x.color_name === v.color_name) === i);
   const oldPrice = variant ? variant.compare_at_price : product.compare_at_price;
 
+  // The pill speaks for the chosen option, not for the product's best offer.
+  const percentOff = oldPrice && oldPrice > price ? Math.round(((oldPrice - price) / oldPrice) * 100) : null;
+
   const chooseLenses = () =>
     router.push({ pathname: '/product/[slug]/lenses', params: { slug: product.slug, ...(variant ? { variant: String(variant.id) } : {}) } });
 
@@ -143,11 +147,11 @@ export default function ProductScreen() {
   const info = (
     <View style={styles.info}>
       <FadeInUp delay={80}>
-        <Text style={styles.brand}>{product.brand.name}</Text>
+        {frame ? <Text style={styles.brand}>{product.brand.name}</Text> : null}
         <Text style={styles.name}>{product.name}</Text>
       </FadeInUp>
       <FadeInUp delay={140} style={styles.badges}>
-        {product.discount_percent ? <Pill text={t('badges.saleShort', { percent: product.discount_percent })} tone="danger" /> : null}
+        {percentOff ? <Pill text={t('badges.saleShort', { percent: percentOff })} tone="danger" /> : null}
         {product.badges.includes('new') ? <Pill text={t('badges.new')} tone="navy" /> : null}
         {product.badges.includes('bestseller') ? <Pill text={t('badges.bestseller')} tone="warn" /> : null}
       </FadeInUp>
@@ -189,6 +193,7 @@ export default function ProductScreen() {
             variants={product.variants.filter((v) => v.color_name === variant.color_name)}
             currency={currency}
             onAdded={() => setAdded(true)}
+            onBar={desktop ? undefined : setShelfBar}
           />
         </FadeInUp>
       ) : null}
@@ -239,7 +244,7 @@ export default function ProductScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={[styles.content, !desktop && frame && styles.contentPhone]}>
+      <ScrollView contentContainerStyle={[styles.content, !desktop && styles.contentPhone]}>
         <View style={styles.inner}>
           <View style={styles.topBar}>
             <BackButton />
@@ -273,6 +278,16 @@ export default function ProductScreen() {
           <View style={styles.bottomPrice}>{priceBlock}</View>
           {actions}
           {addError ? <Text style={styles.error}>{t('product.addError')}</Text> : null}
+        </FadeInUp>
+      )}
+
+      {!desktop && !frame && shelfBar && (
+        <FadeInUp delay={200} distance={40} style={styles.bottomBar}>
+          <View style={styles.shelfTotal}>
+            <Text style={styles.label}>{t('shelf.total')}</Text>
+            <Text style={styles.price}>{shelfBar.total > 0 ? formatPrice(shelfBar.total, currency) : '—'}</Text>
+          </View>
+          <Button label={t('shelf.addToCart')} onPress={shelfBar.add} disabled={!shelfBar.ready} />
         </FadeInUp>
       )}
 
@@ -428,6 +443,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -4 },
     elevation: 8,
   },
+  shelfTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bottomPrice: { flexDirection: 'row', justifyContent: 'space-between' },
   status: { alignItems: 'center', paddingVertical: 48, gap: 12, paddingHorizontal: 24 },
   statusText: { fontSize: 15, color: colors.muted, textAlign: 'center' },

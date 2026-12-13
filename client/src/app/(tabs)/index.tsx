@@ -14,6 +14,7 @@ import Chip from '@/components/Chip';
 import { BellIcon, CartIcon, CategoryIcon, HeartIcon, SearchIcon, KindIcon } from '@/components/icons';
 import { FadeInUp, FocusFade, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
+import ShelfTile from '@/components/ShelfTile';
 import ViewAllLink from '@/components/ViewAllLink';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { getHome, type Home } from '@/lib/api';
@@ -131,15 +132,12 @@ export default function HomeScreen() {
               </View>
             </View>
 
-            {/* Other shelves appear once the store has something on them. */}
-            {state.status === 'ready' && state.home.kinds?.length ? (
+            {/* The store's sections; contact lenses and accessories appear once they have products. */}
+            {state.status === 'ready' ? (
               <View style={styles.shelves}>
-                {state.home.kinds.map((k, i) => (
+                {(['frame', ...(state.home.kinds ?? [])] as const).map((k, i) => (
                   <FadeInUp key={k} delay={state.delay + stagger(i, 80)} fromScale={0.9} style={styles.shelfCell}>
-                    <PressableScale style={styles.shelf} onPress={() => router.navigate({ pathname: '/store', params: { kind: k } })} accessibilityRole="button">
-                      <KindIcon kind={k} size={28} />
-                      <Text style={styles.shelfText}>{t(`shelf.${k}`)}</Text>
-                    </PressableScale>
+                    <ShelfTile icon={<KindIcon kind={k} size={34} />} label={t(`shelf.${k}`)} onPress={() => router.navigate({ pathname: '/store', params: { kind: k } })} />
                   </FadeInUp>
                 ))}
               </View>
@@ -159,35 +157,12 @@ export default function HomeScreen() {
 
             {state.status === 'ready' && (
               <>
-                <FadeInUp delay={dataBase} style={styles.section}>
-                  <Text style={styles.sectionTitle}>{t('home.brands')}</Text>
-                  <ViewAllLink label={t('common.viewAll')} />
-                </FadeInUp>
-                <View style={styles.brands}>
-                  {state.home.brands.map((b, i) => (
-                    <FadeInUp key={b.id} delay={dataBase + 60 + stagger(i)} style={styles.brand}>
-                      <PressableScale
-                        style={[styles.brandBox, desktop && styles.brandBoxDesktop]}
-                        onPress={() => router.navigate({ pathname: '/store', params: { brand: b.slug } })}
-                        accessibilityRole="button"
-                        accessibilityLabel={b.name}>
-                        {b.logo_url ? (
-                          <Image source={{ uri: b.logo_url }} style={styles.brandLogo} resizeMode="contain" accessibilityLabel={b.name} />
-                        ) : (
-                          <Text style={[styles.brandName, desktop && styles.brandNameDesktop]}>{b.name}</Text>
-                        )}
-                      </PressableScale>
-                      {b.tagline ? <Text style={styles.brandTagline}>{b.tagline}</Text> : null}
-                    </FadeInUp>
-                  ))}
-                </View>
-
                 {/* The audience first; the glasses type appears once it is picked. */}
                 {[
                   { kind: 'audience', selected: category, select: (slug: string | null) => { setCategory(slug); setGlasses(null); }, all: t('home.allCategories') },
                   { kind: 'type', selected: glasses, select: setGlasses, all: t('store.allTypes') },
                 ].map(({ kind, selected, select, all }, row) => {
-                  const list = state.home.categories.filter((c) => (c.kind === 'type') === (kind === 'type'));
+                  const list = state.home.categories.filter((c) => c.kind === kind);
                   if (kind === 'type' && (category === null || list.length === 0)) return null;
                   return (
                     <ScrollView key={kind} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -217,6 +192,29 @@ export default function HomeScreen() {
                   columns={COLUMNS[breakpoint]}
                   delay={category === null ? dataBase + 300 : 0}
                 />
+
+                <FadeInUp delay={dataBase} style={styles.section}>
+                  <Text style={styles.sectionTitle}>{t('home.brands')}</Text>
+                  <ViewAllLink label={t('common.viewAll')} />
+                </FadeInUp>
+                <View style={styles.brands}>
+                  {state.home.brands.map((b, i) => (
+                    <FadeInUp key={b.id} delay={dataBase + 60 + stagger(i)} style={styles.brand}>
+                      <PressableScale
+                        style={[styles.brandBox, desktop && styles.brandBoxDesktop]}
+                        onPress={() => router.navigate({ pathname: '/store', params: { brand: b.slug } })}
+                        accessibilityRole="button"
+                        accessibilityLabel={b.name}>
+                        {b.logo_url ? (
+                          <Image source={{ uri: b.logo_url }} style={styles.brandLogo} resizeMode="contain" accessibilityLabel={b.name} />
+                        ) : (
+                          <Text style={[styles.brandName, desktop && styles.brandNameDesktop]}>{b.name}</Text>
+                        )}
+                      </PressableScale>
+                      {b.tagline ? <Text style={styles.brandTagline}>{b.tagline}</Text> : null}
+                    </FadeInUp>
+                  ))}
+                </View>
               </>
             )}
           </View>
@@ -344,10 +342,8 @@ const styles = StyleSheet.create({
   quickCellDesktop: { flex: 0 },
   quickItem: { flex: 1, minHeight: 88, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 8, alignItems: 'center', gap: 6 },
   quickItemDesktop: { flex: 0, minHeight: 0, flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 20, gap: 12 },
-  shelves: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12, marginBottom: 16 },
-  shelfCell: { flexGrow: 1, flexBasis: 150, maxWidth: 320 },
-  shelf: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
-  shelfText: { flexShrink: 1, fontSize: 14, fontWeight: '600', color: colors.navy },
+  shelves: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 16, marginBottom: 8, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  shelfCell: { flex: 1 },
   quickText: { fontSize: 12, fontWeight: '500', color: colors.navy, textAlign: 'center' },
   status: { alignItems: 'center', paddingVertical: 24, gap: 12 },
   statusText: { fontSize: 14, color: colors.muted, textAlign: 'center' },

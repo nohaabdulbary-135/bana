@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -44,11 +44,21 @@ function resolve(variants: Variant[], picks: Picks) {
   return { rows, variant: left[0] };
 }
 
+/** What a phone's fixed bottom bar needs to buy what is chosen above it. */
+export type ShelfBar = { total: number; ready: boolean; add: () => void };
+
 /**
  * Buying a contact lens (power and boxes per eye, plus a prescription when it corrects sight) or an accessory
  * (just a quantity). `variants` are those of the color or option chosen above.
  */
-export default function ShelfBuy({ product, variants, currency, onAdded }: { product: ProductDetail; variants: Variant[]; currency: Currency; onAdded: () => void }) {
+export default function ShelfBuy({ product, variants, currency, onAdded, onBar }: {
+  product: ProductDetail;
+  variants: Variant[];
+  currency: Currency;
+  onAdded: () => void;
+  /** When given, the total and the add button are shown by the caller (a fixed bar) instead of here. */
+  onBar?: (bar: ShelfBar) => void;
+}) {
   const { t } = useTranslation();
   const { status } = useAuth();
   const desktop = useBreakpoint() === 'desktop';
@@ -103,6 +113,15 @@ export default function ShelfBuy({ product, variants, currency, onAdded }: { pro
     }
     onAdded();
   };
+
+  // The bar keeps one stable handler that always runs the latest `add`.
+  const addRef = useRef(add);
+  useEffect(() => {
+    addRef.current = add;
+  });
+  useEffect(() => {
+    onBar?.({ total, ready, add: () => addRef.current() });
+  }, [onBar, total, ready]);
 
   return (
     <View style={styles.wrap}>
@@ -178,13 +197,13 @@ export default function ShelfBuy({ product, variants, currency, onAdded }: { pro
         </FadeInUp>
       )}
 
-      {total > 0 ? (
+      {!onBar && total > 0 ? (
         <View style={styles.qtyRow}>
           <Text style={styles.label}>{t('shelf.total')}</Text>
           <Text style={styles.total}>{formatPrice(total, currency)}</Text>
         </View>
       ) : null}
-      <Button label={t('shelf.addToCart')} onPress={add} disabled={!ready} style={desktop && styles.capped} />
+      {onBar ? null : <Button label={t('shelf.addToCart')} onPress={add} disabled={!ready} style={desktop && styles.capped} />}
 
       {product.kind === 'contact' && (
         <>

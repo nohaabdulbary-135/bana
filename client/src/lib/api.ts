@@ -6,7 +6,7 @@ export type Currency = { code: string; decimals: number };
 export type Brand = { id: number; name: string; slug: string; tagline: string | null; logo_url: string | null };
 /** `icon` is a key of the app's own category icons, picked in the admin panel (null = default). */
 /** `kind`: the audience (men, women…) is picked first, the glasses type (optical, sun…) after it. */
-export type Category = { id: number; name: string; slug: string; icon: string | null; kind: 'audience' | 'type' };
+export type Category = { id: number; name: string; slug: string; icon: string | null; kind: 'audience' | 'type' | 'contact' | 'accessory' };
 /** The shelf a product sits on. */
 export type ProductKind = 'frame' | 'contact' | 'accessory';
 export type Variant = {
