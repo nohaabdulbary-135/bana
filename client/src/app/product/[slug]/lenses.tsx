@@ -372,6 +372,11 @@ export default function LensesScreen() {
             </View>
           )}
           {ready?.lens_price === null && manualRx ? <Text style={styles.warn}>{t('lenses.outOfRange')}</Text> : null}
+          {uploading ? (
+            <View style={styles.uploading}>
+              <GlassesLoader size={72} accessibilityLabel={t('animations.loading')} />
+            </View>
+          ) : null}
           {uploadFailed ? <Text style={styles.warn}>{t('lenses.uploadError')}</Text> : null}
           <Text style={styles.privacy}>{type?.requires_prescription && rxMode === 'manual' ? t('lenses.rxPrivacy') : ''}</Text>
         </StepHeader>
@@ -727,6 +732,7 @@ function SummaryCard({
 }
 
 const styles = StyleSheet.create({
+  uploading: { alignItems: 'center' },
   attachRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   attach: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.teal },
   attachThumb: { width: 44, height: 44, borderRadius: 10 },
