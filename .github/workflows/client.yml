@@ -38,7 +38,7 @@ jobs:
       cancel-in-progress: false
     env:
       TARGET: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
-      EXPO_PUBLIC_API_URL: ${{ github.ref_name == 'main' && 'https://bana-api.quansoft.org' || 'https://bana-api-staging.quansoft.org' }}
+      EXPO_PUBLIC_API_URL: ${{ github.ref_name == 'main' && 'https://api.banaoptical.com' || 'https://api-staging.banaoptical.com' }}
     defaults:
       run:
         working-directory: client

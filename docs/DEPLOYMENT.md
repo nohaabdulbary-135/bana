@@ -101,7 +101,7 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 |---|---|---|
 | مجلد الخلفية | `/var/www/bana-staging/api` | `/var/www/bana-production/api` |
 | مجلد الويب | `/var/www/bana-staging/web` | `/var/www/bana-production/web` |
-| عنوان الـ API | `https://bana-api-staging.quansoft.org` | `https://bana-api.quansoft.org` |
+| عنوان الـ API | `https://api-staging.banaoptical.com` | `https://api.banaoptical.com` |
 
 **أسرار التطبيق لا توضع في GitHub:** قاعدة البيانات، توكن واتساب، مفاتيح S3، `APP_KEY`. كلها في `shared/.env` على كل سيرفر، ويديرها شخص مخوّل مباشرة على السيرفر.
 
@@ -122,6 +122,17 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 |---|---|---|---|---|
 | staging | `bana-api-staging.quansoft.org` | `bana-staging.quansoft.org` | `127.0.0.1:8090` | `/etc/nginx/conf.d/bana-staging.conf` |
 | production | `bana-api.quansoft.org` | `bana.quansoft.org` | `127.0.0.1:8091` | `/etc/nginx/conf.d/bana-production.conf` |
+
+**النطاق الرسمي `banaoptical.com`** (2026-12-14): سجلات A تشير إلى نفس السيرفر، وتُضاف الأسماء في `server_name` بجانب نطاقات `quansoft.org` التي تبقى تعمل، مع شهادة certbot لها، وتغيير `APP_URL` في `shared/.env`.
+
+| البيئة | API | الويب |
+|---|---|---|
+| staging | `api-staging.banaoptical.com` | `staging.banaoptical.com` |
+| production | `api.banaoptical.com` | `banaoptical.com` و `www.banaoptical.com` |
+
+- [ ] سجلات DNS للأسماء الخمسة
+- [ ] Nginx + SSL + `APP_URL` على staging
+- [ ] Nginx + SSL + `APP_URL` على production
 
 **التقدم على السيرفر الحالي:**
 
