@@ -10,7 +10,7 @@ import { CheckIcon, KindIcon, LensTypeIcon, MinusIcon, PlusIcon, TrashIcon } fro
 import { FadeInUp, FocusFade, PressableScale, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { cart, lineUnitTotal, useCart, type CartLine } from '@/lib/cart';
+import { cart, lineUnitTotal, useCart, type CartLine, MAX_QUANTITY } from '@/lib/cart';
 import { formatPrice } from '@/lib/money';
 import { colors } from '@/theme/colors';
 
@@ -145,7 +145,7 @@ function CartRow({ line }: { line: CartLine }) {
             <PressableScale
               style={styles.qtyBtn}
               onPress={() => cart.setQuantity(line.id, line.quantity + 1)}
-              disabled={leaving || line.quantity >= 10}
+              disabled={leaving || line.quantity >= MAX_QUANTITY}
               accessibilityRole="button"
               accessibilityLabel={t('lenses.increase', { field: t('cart.quantity') })}>
               <PlusIcon size={16} />

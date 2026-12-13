@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CalendarIcon, ChevronForwardIcon, FrameIcon } from '@/components/icons';
+import { CalendarIcon, ChevronForwardIcon, KindIcon } from '@/components/icons';
 import { FadeInUp, FocusFade, PressableScale, Skeleton, stagger } from '@/components/motion';
 import { OrderStatusChip } from '@/components/OrderStatus';
 import ScreenHeader from '@/components/ScreenHeader';
@@ -97,7 +97,7 @@ function OrderCard({ order }: { order: Order }) {
       <View style={styles.thumbs}>
         {order.items.slice(0, MAX_THUMBS).map((item, i) => (
           <View key={i} style={styles.thumb} accessibilityLabel={item.product_name}>
-            <FrameIcon size={40} />
+            <KindIcon kind={item.kind ?? 'frame'} size={40} />
           </View>
         ))}
         {extra > 0 ? (

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -55,6 +55,15 @@ export default function StoreScreen() {
     if (params.kind && !params.category) setFilters((f) => ({ ...f, category: null, type: null, shape: null, brand: null, sale: params.sale === '1' }));
     if (params.category || params.brand || params.sale) setFilters((f) => ({ ...f, category: firstParam(params.category), type: firstParam(params.type), brand: firstParam(params.brand), sale: params.sale === '1' }));
   }
+
+  // Applied params are cleared, so tapping the same link from home again is seen as new.
+  useEffect(() => {
+    if (paramKey !== '||||') router.setParams({ category: undefined, type: undefined, brand: undefined, sale: undefined, kind: undefined });
+  }, [paramKey]);
+
+  // A link to a contact lens or accessory category (the home offer) names no section: take it from the category.
+  const linked = meta?.categories.find((c) => c.slug === filters.category)?.kind;
+  if ((linked === 'contact' || linked === 'accessory') && kind !== linked) setKind(linked);
 
   useEffect(() => {
     const timer = setTimeout(() => setQ(query.trim()), 350);

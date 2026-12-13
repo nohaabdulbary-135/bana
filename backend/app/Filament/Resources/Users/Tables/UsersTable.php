@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -23,8 +24,8 @@ class UsersTable
                 IconColumn::make('is_active')->label('مفعّل')->boolean(),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make()->hidden(fn (User $record): bool => $record->is(auth()->user())),
+                EditAction::make()->visible(fn (User $record): bool => UserResource::canEdit($record)),
+                DeleteAction::make()->hidden(fn (User $record): bool => $record->is(auth()->user()) || ! UserResource::canDelete($record)),
             ]);
     }
 }

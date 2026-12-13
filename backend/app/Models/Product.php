@@ -97,8 +97,13 @@ class Product extends Model
             'brand',
             'categories' => fn ($categories) => $categories->active(),
             'variants' => fn (HasMany $variants) => $variants->where('is_active', true)->withSum(
-                // Only branches holding more than the safety stock count, so the app never shows a color it cannot sell.
-                ['stocks as stock_total' => fn (Builder $stock) => $stock->where('quantity', '>', $safety)->whereHas('branch', fn (Builder $branch) => $branch->active())],
+                // Only branches with more than the safety stock left after open orders count, so the app never
+                // shows a color it cannot sell.
+                ['stocks as stock_total' => fn (Builder $stock) => $stock->whereRaw(
+                    'quantity - (select coalesce(sum(h.quantity), 0) from stock_holds h where h.product_variant_id = branch_stock.product_variant_id'
+                    .' and h.branch_id = branch_stock.branch_id and h.released_at is null) > ?',
+                    [$safety],
+                )->whereHas('branch', fn (Builder $branch) => $branch->active())],
                 'quantity',
             ),
         ]);

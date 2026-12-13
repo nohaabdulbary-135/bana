@@ -12,7 +12,7 @@ import Button from '@/components/Button';
 import ChatHelp from '@/components/ChatHelp';
 import Chip from '@/components/Chip';
 import { BackIcon, CameraIcon, CheckIcon, CloseIcon, FrameIcon, InfoIcon, LensTypeIcon, PencilIcon, PhoneIcon, SavedRxIcon } from '@/components/icons';
-import { FadeInUp, PressableScale, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
+import { FadeInUp, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import Stepper from '@/components/Stepper';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
@@ -120,7 +120,10 @@ export default function LensesScreen() {
       .catch(() => setQuote({ status: 'error' }));
   };
 
-  const goodbye = useCallback(() => router.navigate('/cart'), []);
+  const goodbye = useCallback(() => {
+    setAdded(false);
+    router.navigate('/cart');
+  }, []);
 
   if (!data) {
     return (
@@ -843,31 +846,42 @@ const styles = StyleSheet.create({
 function SavedPrescriptions({ selected, onSelect }: { selected: { id: number; label: string } | null; onSelect: (value: { id: number; label: string }) => void }) {
   const { t } = useTranslation();
   const { status } = useAuth();
+  const { slug } = useLocalSearchParams<{ slug: string }>();
   const [items, setItems] = useState<SavedPrescription[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
+  const load = useCallback(() => {
+    if (status !== 'signedIn') return;
+    setFailed(false);
+    void getPrescriptions().then(
+      (list) => setItems(list.filter((p) => p.status !== 'rejected')),
+      () => setFailed(true),
+    );
+  }, [status]);
   // Reload on return, so a photo uploaded from the add screen shows up here at once.
-  useFocusEffect(
-    useCallback(() => {
-      if (status !== 'signedIn') return;
-      void getPrescriptions().then(
-        (list) => setItems(list.filter((p) => p.status !== 'rejected')),
-        () => setItems([]),
-      );
-    }, [status]),
-  );
+  useFocusEffect(load);
 
   if (status !== 'signedIn') {
     return (
       <View style={{ gap: 10 }}>
         <Text style={styles.noteText}>{t('prescriptions.loginNeeded')}</Text>
-        <Button variant="secondary" label={t('checkout.login')} onPress={() => router.push('/account')} />
+        <Button variant="secondary" label={t('checkout.login')} onPress={() => router.push({ pathname: '/account', params: { next: `/product/${slug}/lenses`, back: '1' } })} />
       </View>
     );
   }
 
   return (
     <View style={{ gap: 10 }}>
-      {items === null ? <Text style={styles.noteText}>…</Text> : items.length === 0 ? <Text style={styles.noteText}>{t('prescriptions.none')}</Text> : null}
+      {failed ? (
+        <>
+          <Text style={styles.warn}>{t('common.loadError')}</Text>
+          <Button variant="secondary" label={t('common.retry')} onPress={load} />
+        </>
+      ) : items === null ? (
+        <Skeleton style={{ height: 44, borderRadius: 12 }} />
+      ) : items.length === 0 ? (
+        <Text style={styles.noteText}>{t('prescriptions.none')}</Text>
+      ) : null}
       {items?.map((p) => {
         const label = p.label || t('prescriptions.untitled', { id: p.id });
         return <Chip key={p.id} label={`${label} (${p.status_label})`} selected={selected?.id === p.id} onPress={() => onSelect({ id: p.id, label })} />;

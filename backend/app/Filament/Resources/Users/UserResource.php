@@ -12,6 +12,7 @@ use App\Models\User;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 class UserResource extends Resource
@@ -29,6 +30,23 @@ class UserResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = 'الإعدادات';
 
     protected static ?int $navigationSort = 3;
+
+    public static function canEdit(Model $record): bool
+    {
+        return parent::canEdit($record) && self::mayManage($record);
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return parent::canDelete($record) && self::mayManage($record);
+    }
+
+    /** A super admin's account (their password included) is only for another super admin to change. */
+    private static function mayManage(Model $record): bool
+    {
+        /** @var User $record */
+        return ! $record->role?->is_super || (bool) auth()->user()?->role?->is_super;
+    }
 
     public static function form(Schema $schema): Schema
     {

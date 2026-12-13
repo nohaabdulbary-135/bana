@@ -66,7 +66,7 @@ class OrderPlacer
             }
 
             return $order;
-        });
+        }, 3); // Retried if two orders deadlock on the same stock rows.
     }
 
     /**
@@ -127,7 +127,7 @@ class OrderPlacer
 
         foreach ($items as $index => $item) {
             $variant = $variants[$item['variant_id']];
-            abort_unless($variant->product?->is_active, 422, 'منتج غير متاح.');
+            abort_unless($variant->product?->is_active && $variant->product->brand?->is_active, 422, 'منتج غير متاح.');
 
             $line = [
                 'variant' => $variant,
@@ -202,13 +202,15 @@ class OrderPlacer
             throw ValidationException::withMessages(["items.{$index}.lens.addon_ids" => 'اختر إضافة واحدة فقط من كل مجموعة.']);
         }
 
-        $missing = LensAddon::active()->whereIn('group', LensAddon::REQUIRED_GROUPS)->pluck('group')->unique()->diff($addons->pluck('group'));
+        // «No prescription» keeps the frame's own lenses, so there is no lens origin to choose.
+        $required = $type->icon === 'none' && ! $type->requires_prescription ? [] : LensAddon::REQUIRED_GROUPS;
+        $missing = LensAddon::active()->whereIn('group', $required)->pluck('group')->unique()->diff($addons->pluck('group'));
         if ($missing->isNotEmpty()) {
             throw ValidationException::withMessages(["items.{$index}.lens.addon_ids" => 'اختر '.LensAddon::GROUPS[$missing->first()].'.']);
         }
 
         $rx = $lens['rx'] ?? null;
-        if ($type->requires_prescription && $rx === null) {
+        if ($type->requires_prescription && empty($rx['mode'])) {
             throw ValidationException::withMessages(["items.{$index}.lens.rx" => 'هذه العدسة تحتاج وصفة طبية أو متابعة من الفني.']);
         }
 

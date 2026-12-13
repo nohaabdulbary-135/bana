@@ -189,7 +189,8 @@ function Login({ desktop }: { desktop: boolean }) {
 function LoginForm({ intent, desktop, onSwitch, onBack }: { intent: AuthIntent; desktop: boolean; onSwitch: (intent: AuthIntent) => void; onBack: () => void }) {
   const { t } = useTranslation();
   const describe = useAuthError();
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  // `back` = the screen asking to sign in is still underneath: return to it with its choices intact.
+  const { next, back } = useLocalSearchParams<{ next?: string; back?: string }>();
   const [name, setName] = useState('');
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [phone, setPhone] = useState('');
@@ -229,8 +230,10 @@ function LoginForm({ intent, desktop, onSwitch, onBack }: { intent: AuthIntent; 
       const target = safeNext(next);
       if (target) {
         // Drop the param so a later sign-in on this tab doesn't jump again.
-        router.setParams({ next: undefined });
-        router.replace(target);
+        router.setParams({ next: undefined, back: undefined });
+        // Not router.back(): inside the tabs it goes to the home tab first.
+        if (back) router.dismissTo(target);
+        else router.replace(target);
       }
     } catch (e) {
       setError(describe(e, 'code'));

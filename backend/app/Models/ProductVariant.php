@@ -21,6 +21,23 @@ class ProductVariant extends Model
     // Accessories have no color; the column is required.
     protected $attributes = ['color_hex' => '#FFFFFF'];
 
+    /**
+     * A color or power that was ever ordered can't be deleted (orders point at it): it is switched off instead.
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (ProductVariant $variant): ?bool {
+            $ordered = OrderItem::query()->where('product_variant_id', $variant->getKey())->exists()
+                || StockHold::query()->where('product_variant_id', $variant->getKey())->exists();
+            if (! $ordered) {
+                return null;
+            }
+            $variant->update(['is_active' => false]);
+
+            return false;
+        });
+    }
+
     /** A lens that corrects sight (not a plain or colored one with no power): selling it needs a prescription. */
     public function isCorrective(): bool
     {

@@ -35,7 +35,8 @@ class AccountDeleter
             ];
 
             OrderItem::query()->whereIn('order_id', $customer->orders()->select('id'))->update(['prescription' => null]);
-            $customer->orders()->update(['address' => null]);
+            // Notes are the customer's own words.
+            $customer->orders()->update(['address' => null, 'notes' => null]);
 
             $customer->prescriptions()->delete();
             $customer->conversations()->delete();
