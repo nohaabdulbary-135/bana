@@ -32,10 +32,10 @@ class LensSeeder extends Seeder
             'rx' => true,
             'icon' => 'single',
             'prices' => [
-                [0, 2, 0, 2, 800000],
-                [2.25, 4, 0, 2, 1200000],
-                [4.25, 6, 0, 2, 1800000],
-                [0, 6, 2.25, 4, 1800000],
+                [0, 2, 0, 2, 8000],
+                [2.25, 4, 0, 2, 12000],
+                [4.25, 6, 0, 2, 18000],
+                [0, 6, 2.25, 4, 18000],
             ],
         ],
         'progressive' => [
@@ -44,9 +44,9 @@ class LensSeeder extends Seeder
             'rx' => true,
             'icon' => 'progressive',
             'prices' => [
-                [0, 3, 0, 2, 3500000],
-                [3.25, 6, 0, 4, 4500000],
-                [0, 3, 2.25, 4, 4500000],
+                [0, 3, 0, 2, 35000],
+                [3.25, 6, 0, 4, 45000],
+                [0, 3, 2.25, 4, 45000],
             ],
         ],
         'reading' => [
@@ -55,8 +55,8 @@ class LensSeeder extends Seeder
             'rx' => true,
             'icon' => 'reading',
             'prices' => [
-                [0, 3, 0, 1, 500000],
-                [3.25, 4, 0, 2, 700000],
+                [0, 3, 0, 1, 5000],
+                [3.25, 4, 0, 2, 7000],
             ],
         ],
         'blue-light' => [
@@ -64,7 +64,7 @@ class LensSeeder extends Seeder
             'description' => 'تقضي يومك أمام الجوال والكمبيوتر؟ هذه العدسة تريح عينيك من الضوء الأزرق.',
             'rx' => false,
             'icon' => 'blue',
-            'prices' => [[null, null, null, null, 600000]],
+            'prices' => [[null, null, null, null, 6000]],
         ],
     ];
 
@@ -72,23 +72,23 @@ class LensSeeder extends Seeder
      * @var array<string, array{name: string, description: string, group: string, price: int}>
      */
     private const ADDONS = [
-        'anti-reflective' => ['name' => 'طبقة مضادة للانعكاس', 'group' => 'coating', 'price' => 400000,
+        'anti-reflective' => ['name' => 'طبقة مضادة للانعكاس', 'group' => 'coating', 'price' => 4000,
             'description' => 'تخفف انعكاس الأضواء على العدسة لرؤية أوضح، خاصة في الليل.'],
-        'blue-filter' => ['name' => 'فلتر الضوء الأزرق', 'group' => 'coating', 'price' => 500000,
+        'blue-filter' => ['name' => 'فلتر الضوء الأزرق', 'group' => 'coating', 'price' => 5000,
             'description' => 'مناسب لعينيك إذا كنت تستخدم الشاشات كثيرًا.'],
-        'scratch-resistant' => ['name' => 'مقاومة للخدش', 'group' => 'coating', 'price' => 200000,
+        'scratch-resistant' => ['name' => 'مقاومة للخدش', 'group' => 'coating', 'price' => 2000,
             'description' => 'تحمي العدسة من الخدوش اليومية وتدوم معك أطول.'],
         'thickness-156' => ['name' => 'عادية 1.56', 'group' => 'thickness', 'price' => 0,
             'description' => 'السماكة العادية، مناسبة للمقاسات الخفيفة.'],
-        'thickness-161' => ['name' => 'رفيعة 1.61', 'group' => 'thickness', 'price' => 600000,
+        'thickness-161' => ['name' => 'رفيعة 1.61', 'group' => 'thickness', 'price' => 6000,
             'description' => 'أخف وأرفع، الأفضل للمقاسات المتوسطة.'],
-        'thickness-167' => ['name' => 'رفيعة جدًا 1.67', 'group' => 'thickness', 'price' => 1200000,
+        'thickness-167' => ['name' => 'رفيعة جدًا 1.67', 'group' => 'thickness', 'price' => 12000,
             'description' => 'إذا كان مقاسك عاليًا، تجعل العدسة رفيعة وبمظهر أجمل.'],
         'tint-none' => ['name' => 'بدون', 'group' => 'tint', 'price' => 0,
             'description' => 'عدسة شفافة عادية.'],
-        'photochromic' => ['name' => 'فوتوكروميك تتلوّن في الشمس', 'group' => 'tint', 'price' => 1500000,
+        'photochromic' => ['name' => 'فوتوكروميك تتلوّن في الشمس', 'group' => 'tint', 'price' => 15000,
             'description' => 'تصبح داكنة تلقائيًا في الشمس وتعود شفافة داخل المنزل.'],
-        'sun-tint' => ['name' => 'تظليل شمسي', 'group' => 'tint', 'price' => 800000,
+        'sun-tint' => ['name' => 'تظليل شمسي', 'group' => 'tint', 'price' => 8000,
             'description' => 'تظليل ثابت يحمي عينيك من أشعة الشمس القوية.'],
     ];
 
