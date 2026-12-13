@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Banner;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\LensAddon;
 use App\Models\Message;
 use App\Models\Order;
 use App\Models\OtpCode;
@@ -12,6 +14,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use Database\Seeders\CatalogSeeder;
+use Database\Seeders\ShowcaseSeeder;
 use Database\Seeders\StockSeeder;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -42,16 +45,22 @@ class WipeDemo extends Command
             return self::FAILURE;
         }
 
-        $products = Product::query()->whereIn('slug', CatalogSeeder::demoSlugs());
-        $branches = Branch::query()->whereIn('name', StockSeeder::demoBranchNames());
+        $products = Product::query()->whereIn('slug', [...CatalogSeeder::demoSlugs(), ...ShowcaseSeeder::PRODUCT_SLUGS]);
+        $branches = Branch::query()->whereIn('name', [...StockSeeder::demoBranchNames(), ...array_keys(ShowcaseSeeder::BRANCHES)]);
+        $addons = LensAddon::query()->whereIn('slug', ShowcaseSeeder::ADDON_SLUGS);
+        $staff = User::query()->whereIn('email', array_keys(ShowcaseSeeder::STAFF));
+        $banners = Banner::query()->where('title', ShowcaseSeeder::BANNER_TITLE);
 
         $this->table(['سيُحذف', 'العدد'], [
             ['الطلبات', Order::count()],
             ['العملاء (مع عناوينهم ووصفاتهم ومحادثاتهم ومفضلتهم)', Customer::count()],
-            ['الإطارات التجريبية', (clone $products)->count()],
+            ['المنتجات التجريبية', (clone $products)->count()],
             ['الفروع التجريبية', (clone $branches)->count()],
+            ['خيارات صناعة العدسة التجريبية', (clone $addons)->count()],
+            ['الأطباء والفنيون التجريبيون', (clone $staff)->count()],
+            ['العروض التجريبية', (clone $banners)->count()],
         ]);
-        $this->line('يبقى: حسابات الموظفين والأدوار والماركات والفئات والعدسات وطرق الدفع والعملات والعروض والصفحات والإعدادات وسجل التدقيق، وأي إطار أو فرع أضيف من اللوحة.');
+        $this->line('يبقى: حسابات الموظفين والأدوار والماركات والفئات والعدسات وطرق الدفع والعملات والعروض والصفحات والإعدادات وسجل التدقيق، وأي منتج أو فرع أضيف من اللوحة.');
 
         if (! $this->option('force') && text('اكتب «حذف» للتأكيد (لا يمكن التراجع)') !== 'حذف') {
             $this->warn('أُلغيت العملية، لم يُحذف شيء.');
@@ -65,7 +74,7 @@ class WipeDemo extends Command
         ];
         $demoImages = ProductVariant::query()->whereIn('product_id', (clone $products)->select('id'))->whereNotNull('image_path')->pluck('image_path')->unique();
 
-        DB::transaction(function () use ($products, $branches): void {
+        DB::transaction(function () use ($products, $branches, $addons, $staff, $banners): void {
             // Order lines and stock holds cascade with their order.
             Order::query()->delete();
 
@@ -78,6 +87,11 @@ class WipeDemo extends Command
 
             // Staff bell alerts point at the orders, chats and prescriptions just removed.
             DB::table('notifications')->where('notifiable_type', (new User)->getMorphClass())->delete();
+
+            $addons->delete();
+            $banners->delete();
+            // Before their branches.
+            $staff->delete();
 
             // Variants, their stock and category links cascade with the product.
             $products->delete();
