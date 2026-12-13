@@ -46,7 +46,7 @@ const toItem = (line: CartLine): OrderItemInput => ({
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; options: CheckoutOptions; addresses: Address[] };
 
 // Mirrors the server's limit on one order.
-const MAX_LINES = 20;
+const MAX_LINES = 100;
 
 export default function CheckoutScreen() {
   const { t } = useTranslation();

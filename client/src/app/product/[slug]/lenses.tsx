@@ -846,6 +846,7 @@ const styles = StyleSheet.create({
 function SavedPrescriptions({ selected, onSelect }: { selected: { id: number; label: string } | null; onSelect: (value: { id: number; label: string }) => void }) {
   const { t } = useTranslation();
   const { status } = useAuth();
+  const { slug } = useLocalSearchParams<{ slug: string }>();
   const [items, setItems] = useState<SavedPrescription[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -864,7 +865,7 @@ function SavedPrescriptions({ selected, onSelect }: { selected: { id: number; la
     return (
       <View style={{ gap: 10 }}>
         <Text style={styles.noteText}>{t('prescriptions.loginNeeded')}</Text>
-        <Button variant="secondary" label={t('checkout.login')} onPress={() => router.push('/account')} />
+        <Button variant="secondary" label={t('checkout.login')} onPress={() => router.push({ pathname: '/account', params: { next: `/product/${slug}/lenses`, back: '1' } })} />
       </View>
     );
   }

@@ -29,9 +29,10 @@ class PlaceOrderRequest extends FormRequest
             'branch_id' => ['required_if:fulfillment,pickup', 'nullable', 'integer', Rule::exists('branches', 'id')->where('is_active', true)->where('allows_pickup', true)],
             'payment_method' => ['required', 'string', Rule::exists('payment_methods', 'key')->where('is_active', true)],
             'notes' => ['nullable', 'string', 'max:500'],
-            'items' => ['required', 'array', 'min:1', 'max:20'],
+            // Customers order as much as the stock covers; these caps only keep a request sane.
+            'items' => ['required', 'list', 'min:1', 'max:100'],
             'items.*.variant_id' => ['required', 'integer', Rule::exists('product_variants', 'id')->where('is_active', true)],
-            'items.*.quantity' => ['required', 'integer', 'between:1,10'],
+            'items.*.quantity' => ['required', 'integer', 'between:1,999'],
             // Contact lenses: which eye the box is for, and the prescription a corrective power needs.
             'items.*.eye' => ['nullable', Rule::in(['right', 'left'])],
             'items.*.prescription_id' => ['nullable', 'integer'],

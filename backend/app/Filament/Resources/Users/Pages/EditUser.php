@@ -14,7 +14,7 @@ class EditUser extends EditRecord
     {
         return [
             // Nobody deletes the account they are signed in with.
-            DeleteAction::make()->hidden(fn (): bool => $this->getRecord()->is(auth()->user())),
+            DeleteAction::make()->hidden(fn (): bool => $this->getRecord()->is(auth()->user()) || ! UserResource::canDelete($this->getRecord())),
         ];
     }
 }

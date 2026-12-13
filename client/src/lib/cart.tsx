@@ -73,11 +73,22 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
+// The server's cap per line; what can really be ordered is whatever the stock covers.
+export const MAX_QUANTITY = 999;
+const clamp = (quantity: number) => Math.min(Math.max(quantity, 1), MAX_QUANTITY);
+/** Two lines are one when everything chosen about them matches. */
+const sameChoice = (l: CartLine) => JSON.stringify([l.variant.id, l.eye ?? null, l.prescriptionId ?? null, l.lens, l.framePrice, l.lensPrice, l.addonsPrice, l.estimated]);
+
 export const cart = {
-  add: (line: Omit<CartLine, 'id' | 'quantity'>, quantity = 1) => emit([...lines, { ...line, id: `${Date.now()}-${lines.length}`, quantity }]),
+  add: (line: Omit<CartLine, 'id' | 'quantity'>, quantity = 1) => {
+    const id = `${Date.now()}-${lines.length}`;
+    const added: CartLine = { ...line, id, quantity };
+    const existing = lines.find((l) => sameChoice(l) === sameChoice(added));
+    emit(existing ? lines.map((l) => (l === existing ? { ...l, quantity: clamp(l.quantity + quantity) } : l)) : [...lines, added]);
+  },
   clear: () => emit([]),
   remove: (id: string) => emit(lines.filter((l) => l.id !== id)),
-  setQuantity: (id: string, quantity: number) => emit(lines.map((l) => (l.id === id ? { ...l, quantity: Math.min(Math.max(quantity, 1), 10) } : l))),
+  setQuantity: (id: string, quantity: number) => emit(lines.map((l) => (l.id === id ? { ...l, quantity: clamp(quantity) } : l))),
 };
 
 export function useCart(): CartLine[] {

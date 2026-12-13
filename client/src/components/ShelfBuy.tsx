@@ -14,7 +14,7 @@ import Text from '@/components/Text';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { getPrescriptions, type Currency, type Prescription, type ProductDetail, type Variant } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { cart } from '@/lib/cart';
+import { cart, MAX_QUANTITY } from '@/lib/cart';
 import { formatDate } from '@/lib/date';
 import { formatPrice } from '@/lib/money';
 import { colors } from '@/theme/colors';
@@ -144,7 +144,7 @@ export default function ShelfBuy({ product, variants, currency, onAdded, onBar }
           <View style={styles.qtyRow}>
             <Text style={styles.label}>{t(product.kind === 'contact' ? 'shelf.boxes' : 'cart.quantity')}</Text>
             <View style={styles.qty}>
-              <PressableScale style={styles.qtyBtn} disabled={boxes >= 10} onPress={() => update(eye, { boxes: boxes + 1 })} accessibilityRole="button" accessibilityLabel={t('lenses.increase', { field: t('cart.quantity') })}>
+              <PressableScale style={styles.qtyBtn} disabled={boxes >= MAX_QUANTITY} onPress={() => update(eye, { boxes: boxes + 1 })} accessibilityRole="button" accessibilityLabel={t('lenses.increase', { field: t('cart.quantity') })}>
                 <PlusIcon size={18} />
               </PressableScale>
               <Text style={styles.qtyValue}>{boxes}</Text>
@@ -163,7 +163,7 @@ export default function ShelfBuy({ product, variants, currency, onAdded, onBar }
           <Text style={styles.title}>{t('shelf.rxTitle')}</Text>
           <Text style={styles.hint}>{t(signedIn ? 'shelf.rxHint' : 'shelf.rxLogin')}</Text>
           {!signedIn ? (
-            <Button variant="secondary" label={t('shelf.login')} onPress={() => router.navigate('/account')} style={desktop && styles.capped} />
+            <Button variant="secondary" label={t('shelf.login')} onPress={() => router.push({ pathname: '/account', params: { next: `/product/${product.slug}`, back: '1' } })} style={desktop && styles.capped} />
           ) : (
             <>
               {failed ? (

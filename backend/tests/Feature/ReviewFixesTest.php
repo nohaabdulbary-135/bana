@@ -1,13 +1,18 @@
 <?php
 
+use App\Filament\Resources\Users\UserResource;
+use App\Filament\Support\CatalogSheetImporter;
 use App\Models\Branch;
 use App\Models\BranchStock;
 use App\Models\Customer;
 use App\Models\LensAddon;
 use App\Models\LensType;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Role;
 use App\Models\User;
+use App\Services\AccountDeleter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -80,4 +85,41 @@ it('keeps a branch that still has staff', function () {
     User::factory()->create(['branch_id' => $branch->id]);
 
     expect($branch->isInUse())->toBeTrue();
+});
+
+it('takes any quantity the stock covers', function () {
+    BranchStock::query()->update(['quantity' => 60]);
+
+    $this->postJson('/api/v1/orders', orderOf($this->branch, ['variant_id' => $this->variant->id, 'quantity' => 50]))->assertCreated();
+    $this->postJson('/api/v1/orders', orderOf($this->branch, ['variant_id' => $this->variant->id, 'quantity' => 11]))->assertUnprocessable();
+});
+
+it('clears order notes when the account is deleted', function () {
+    $this->postJson('/api/v1/orders', [...orderOf($this->branch, ['variant_id' => $this->variant->id, 'quantity' => 1]), 'notes' => 'اتصلوا بعد العصر'])->assertCreated();
+    Order::query()->update(['status' => 'completed']);
+
+    app(AccountDeleter::class)->delete($this->customer);
+
+    expect(Order::first()->notes)->toBeNull();
+});
+
+it('leaves super admin accounts to super admins', function () {
+    $super = User::factory()->create(['role_id' => Role::where('is_super', true)->value('id')]);
+    $manager = User::factory()->create(['role_id' => Role::create(['key' => 'hr', 'name' => 'موارد', 'permissions' => ['users.manage'], 'is_super' => false])->id]);
+
+    $this->actingAs($manager, 'web');
+    expect(UserResource::canEdit($super))->toBeFalse()->and(UserResource::canDelete($super))->toBeFalse()->and(UserResource::canEdit($manager))->toBeTrue();
+
+    $this->actingAs($super, 'web');
+    expect(UserResource::canEdit($super))->toBeTrue();
+});
+
+it('refuses a price with a decimal comma instead of reading it as a hundred times more', function () {
+    $amount = new ReflectionMethod(CatalogSheetImporter::class, 'amount');
+    $read = fn (string $text): ?float => $amount->invoke(app(CatalogSheetImporter::class), $text);
+
+    expect($read('12,50'))->toBeNull()
+        ->and($read('1,250'))->toBe(1250.0)
+        ->and($read('1,250.50'))->toBe(1250.5)
+        ->and($read('99'))->toBe(99.0);
 });
