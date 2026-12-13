@@ -85,6 +85,11 @@ export default function ProductCard({
           ) : (
             <KindIcon kind={product.kind} size={96} />
           )}
+          {product.in_stock === false ? (
+            <View style={styles.soldOut}>
+              <Text style={styles.soldOutText}>{t("stock.soldOut")}</Text>
+            </View>
+          ) : null}
         </View>
         {ribbon ? <CornerRibbon badge={ribbon} /> : null}
         <View style={styles.info}>
@@ -149,6 +154,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   image: { width: "86%", height: "76%" },
+  soldOut: {
+    position: "absolute",
+    bottom: 8,
+    alignSelf: "center",
+    backgroundColor: colors.navy,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  soldOutText: { fontSize: 11, fontWeight: "700", color: colors.background },
   fav: {
     position: "absolute",
     top: 8,

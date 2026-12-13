@@ -89,6 +89,9 @@ export default function ProductScreen() {
   const variant = product.variants.find((v) => v.id === variantId) ?? product.variants[0];
   const price = variant?.price ?? product.price;
   const frame = product.kind === 'frame';
+  // A color is sold out only when none of its variants (a lens has one per power) is in stock.
+  const soldOut = (color: string) => product.variants.filter((v) => v.color_name === color).every((v) => v.in_stock === false);
+  const unavailable = variant ? soldOut(variant.color_name) : false;
   // One swatch (or option chip) per color: a contact lens has many powers of each.
   const choices = product.variants.filter((v, i, all) => all.findIndex((x) => x.color_name === v.color_name) === i);
   const oldPrice = variant ? variant.compare_at_price : product.compare_at_price;
@@ -132,8 +135,8 @@ export default function ProductScreen() {
 
   const actions = (
     <View style={[styles.actions, desktop && styles.actionsDesktop]}>
-      <Button label={t('product.chooseLenses')} onPress={chooseLenses} style={styles.actionMain} />
-      <Button variant="secondary" label={t('product.frameOnly')} onPress={buyFrameOnly} disabled={adding || !variant} style={styles.actionMain} />
+      <Button label={t('product.chooseLenses')} onPress={chooseLenses} disabled={unavailable} style={styles.actionMain} />
+      <Button variant="secondary" label={t('product.frameOnly')} onPress={buyFrameOnly} disabled={adding || !variant || unavailable} style={styles.actionMain} />
     </View>
   );
 
@@ -159,11 +162,16 @@ export default function ProductScreen() {
                 {product.kind === 'accessory' ? (
                   <Chip label={v.color_name} selected={v.color_name === variant.color_name} onPress={() => setVariantId(v.id)} />
                 ) : (
-                  <Swatch variant={v} selected={v.color_name === variant.color_name} onPress={() => setVariantId(v.id)} />
+                  <Swatch variant={v} faded={soldOut(v.color_name)} selected={v.color_name === variant.color_name} onPress={() => setVariantId(v.id)} />
                 )}
               </FadeInUp>
             ))}
           </View>
+          {unavailable ? (
+            <FadeInUp style={styles.soldOut}>
+              <Text style={styles.soldOutText}>{t('stock.soldOutNote')}</Text>
+            </FadeInUp>
+          ) : null}
         </FadeInUp>
       ) : null}
 
@@ -315,7 +323,7 @@ function Gallery({ product, variant, desktop }: { product: ProductDetail; varian
   );
 }
 
-function Swatch({ variant, selected, onPress }: { variant: Variant; selected: boolean; onPress: () => void }) {
+function Swatch({ variant, faded, selected, onPress }: { variant: Variant; faded: boolean; selected: boolean; onPress: () => void }) {
   const { t } = useTranslation();
   const reduced = useReducedMotion();
   const on = useAnimValue(selected ? 1 : 0);
@@ -332,7 +340,7 @@ function Swatch({ variant, selected, onPress }: { variant: Variant; selected: bo
       accessibilityLabel={t('product.colorA11y', { name: variant.color_name })}
       style={styles.swatch}>
       <Animated.View style={[styles.swatchRing, { opacity: on, transform: [{ scale: on.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]} />
-      <View style={[styles.swatchDot, { backgroundColor: variant.color_hex }]} />
+      <View style={[styles.swatchDot, { backgroundColor: variant.color_hex }, faded && styles.swatchFaded]} />
     </PressableScale>
   );
 }
@@ -387,6 +395,9 @@ const styles = StyleSheet.create({
   swatch: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   swatchRing: { position: 'absolute', width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: colors.teal },
   swatchDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
+  swatchFaded: { opacity: 0.35 },
+  soldOut: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  soldOutText: { fontSize: 13, fontWeight: '600', color: colors.navy },
   specs: { flexDirection: 'row', gap: 24, flexWrap: 'wrap' },
   spec: { gap: 6, alignItems: 'flex-start' },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.navy },

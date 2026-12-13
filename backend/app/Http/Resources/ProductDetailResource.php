@@ -17,7 +17,7 @@ class ProductDetailResource extends ProductResource
     /** The product page offers every power. */
     protected function listedVariants(): Collection
     {
-        return $this->availableVariants();
+        return $this->variants;
     }
 
     /**

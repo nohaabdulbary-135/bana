@@ -74,7 +74,7 @@ export default function ShelfBuy({ product, variants, currency, onAdded }: { pro
   const needsRx = wanted.some((l) => l.variant && isCorrective(l.variant));
   const rx = saved?.find((p) => p.id === rxId);
   const total = wanted.reduce((sum, l) => sum + (l.variant?.price ?? 0) * l.boxes, 0);
-  const ready = wanted.length > 0 && wanted.every((l) => l.variant) && (!needsRx || Boolean(rx));
+  const ready = wanted.length > 0 && wanted.every((l) => l.variant?.in_stock) && (!needsRx || Boolean(rx));
 
   const add = () => {
     for (const { eye, variant, boxes } of wanted) {
@@ -103,7 +103,7 @@ export default function ShelfBuy({ product, variants, currency, onAdded }: { pro
   return (
     <View style={styles.wrap}>
       {perEye ? <Text style={styles.hint}>{t('shelf.perEyeHint')}</Text> : null}
-      {lines.map(({ eye, boxes, rows }, i) => (
+      {lines.map(({ eye, boxes, rows, variant }, i) => (
         <FadeInUp key={eye ?? 'one'} delay={i * 80} style={eye ? styles.card : styles.plain}>
           {eye ? <Text style={styles.title}>{t(eye === 'right' ? 'lenses.rightEye' : 'lenses.leftEye')}</Text> : null}
           {boxes > 0 &&
@@ -129,6 +129,7 @@ export default function ShelfBuy({ product, variants, currency, onAdded }: { pro
               </PressableScale>
             </View>
           </View>
+          {boxes > 0 && variant && !variant.in_stock && variants.some((v) => v.in_stock) ? <Text style={styles.warn}>{t('stock.soldOutNote')}</Text> : null}
         </FadeInUp>
       ))}
 
@@ -183,6 +184,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, color: colors.muted },
   rail: { gap: 8, paddingVertical: 2 },
   hint: { fontSize: 13, color: colors.muted, lineHeight: 22 },
+  warn: { fontSize: 13, color: colors.danger },
   qtyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   qty: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   qtyBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },

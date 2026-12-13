@@ -89,20 +89,12 @@ it('creates a contact lens with its powers from the dashboard', function () {
     expect($product->kind)->toBe('contact')->and($product->variants->sole()->sph)->toBe(-2.0);
 });
 
-it('offers only the lenses in stock, and shows them again once restocked', function () {
+it('keeps a sold-out lens listed and says it is out of stock', function () {
     $contact = Product::factory()->create(['kind' => 'contact']);
-    stocked($contact, ['color_name' => 'عسلي', 'sph' => -1, 'price' => 900]);
-    $soldOut = ProductVariant::factory()->create(['product_id' => $contact->id, 'color_name' => 'رمادي', 'sph' => -2, 'price' => 100]);
+    ProductVariant::factory()->create(['product_id' => $contact->id, 'color_name' => 'عسلي', 'sph' => -1]);
 
-    // The sold-out color and power are not offered, and do not set the price.
-    $this->getJson("/api/v1/products/{$contact->slug}")->assertJsonCount(1, 'data.variants')->assertJsonPath('data.price', 900);
-    $this->getJson('/api/v1/products?kind=contact')->assertJsonCount(1, 'data.0.variants');
+    $this->getJson('/api/v1/products?kind=contact')->assertJsonCount(1, 'data')->assertJsonPath('data.0.in_stock', false);
 
-    BranchStock::query()->update(['quantity' => 0]);
-    $this->getJson('/api/v1/products?kind=contact')->assertJsonCount(0, 'data');
-    $this->getJson("/api/v1/products/{$contact->slug}")->assertNotFound();
-    $this->getJson('/api/v1/home')->assertJsonPath('data.kinds', []);
-
-    BranchStock::factory()->create(['product_variant_id' => $soldOut->id, 'branch_id' => $this->branch->id, 'quantity' => 3]);
-    $this->getJson("/api/v1/products/{$contact->slug}")->assertJsonCount(1, 'data.variants')->assertJsonPath('data.variants.0.color_name', 'رمادي');
+    BranchStock::factory()->create(['product_variant_id' => $contact->variants()->value('id'), 'branch_id' => $this->branch->id, 'quantity' => 3]);
+    $this->getJson("/api/v1/products/{$contact->slug}")->assertJsonPath('data.in_stock', true)->assertJsonPath('data.variants.0.in_stock', true);
 });

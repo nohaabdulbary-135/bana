@@ -21,7 +21,7 @@ class ProductResource extends JsonResource
     public function toArray(Request $request): array
     {
         $variants = ProductVariantResource::collection($this->listedVariants())->resolve($request);
-        $cheapest = $this->availableVariants()->sortBy('price')->first();
+        $cheapest = $this->variants->sortBy('price')->first();
         $discountPercent = $this->discountPercent($cheapest?->price, $cheapest?->compare_at_price);
 
         return [
@@ -45,18 +45,10 @@ class ProductResource extends JsonResource
                 $this->is_new ? 'new' : null,
                 $this->is_bestseller ? 'bestseller' : null,
             ])),
+            // Sold out products stay listed; the app says they are coming back.
+            'in_stock' => $this->variants->contains(fn (ProductVariant $variant): bool => (int) $variant->stock_total > 0),
             'variants' => $variants,
         ];
-    }
-
-    /**
-     * Sold-out lenses and accessories are not offered; frames keep all their colors.
-     *
-     * @return Collection<int, ProductVariant>
-     */
-    protected function availableVariants(): Collection
-    {
-        return $this->kind === 'frame' ? $this->variants : $this->variants->filter(fn (ProductVariant $variant): bool => (int) $variant->stock_total > 0)->values();
     }
 
     /**
@@ -66,7 +58,7 @@ class ProductResource extends JsonResource
      */
     protected function listedVariants(): Collection
     {
-        return $this->kind === 'contact' ? $this->availableVariants()->unique('color_name')->values() : $this->availableVariants();
+        return $this->kind === 'contact' ? $this->variants->unique('color_name')->values() : $this->variants;
     }
 
     /**

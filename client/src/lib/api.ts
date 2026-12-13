@@ -37,6 +37,7 @@ export type Product = {
   compare_at_price: number | null;
   discount_percent: number | null;
   badges: Badge[];
+  in_stock: boolean;
   variants: Variant[];
 };
 /** Where a tap on the home offer leads; `null` target = display only. */

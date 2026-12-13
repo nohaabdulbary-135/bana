@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Closure;
 use Database\Factories\ProductFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -76,31 +75,13 @@ class Product extends Model
     }
 
     /**
-     * Narrows variants (or their stock sum) to what can be sold now: more than the safety stock in an active branch.
-     */
-    public static function sellableStock(): Closure
-    {
-        $safety = Setting::safetyStock();
-
-        return fn (Builder $stock) => $stock->where('quantity', '>', $safety)->whereHas('branch', fn (Builder $branch) => $branch->active());
-    }
-
-    /**
-     * Products the customer app may show: active, with an active brand and at least one active variant. Contact lenses
-     * and accessories must also have something in stock, so they disappear when sold out and return when restocked.
+     * Products the customer app may show: active, with an active brand and at least one active variant.
      *
      * @param  Builder<Product>  $query
      */
     public function scopeListable(Builder $query): void
     {
-        $sellable = self::sellableStock();
-
-        $query->active()->where(fn (Builder $shelf) => $shelf
-            ->where(fn (Builder $frame) => $frame->where('kind', 'frame')->whereHas('variants', fn (Builder $variant) => $variant->where('is_active', true)))
-            ->orWhere(fn (Builder $other) => $other->where('kind', '!=', 'frame')->whereHas(
-                'variants',
-                fn (Builder $variant) => $variant->where('is_active', true)->whereHas('stocks', $sellable),
-            )));
+        $query->active()->whereHas('variants', fn (Builder $variant) => $variant->where('is_active', true));
     }
 
     /**
@@ -110,12 +91,14 @@ class Product extends Model
      */
     public function scopeWithCardRelations(Builder $query): void
     {
+        $safety = Setting::safetyStock();
+
         $query->with([
             'brand',
             'categories' => fn ($categories) => $categories->active(),
             'variants' => fn (HasMany $variants) => $variants->where('is_active', true)->withSum(
                 // Only branches holding more than the safety stock count, so the app never shows a color it cannot sell.
-                ['stocks as stock_total' => self::sellableStock()],
+                ['stocks as stock_total' => fn (Builder $stock) => $stock->where('quantity', '>', $safety)->whereHas('branch', fn (Builder $branch) => $branch->active())],
                 'quantity',
             ),
         ]);
