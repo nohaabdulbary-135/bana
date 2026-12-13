@@ -117,3 +117,29 @@ it('replaces old dialect lens texts but keeps texts edited in the panel', functi
     expect($seeded->fresh()->description)->not->toContain('تشتي')
         ->and($edited->fresh()->description)->toBe('نص كتبه العميل');
 });
+
+it('prices a lens origin by lens type, falling back to its own price', function () {
+    $reading = LensType::factory()->create(['requires_prescription' => false]);
+    $other = LensType::factory()->create(['requires_prescription' => false]);
+
+    Livewire::actingAs(User::factory()->create(), 'web')->test(CreateLensAddon::class)
+        ->fillForm([
+            'name' => 'ألماني', 'slug' => 'german', 'group' => 'origin', 'price' => 100,
+            'typePrices' => [['lens_type_id' => $reading->id, 'price' => 250]],
+        ])
+        ->call('create')->assertHasNoFormErrors();
+    $origin = LensAddon::where('slug', 'german')->firstOrFail();
+
+    $this->getJson('/api/v1/lenses')->assertJsonPath("data.addons.0.type_prices.{$reading->id}", 25000);
+    $quote = fn (LensType $type) => $this->postJson('/api/v1/lenses/quote', ['lens_type_id' => $type->id, 'addon_ids' => [$origin->id]]);
+    $quote($reading)->assertJsonPath('data.addons_price', 25000);
+    $quote($other)->assertJsonPath('data.addons_price', 10000);
+
+    $branch = Branch::factory()->create();
+    $variant = ProductVariant::factory()->create();
+    BranchStock::factory()->create(['product_variant_id' => $variant->id, 'branch_id' => $branch->id, 'quantity' => 5]);
+    $this->actingAs($this->customer, 'customer')->postJson('/api/v1/orders', [
+        'fulfillment' => 'pickup', 'branch_id' => $branch->id, 'payment_method' => 'pay_at_branch',
+        'items' => [['variant_id' => $variant->id, 'quantity' => 1, 'lens' => ['type_id' => $reading->id, 'addon_ids' => [$origin->id]]]],
+    ])->assertCreated()->assertJsonPath('data.items.0.addons_price', 25000);
+});

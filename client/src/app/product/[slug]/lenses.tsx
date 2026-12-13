@@ -16,7 +16,7 @@ import { FadeInUp, PressableScale, stagger, useAnimValue, useReducedMotion } fro
 import Stepper from '@/components/Stepper';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { createPrescription, getLenses, getPrescriptions, getProduct, quoteLens, type Prescription as SavedPrescription, type LensAddon, type LensQuote, type Lenses, type LensType, type ProductDetail } from '@/lib/api';
+import { addonPrice, createPrescription, getLenses, getPrescriptions, getProduct, quoteLens, type Prescription as SavedPrescription, type LensAddon, type LensQuote, type Lenses, type LensType, type ProductDetail } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cart, type Prescription } from '@/lib/cart';
 import { estimateLensPrice } from '@/lib/lens';
@@ -154,7 +154,7 @@ export default function LensesScreen() {
   const outOfRange = Boolean(manualRx && type && estimate === null);
   const ready = quote.status === 'ready' ? quote.quote : null;
   const lensPrice = ready ? (ready.lens_price ?? ready.price_from) : (estimate ?? type?.price_from ?? 0);
-  const addonsPrice = ready ? ready.addons_price : selectedAddons.reduce((s, a) => s + a.price, 0);
+  const addonsPrice = ready ? ready.addons_price : selectedAddons.reduce((s, a) => s + addonPrice(a, type?.id), 0);
   const isFrom = type?.requires_prescription ? (ready ? ready.lens_price === null : rxMode === 'later' || rxMode === 'saved' || outOfRange) : false;
   const total = framePrice + (type ? lensPrice : 0) + addonsPrice;
 
@@ -273,7 +273,7 @@ export default function LensesScreen() {
                         <SelectCard compact selected={addonIds.includes(a.id)} onPress={() => toggleAddon(a)}>
                           <View style={styles.addonRow}>
                             <Text style={[styles.cardTitle, styles.flex]}>{a.name}</Text>
-                            <Text style={styles.cardPrice}>{a.price > 0 ? `+${price(a.price)}` : t('lenses.free')}</Text>
+                            <Text style={styles.cardPrice}>{addonPrice(a, type?.id) > 0 ? `+${price(addonPrice(a, type?.id))}` : t('lenses.free')}</Text>
                           </View>
                           {a.description ? <Text style={styles.cardText}>{a.description}</Text> : null}
                         </SelectCard>
@@ -343,7 +343,7 @@ export default function LensesScreen() {
                       <SelectCard compact selected={addonIds.includes(a.id)} onPress={() => toggleAddon(a)} multiple={g.multiple}>
                         <View style={styles.addonRow}>
                           <Text style={[styles.cardTitle, styles.flex]}>{a.name}</Text>
-                          <Text style={styles.cardPrice}>{a.price > 0 ? `+${price(a.price)}` : t('lenses.free')}</Text>
+                          <Text style={styles.cardPrice}>{addonPrice(a, type?.id) > 0 ? `+${price(addonPrice(a, type?.id))}` : t('lenses.free')}</Text>
                         </View>
                         {a.description ? <Text style={styles.cardText}>{a.description}</Text> : null}
                       </SelectCard>

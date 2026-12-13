@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A lens choice (origin of manufacture, coating, thickness, tint) added on top of the lens type price.
@@ -42,6 +43,32 @@ class LensAddon extends Model
      * @var list<string>
      */
     public const REQUIRED_GROUPS = ['origin'];
+
+    /** The group whose price can differ per lens type. */
+    public const PER_TYPE_GROUP = 'origin';
+
+    /**
+     * @return HasMany<LensAddonTypePrice, $this>
+     */
+    public function typePrices(): HasMany
+    {
+        return $this->hasMany(LensAddonTypePrice::class);
+    }
+
+    /**
+     * Prices that replace `price` on particular lens types, keyed by lens type id.
+     *
+     * @return array<int, int>
+     */
+    public function pricesByType(): array
+    {
+        return $this->group === self::PER_TYPE_GROUP ? $this->typePrices->pluck('price', 'lens_type_id')->all() : [];
+    }
+
+    public function priceFor(int $lensTypeId): int
+    {
+        return $this->pricesByType()[$lensTypeId] ?? $this->price;
+    }
 
     /**
      * @param  Builder<LensAddon>  $query

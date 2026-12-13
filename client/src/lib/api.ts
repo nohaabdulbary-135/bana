@@ -63,11 +63,13 @@ export type LensType = {
   price_from: number;
   prices: LensPrice[];
 };
-export type LensAddon = { id: number; name: string; slug: string; description: string | null; group: string; price: number };
+export type LensAddon = { id: number; name: string; slug: string; description: string | null; group: string; price: number; type_prices: Record<string, number> };
 export type LensGroup = { key: string; label: string; multiple: boolean; required: boolean };
 export type Lenses = { currency: Currency; types: LensType[]; addons: LensAddon[]; groups: LensGroup[] };
 export type EyePower = { sph: number; cyl: number };
 /** `total` = lens + add-ons (no frame); lens_price and total are null when the power is outside every band or no prescription was sent. */
+/** `type_prices` replaces `price` on particular lens types (keyed by type id). */
+export const addonPrice = (addon: LensAddon, typeId: number | undefined) => (typeId === undefined ? undefined : addon.type_prices[typeId]) ?? addon.price;
 export type LensQuote = { lens_price: number | null; addons_price: number; total: number | null; price_from: number };
 
 export type Customer = { id: number; phone: string; name: string | null };
