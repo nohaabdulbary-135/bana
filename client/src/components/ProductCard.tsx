@@ -93,7 +93,7 @@ export default function ProductCard({
         </View>
         {ribbon ? <CornerRibbon badge={ribbon} /> : null}
         <View style={styles.info}>
-          <Text style={styles.brand}>{product.brand.name}</Text>
+          {product.kind === 'frame' ? <Text style={styles.brand}>{product.brand.name}</Text> : null}
           <Text style={styles.name} numberOfLines={1}>
             {product.name}
           </Text>

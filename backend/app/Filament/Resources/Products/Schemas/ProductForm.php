@@ -15,6 +15,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProductForm
 {
@@ -70,7 +71,10 @@ class ProductForm
                             ->required(),
                         Select::make('categories')
                             ->label('الفئات')
-                            ->relationship('categories', 'name')
+                            // Frames take the frame categories; contact lenses and accessories take their own types.
+                            ->relationship('categories', 'name', fn (Builder $query, Get $get): Builder => $query->whereIn(
+                                'kind', $get('kind') === 'frame' ? ['audience', 'type'] : [$get('kind')],
+                            ))
                             ->multiple()
                             ->preload(),
                         Select::make('shape')

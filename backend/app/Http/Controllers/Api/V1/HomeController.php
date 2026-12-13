@@ -41,7 +41,15 @@ class HomeController extends Controller
             'brands' => BrandResource::collection(Brand::active()->orderBy('sort_order')->get())->resolve($request),
             // Only categories that currently have something to show.
             'categories' => CategoryResource::collection(
-                Category::active()->whereHas('products', $activeProducts)->orderBy('sort_order')->get()
+                Category::active()
+                    ->where(fn (Builder $query) => $query
+                        ->whereHas('products', $activeProducts)
+                        // Lens and accessory types live on their own shelves.
+                        ->orWhere(fn (Builder $shelf) => $shelf
+                            ->whereIn('kind', ['contact', 'accessory'])
+                            ->whereHas('products', fn (Builder $products) => $products->listable())))
+                    ->orderBy('sort_order')
+                    ->get()
             )->resolve($request),
             // Other shelves the app may offer (contact lenses, accessories): only those with something to sell.
             'kinds' => Product::query()->listable()->where('kind', '!=', 'frame')->distinct()->orderByDesc('kind')->pluck('kind'),

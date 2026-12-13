@@ -101,8 +101,43 @@ export const SunIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const LensClearIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={12} cy={12} r={8.5} />
+    <Path d="M8 10.5a4.800 4.800 0 0 1 3.500-3" stroke={teal} strokeWidth={2} />
+  </Icon>
+);
+
+export const LensColorIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={12} cy={12} r={8.5} />
+    <Circle cx={12} cy={12} r={4.5} stroke={teal} strokeWidth={2.6} />
+    <Circle cx={12} cy={12} r={1.6} />
+  </Icon>
+);
+
+export const LensCosmeticIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M2.500 13c2.500-4 5.700-6 9.500-6s7 2 9.500 6c-2.500 4-5.700 6-9.500 6s-7-2-9.500-6z" />
+    <Circle cx={12} cy={13} r={3} fill={teal} stroke="none" />
+    <Path d="M12 3v1.500M6 4.500l.8 1.300M18 4.500l-.8 1.300" />
+  </Icon>
+);
+
+export const CaseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Circle cx={7} cy={13} r={4.5} />
+    <Circle cx={17} cy={13} r={4.5} />
+    <Path d="M11.500 13h1" />
+    <Path d="M5 13a2 2 0 0 1 2-2M15 13a2 2 0 0 1 2-2" stroke={teal} strokeWidth={2} />
+  </Icon>
+);
+
 /** Keys match backend Category::ICONS (picked per category in the admin panel); 'all' is the app's own chip. */
-const categoryIcons: Record<string, (p: IconProps) => ReactNode> = { all: AllCategoriesIcon, men: MenIcon, women: WomenIcon, kids: KidsIcon, optical: OpticalIcon, sun: SunIcon };
+const categoryIcons: Record<string, (p: IconProps) => ReactNode> = {
+  all: AllCategoriesIcon, men: MenIcon, women: WomenIcon, kids: KidsIcon, optical: OpticalIcon, sun: SunIcon,
+  'lens-clear': LensClearIcon, 'lens-color': LensColorIcon, 'lens-cosmetic': LensCosmeticIcon, solution: BottleIcon, case: CaseIcon,
+};
 
 /** Category icon by key; no icon or an unknown key falls back to glasses. */
 export const CategoryIcon = ({ icon, ...p }: IconProps & { icon: string | null }) => (categoryIcons[icon ?? ''] ?? OpticalIcon)(p);

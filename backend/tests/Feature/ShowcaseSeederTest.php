@@ -57,3 +57,19 @@ it('brings old demo prices down to sensible ones on staging only', function () {
     expect($variant->refresh()->only('price', 'compare_at_price'))->toBe(['price' => 18500, 'compare_at_price' => 23000])
         ->and($edited->refresh()->price)->toBe(45000);
 });
+
+it('files the samples under lens and accessory types, with something on sale in each section', function () {
+    Storage::fake('public');
+    $this->seed([CatalogSeeder::class, LensSeeder::class, ShowcaseSeeder::class]);
+
+    foreach (['contact' => 'lens-cosmetic', 'accessory' => 'solutions'] as $kind => $category) {
+        $this->getJson("/api/v1/products?kind={$kind}&category={$category}")->assertOk()->assertJsonCount(1, 'data');
+        expect($this->getJson("/api/v1/products?kind={$kind}&on_sale=1")->json('data'))->not->toBeEmpty();
+    }
+
+    $this->getJson('/api/v1/products?kind=accessory&on_sale=1')->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', 'demo-solution');
+    $this->getJson('/api/v1/products?kind=accessory&on_sale=1')->assertJsonPath('data.0.discount_percent', 20)->assertJsonPath('data.0.compare_at_price', null);
+
+    expect(collect($this->getJson('/api/v1/home')->json('data.categories'))->pluck('slug'))
+        ->toContain('lens-medical-clear', 'lens-medical-color', 'lens-cosmetic', 'solutions', 'lens-cases');
+});

@@ -11,6 +11,7 @@ import Chip from '@/components/Chip';
 import { CategoryIcon, CloseIcon, SearchIcon, ShapeIcon, SortIcon, KindIcon } from '@/components/icons';
 import { FadeInUp, FocusFade, PressableScale, Skeleton, stagger } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
+import ShelfTile from '@/components/ShelfTile';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { FRAME_SHAPES, getCatalogMeta, getProducts, type Home, type ProductKind, type Product, type ProductSort } from '@/lib/api';
@@ -51,7 +52,7 @@ export default function StoreScreen() {
     setSeenParams(paramKey);
     // A link from home names its shelf; a category, brand or offer link without one means frames.
     if (params.kind || params.category || params.brand || params.sale) setKind(toKind(params.kind));
-    if (params.kind && !params.category) setFilters((f) => ({ ...f, category: null, type: null, shape: null }));
+    if (params.kind && !params.category) setFilters((f) => ({ ...f, category: null, type: null, shape: null, brand: null, sale: params.sale === '1' }));
     if (params.category || params.brand || params.sale) setFilters((f) => ({ ...f, category: firstParam(params.category), type: firstParam(params.type), brand: firstParam(params.brand), sale: params.sale === '1' }));
   }
 
@@ -129,11 +130,12 @@ export default function StoreScreen() {
           icon={(color) => <KindIcon kind={k} size={18} color={color} />}
           onPress={() => {
             setKind(k);
-            set({ category: null, type: null, shape: null });
+            set({ category: null, type: null, shape: null, brand: null });
           }}
         />
       ))
     : [];
+  const frameShelf = kind === 'frame';
   const saleChip = <Chip key="sale" label={t('store.onSale')} selected={filters.sale} onPress={() => set({ sale: !filters.sale })} />;
   // Two levels: the audience first, then the glasses type. A link may arrive with a type as `category`.
   const isType = (slug: string | null) => !!meta?.categories.some((c) => c.slug === slug && c.kind === 'type');
@@ -143,7 +145,7 @@ export default function StoreScreen() {
     <Chip key={slug ?? 'all'} label={name} selected={selected} onPress={onPress} icon={(color) => <CategoryIcon icon={icon} size={18} color={color} />} />
   );
   const categoryOnly = meta
-    ? [{ slug: null, name: t('home.allCategories'), icon: 'all' }, ...meta.categories.filter((c) => c.kind !== 'type')].map((c) =>
+    ? [{ slug: null, name: t('home.allCategories'), icon: 'all' }, ...meta.categories.filter((c) => c.kind === 'audience')].map((c) =>
         chip(c.slug, c.name, c.icon, audience === c.slug, () => set({ category: c.slug, type: null })),
       )
     : [];
@@ -156,6 +158,17 @@ export default function StoreScreen() {
       : [];
   // The discount chip leads the row so an offer from home lands on a visibly selected filter.
   const categoryChips = meta ? [saleChip, ...(kind === 'frame' ? categoryOnly : [])] : [];
+  // Contact lenses and accessories are browsed by type, as large tiles; glasses brands don't apply to them.
+  const shelfTypes = frameShelf || !meta ? [] : meta.categories.filter((c) => c.kind === kind);
+  const tiles = shelfTypes.length ? (
+    <View style={[styles.tiles, desktop && styles.tilesDesktop]}>
+      {[{ slug: null, name: t('store.allOfShelf'), icon: 'all' }, ...shelfTypes].map((c, i) => (
+        <FadeInUp key={`${kind}-${c.slug ?? 'all'}`} delay={stagger(i, 60)} fromScale={0.9} style={[styles.tile, desktop && styles.tileDesktop]}>
+          <ShelfTile icon={<CategoryIcon icon={c.icon} size={30} />} label={c.name} selected={filters.category === c.slug} onPress={() => set({ category: c.slug })} />
+        </FadeInUp>
+      ))}
+    </View>
+  ) : null;
   const brandChips = meta
     ? [{ slug: null, name: t('store.allBrands') }, ...meta.brands].map((b) => (
         <Chip key={b.slug ?? 'all'} label={b.name} selected={filters.brand === b.slug} onPress={() => set({ brand: b.slug })} />
@@ -177,11 +190,11 @@ export default function StoreScreen() {
       <TextInput
         value={query}
         onChangeText={setQuery}
-        placeholder={t('store.searchPlaceholder')}
+        placeholder={t(kind === 'frame' ? 'store.searchPlaceholder' : 'store.searchProducts')}
         placeholderTextColor={colors.muted}
         style={styles.searchInput}
         returnKeyType="search"
-        accessibilityLabel={t('store.searchPlaceholder')}
+        accessibilityLabel={t(kind === 'frame' ? 'store.searchPlaceholder' : 'store.searchProducts')}
       />
       {query ? (
         <PressableScale onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel={t('store.clearSearch')} hitSlop={8}>
@@ -219,7 +232,7 @@ export default function StoreScreen() {
       {status === 'ready' && items.length === 0 && (
         <FadeInUp style={styles.status} fromScale={0.95}>
           <BlinkEmpty size={160} />
-          <Text style={styles.statusTitle}>{t('store.empty')}</Text>
+          <Text style={styles.statusTitle}>{t(kind === 'frame' ? 'store.empty' : 'store.emptyShelf')}</Text>
           <Text style={styles.statusText}>{t('store.emptyHint')}</Text>
           <Button variant="secondary" label={t('store.resetFilters')} onPress={reset} />
         </FadeInUp>
@@ -262,12 +275,13 @@ export default function StoreScreen() {
                 <FadeInUp axis="start" distance={24} delay={80} style={styles.sidebar}>
                   {search}
                   {shelfChips.length > 0 && <Section title={t('store.section')}>{shelfChips}</Section>}
-                  <Section title={t('store.categories')}>{categoryChips}</Section>
+                  <Section title={t(frameShelf ? 'store.categories' : 'store.offers')}>{categoryChips}</Section>
                   {kind === 'frame' && typeChips.length > 0 && <Section title={t('store.types')}>{typeChips}</Section>}
                   {kind === 'frame' && <Section title={t('store.shapes')}>{shapeChips}</Section>}
-                  <Section title={t('store.brands')}>{brandChips}</Section>
+                  {frameShelf && <Section title={t('store.brands')}>{brandChips}</Section>}
                 </FadeInUp>
                 <View style={styles.main}>
+                  {tiles}
                   {toolbar}
                   {results}
                 </View>
@@ -281,7 +295,8 @@ export default function StoreScreen() {
                 <ChipRow delay={120}>{categoryChips}</ChipRow>
                 {kind === 'frame' && typeChips.length > 0 && <ChipRow delay={0}>{typeChips}</ChipRow>}
                 {kind === 'frame' && <ChipRow delay={180}>{shapeChips}</ChipRow>}
-                <ChipRow delay={240}>{brandChips}</ChipRow>
+                {frameShelf && <ChipRow delay={240}>{brandChips}</ChipRow>}
+                {tiles}
                 {toolbar}
                 {results}
               </>
@@ -331,6 +346,11 @@ function GridSkeleton({ columns }: { columns: number }) {
 }
 
 const styles = StyleSheet.create({
+  // One row on phones (up to four), fixed-width tiles on desktop.
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4, marginBottom: 8 },
+  tilesDesktop: { marginTop: 0 },
+  tile: { flexGrow: 1, flexBasis: 72, flexDirection: 'row' },
+  tileDesktop: { flexGrow: 0, flexBasis: 150 },
   safe: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12 },
   contentWide: { paddingHorizontal: 24, paddingTop: 24 },

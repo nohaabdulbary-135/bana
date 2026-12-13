@@ -26,6 +26,8 @@ class Category extends Model
     public const KINDS = [
         'audience' => 'لمن النظارة (تظهر أولًا)',
         'type' => 'نوع النظارة (تظهر بعدها)',
+        'contact' => 'نوع العدسات اللاصقة',
+        'accessory' => 'نوع المحاليل والملحقات',
     ];
 
     /**
@@ -47,6 +49,11 @@ class Category extends Model
         'kids' => 'أطفال',
         'optical' => 'نظارة طبية',
         'sun' => 'نظارة شمسية',
+        'lens-clear' => 'عدسة طبية شفافة',
+        'lens-color' => 'عدسة طبية ملونة',
+        'lens-cosmetic' => 'عدسة تجميلية',
+        'solution' => 'محلول',
+        'case' => 'علبة وملحقات',
     ];
 
     /**
