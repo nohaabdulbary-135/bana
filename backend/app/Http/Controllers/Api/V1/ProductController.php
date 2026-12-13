@@ -53,7 +53,8 @@ class ProductController extends Controller
 
         match ($request->validated('sort') ?? 'new') {
             'price_asc', 'price_desc' => $query
-                ->withMin(['variants as min_price' => fn (Builder $variant) => $variant->where('is_active', true)], 'price')
+                ->withMin(['variants as min_price' => fn (Builder $variant) => $variant->where('is_active', true)
+                    ->when(($request->validated('kind') ?? 'frame') !== 'frame', fn (Builder $query) => $query->whereHas('stocks', Product::sellableStock()))], 'price')
                 ->orderBy('min_price', $request->validated('sort') === 'price_asc' ? 'asc' : 'desc'),
             default => $query->latest(),
         };

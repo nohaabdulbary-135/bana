@@ -21,7 +21,7 @@ class ProductResource extends JsonResource
     public function toArray(Request $request): array
     {
         $variants = ProductVariantResource::collection($this->listedVariants())->resolve($request);
-        $cheapest = $this->variants->sortBy('price')->first();
+        $cheapest = $this->availableVariants()->sortBy('price')->first();
         $discountPercent = $this->discountPercent($cheapest?->price, $cheapest?->compare_at_price);
 
         return [
@@ -50,13 +50,23 @@ class ProductResource extends JsonResource
     }
 
     /**
+     * Sold-out lenses and accessories are not offered; frames keep all their colors.
+     *
+     * @return Collection<int, ProductVariant>
+     */
+    protected function availableVariants(): Collection
+    {
+        return $this->kind === 'frame' ? $this->variants : $this->variants->filter(fn (ProductVariant $variant): bool => (int) $variant->stock_total > 0)->values();
+    }
+
+    /**
      * A card only needs one variant per color: a contact lens may have a hundred powers of each.
      *
      * @return Collection<int, ProductVariant>
      */
     protected function listedVariants(): Collection
     {
-        return $this->kind === 'contact' ? $this->variants->unique('color_name')->values() : $this->variants;
+        return $this->kind === 'contact' ? $this->availableVariants()->unique('color_name')->values() : $this->availableVariants();
     }
 
     /**
