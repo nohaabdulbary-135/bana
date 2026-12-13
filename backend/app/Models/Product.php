@@ -12,16 +12,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A frame model; colors/SKUs live in its variants.
+ * A frame model, contact lens or accessory (`kind`); colors, powers and SKUs live in its variants.
  */
 #[Fillable([
-    'brand_id', 'name', 'slug', 'description', 'shape', 'material',
+    'kind', 'wear_period', 'lens_design', 'pack_size', 'brand_id', 'name', 'slug', 'description', 'shape', 'material',
     'lens_width', 'bridge_width', 'temple_length', 'is_new', 'is_bestseller', 'is_active',
 ])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
     use HasFactory;
+
+    public const KINDS = ['frame' => 'إطار', 'contact' => 'عدسة لاصقة', 'accessory' => 'محلول أو ملحق'];
+
+    public const WEAR_PERIODS = ['daily' => 'يومية', 'biweekly' => 'أسبوعان', 'monthly' => 'شهرية', 'quarterly' => 'ثلاثة أشهر', 'yearly' => 'سنوية'];
+
+    public const LENS_DESIGNS = ['sphere' => 'قصر وطول النظر (أو ملونة)', 'toric' => 'انحراف (Toric)', 'multifocal' => 'متعددة البؤر'];
+
+    protected $attributes = ['kind' => 'frame'];
 
     /**
      * @return BelongsTo<Brand, $this>
@@ -102,6 +110,7 @@ class Product extends Model
     protected function casts(): array
     {
         return [
+            'pack_size' => 'integer',
             'is_new' => 'boolean',
             'is_bestseller' => 'boolean',
             'is_active' => 'boolean',

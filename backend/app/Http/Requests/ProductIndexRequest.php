@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Filament\Resources\Products\Schemas\ProductForm;
+use App\Models\Product;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -29,6 +30,8 @@ class ProductIndexRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Which shelf: frames unless asked otherwise.
+            'kind' => ['nullable', Rule::in(array_keys(Product::KINDS))],
             'category' => ['nullable', 'string', 'max:255'],
             // A second category narrowing the first: the glasses type after the audience.
             'type' => ['nullable', 'string', 'max:255'],

@@ -26,6 +26,7 @@ class ProductController extends Controller
         $query = Product::query()
             ->listable()
             ->withCardRelations()
+            ->where('kind', $request->validated('kind') ?? 'frame')
             ->when($request->validated('category'), fn (Builder $query, string $slug) => $query->whereHas(
                 'categories',
                 fn (Builder $category) => $category->active()->where('slug', $slug),
@@ -73,7 +74,9 @@ class ProductController extends Controller
             ->listable()
             ->withCardRelations()
             ->whereKeyNot($product->id)
-            ->whereHas('categories', fn (Builder $category) => $category->active()->whereKey($product->categories->modelKeys()))
+            ->where('kind', $product->kind)
+            // Frames relate by category; lenses and accessories often have none.
+            ->when($product->kind === 'frame', fn (Builder $query) => $query->whereHas('categories', fn (Builder $category) => $category->active()->whereKey($product->categories->modelKeys())))
             ->latest()
             ->limit(self::RELATED_LIMIT)
             ->get();

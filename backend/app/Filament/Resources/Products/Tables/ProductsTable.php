@@ -36,6 +36,10 @@ class ProductsTable
                     ->description(fn (Product $record): string => ProductForm::SHAPES[$record->shape] ?? '')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('kind')
+                    ->label('النوع')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => Product::KINDS[$state] ?? $state),
                 TextColumn::make('brand.name')
                     ->label('الماركة')
                     ->sortable(),
@@ -47,13 +51,14 @@ class ProductsTable
                     ->state(fn (Product $record): ?int => $record->variants->min('price'))
                     ->formatStateUsing(fn (?int $state): string => $state === null ? '—' : number_format($state / $factor).' '.Currency::base()['code']),
                 TextColumn::make('variants_count')
-                    ->label('الألوان')
+                    ->label('الأصناف')
                     ->counts('variants'),
                 ToggleColumn::make('is_new')->label('جديد'),
                 ToggleColumn::make('is_bestseller')->label('عليه طلب'),
                 ToggleColumn::make('is_active')->label('مفعّل'),
             ])
             ->filters([
+                SelectFilter::make('kind')->label('النوع')->options(Product::KINDS),
                 SelectFilter::make('brand')->label('الماركة')->relationship('brand', 'name'),
                 SelectFilter::make('categories')->label('الفئة')->relationship('categories', 'name'),
                 TernaryFilter::make('is_active')->label('مفعّل'),

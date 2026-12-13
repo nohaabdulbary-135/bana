@@ -25,11 +25,12 @@ class HomeController extends Controller
 
     public function __invoke(Request $request): JsonResponse
     {
-        $activeProducts = fn (Builder $query) => $query->listable();
+        $activeProducts = fn (Builder $query) => $query->listable()->where('kind', 'frame');
 
         $newArrivals = Product::query()
             ->listable()
             ->withCardRelations()
+            ->where('kind', 'frame')
             ->latest()
             ->limit(self::NEW_ARRIVALS_LIMIT)
             ->get();
@@ -42,6 +43,8 @@ class HomeController extends Controller
             'categories' => CategoryResource::collection(
                 Category::active()->whereHas('products', $activeProducts)->orderBy('sort_order')->get()
             )->resolve($request),
+            // Other shelves the app may offer (contact lenses, accessories): only those with something to sell.
+            'kinds' => Product::query()->listable()->where('kind', '!=', 'frame')->distinct()->orderByDesc('kind')->pluck('kind'),
             'new_arrivals' => ProductResource::collection($newArrivals)->resolve($request),
         ]]);
     }

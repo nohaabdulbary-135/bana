@@ -26,6 +26,27 @@ export const ArrowForwardIcon = (p: IconProps) => (
   </Icon>
 );
 
+// ── Shelf icons ──────────────────────────────────────────────────────────────
+
+export const ContactLensIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M3 9c0 6 4 10 9 10s9-4 9-10c-2.500 1.6-5.500 2.400-9 2.400S5.500 10.600 3 9z" />
+    <Path d="M7.500 13.800c1 1.200 2.200 1.900 3.700 2.100" stroke={teal} strokeWidth={2} />
+  </Icon>
+);
+
+export const BottleIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M9.500 3h5v3h-5z" />
+    <Path d="M9.500 6C7.500 7.500 7 9 7 11v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-8c0-2-.5-3.500-2.500-5" />
+    <Path d="M12 11.500c-1.300 1.700-2 2.700-2 3.600a2 2 0 0 0 4 0c0-.9-.7-1.9-2-3.600z" fill={teal} stroke="none" />
+  </Icon>
+);
+
+/** The fallback picture and chip icon of a shelf. */
+export const KindIcon = ({ kind, ...p }: IconProps & { kind: 'frame' | 'contact' | 'accessory' }) =>
+  kind === 'contact' ? <ContactLensIcon {...p} /> : kind === 'accessory' ? <BottleIcon {...p} /> : <FrameIcon {...p} />;
+
 // ── Category icons (shopping chips) ──────────────────────────────────────────
 
 export const AllCategoriesIcon = (p: IconProps) => (

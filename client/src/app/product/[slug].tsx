@@ -10,9 +10,10 @@ import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import Chip from '@/components/Chip';
 import FrameSizeCard from '@/components/FrameSizeCard';
-import { CartIcon, FrameIcon, ShapeIcon } from '@/components/icons';
+import { CartIcon, KindIcon, ShapeIcon } from '@/components/icons';
 import { FadeInUp, Float, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
+import ShelfBuy from '@/components/ShelfBuy';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { ApiError, getCatalogMeta, getLenses, getProduct, quoteLens, type Currency, type ProductDetail, type Variant } from '@/lib/api';
@@ -87,6 +88,12 @@ export default function ProductScreen() {
   const { product, currency } = state;
   const variant = product.variants.find((v) => v.id === variantId) ?? product.variants[0];
   const price = variant?.price ?? product.price;
+  const frame = product.kind === 'frame';
+  // A color is sold out only when none of its variants (a lens has one per power) is in stock.
+  const soldOut = (color: string) => product.variants.filter((v) => v.color_name === color).every((v) => v.in_stock === false);
+  const unavailable = variant ? soldOut(variant.color_name) : false;
+  // One swatch (or option chip) per color: a contact lens has many powers of each.
+  const choices = product.variants.filter((v, i, all) => all.findIndex((x) => x.color_name === v.color_name) === i);
   const oldPrice = variant ? variant.compare_at_price : product.compare_at_price;
 
   const chooseLenses = () =>
@@ -128,8 +135,8 @@ export default function ProductScreen() {
 
   const actions = (
     <View style={[styles.actions, desktop && styles.actionsDesktop]}>
-      <Button label={t('product.chooseLenses')} onPress={chooseLenses} style={styles.actionMain} />
-      <Button variant="secondary" label={t('product.frameOnly')} onPress={buyFrameOnly} disabled={adding || !variant} style={styles.actionMain} />
+      <Button label={t('product.chooseLenses')} onPress={chooseLenses} disabled={unavailable} style={styles.actionMain} />
+      <Button variant="secondary" label={t('product.frameOnly')} onPress={buyFrameOnly} disabled={adding || !variant || unavailable} style={styles.actionMain} />
     </View>
   );
 
@@ -146,20 +153,47 @@ export default function ProductScreen() {
       </FadeInUp>
       <FadeInUp delay={180}>{priceBlock}</FadeInUp>
 
-      {product.variants.length > 0 && variant ? (
+      {choices.length > 0 && variant ? (
         <FadeInUp delay={220} style={styles.block}>
-          <Text style={styles.label}>{t('product.color', { name: variant.color_name })}</Text>
+          <Text style={styles.label}>{t(product.kind === 'accessory' ? 'shelf.option' : 'product.color', { name: variant.color_name })}</Text>
           <View style={styles.swatches}>
-            {product.variants.map((v, i) => (
+            {choices.map((v, i) => (
               <FadeInUp key={v.id} delay={260 + stagger(i, 50)} fromScale={0.5} distance={0}>
-                <Swatch variant={v} selected={v.id === variant.id} onPress={() => setVariantId(v.id)} />
+                {product.kind === 'accessory' ? (
+                  <Chip label={v.color_name} selected={v.color_name === variant.color_name} onPress={() => setVariantId(v.id)} />
+                ) : (
+                  <Swatch variant={v} faded={soldOut(v.color_name)} selected={v.color_name === variant.color_name} onPress={() => setVariantId(v.id)} />
+                )}
               </FadeInUp>
             ))}
           </View>
+          {unavailable ? (
+            <FadeInUp style={styles.soldOut}>
+              <Text style={styles.soldOutText}>{t('stock.soldOutNote')}</Text>
+            </FadeInUp>
+          ) : null}
         </FadeInUp>
       ) : null}
 
-      {desktop ? (
+      {!frame && variant ? (
+        <FadeInUp delay={260} style={styles.block}>
+          {product.wear_period || product.pack_size ? (
+            <View style={styles.badges}>
+              {product.wear_period ? <Chip label={t(`shelf.wear.${product.wear_period}`)} selected={false} /> : null}
+              {product.pack_size ? <Chip label={t('shelf.pack', { count: product.pack_size })} selected={false} /> : null}
+            </View>
+          ) : null}
+          <ShelfBuy
+            key={`${product.id}-${variant.color_name}`}
+            product={product}
+            variants={product.variants.filter((v) => v.color_name === variant.color_name)}
+            currency={currency}
+            onAdded={() => setAdded(true)}
+          />
+        </FadeInUp>
+      ) : null}
+
+      {desktop && frame ? (
         <FadeInUp delay={280} style={styles.panel}>
           {actions}
           {addError ? <Text style={styles.error}>{t('product.addError')}</Text> : null}
@@ -188,9 +222,11 @@ export default function ProductScreen() {
         </FadeInUp>
       )}
 
-      <FadeInUp delay={380}>
-        <FrameSizeCard size={product.size} />
-      </FadeInUp>
+      {frame && (
+        <FadeInUp delay={380}>
+          <FrameSizeCard size={product.size} />
+        </FadeInUp>
+      )}
 
       {product.description ? (
         <FadeInUp delay={420} style={styles.block}>
@@ -203,7 +239,7 @@ export default function ProductScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={[styles.content, !desktop && styles.contentPhone]}>
+      <ScrollView contentContainerStyle={[styles.content, !desktop && frame && styles.contentPhone]}>
         <View style={styles.inner}>
           <View style={styles.topBar}>
             <BackButton />
@@ -232,7 +268,7 @@ export default function ProductScreen() {
         </View>
       </ScrollView>
 
-      {!desktop && (
+      {!desktop && frame && (
         <FadeInUp delay={200} distance={40} style={styles.bottomBar}>
           <View style={styles.bottomPrice}>{priceBlock}</View>
           {actions}
@@ -280,14 +316,14 @@ function Gallery({ product, variant, desktop }: { product: ProductDetail; varian
             ]}
           />
         ) : (
-          <FrameIcon size={180} />
+          <KindIcon kind={product.kind} size={180} />
         )}
       </Float>
     </FadeInUp>
   );
 }
 
-function Swatch({ variant, selected, onPress }: { variant: Variant; selected: boolean; onPress: () => void }) {
+function Swatch({ variant, faded, selected, onPress }: { variant: Variant; faded: boolean; selected: boolean; onPress: () => void }) {
   const { t } = useTranslation();
   const reduced = useReducedMotion();
   const on = useAnimValue(selected ? 1 : 0);
@@ -304,7 +340,7 @@ function Swatch({ variant, selected, onPress }: { variant: Variant; selected: bo
       accessibilityLabel={t('product.colorA11y', { name: variant.color_name })}
       style={styles.swatch}>
       <Animated.View style={[styles.swatchRing, { opacity: on, transform: [{ scale: on.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]} />
-      <View style={[styles.swatchDot, { backgroundColor: variant.color_hex }]} />
+      <View style={[styles.swatchDot, { backgroundColor: variant.color_hex }, faded && styles.swatchFaded]} />
     </PressableScale>
   );
 }
@@ -359,6 +395,9 @@ const styles = StyleSheet.create({
   swatch: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   swatchRing: { position: 'absolute', width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: colors.teal },
   swatchDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
+  swatchFaded: { opacity: 0.35 },
+  soldOut: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  soldOutText: { fontSize: 13, fontWeight: '600', color: colors.navy },
   specs: { flexDirection: 'row', gap: 24, flexWrap: 'wrap' },
   spec: { gap: 6, alignItems: 'flex-start' },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.navy },

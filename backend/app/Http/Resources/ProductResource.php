@@ -3,8 +3,10 @@
 namespace App\Http\Resources;
 
 use App\Models\Product;
+use App\Models\ProductVariant;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Collection;
 
 /**
  * Product card: the first variant with an image is the cover; the price shown is the lowest variant price.
@@ -18,12 +20,13 @@ class ProductResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $variants = ProductVariantResource::collection($this->variants)->resolve($request);
+        $variants = ProductVariantResource::collection($this->listedVariants())->resolve($request);
         $cheapest = $this->variants->sortBy('price')->first();
         $discountPercent = $this->discountPercent($cheapest?->price, $cheapest?->compare_at_price);
 
         return [
             'id' => $this->id,
+            'kind' => $this->kind,
             'name' => $this->name,
             'slug' => $this->slug,
             'brand' => [
@@ -42,8 +45,20 @@ class ProductResource extends JsonResource
                 $this->is_new ? 'new' : null,
                 $this->is_bestseller ? 'bestseller' : null,
             ])),
+            // Sold out products stay listed; the app says they are coming back.
+            'in_stock' => $this->variants->contains(fn (ProductVariant $variant): bool => (int) $variant->stock_total > 0),
             'variants' => $variants,
         ];
+    }
+
+    /**
+     * A card only needs one variant per color: a contact lens may have a hundred powers of each.
+     *
+     * @return Collection<int, ProductVariant>
+     */
+    protected function listedVariants(): Collection
+    {
+        return $this->kind === 'contact' ? $this->variants->unique('color_name')->values() : $this->variants;
     }
 
     /**

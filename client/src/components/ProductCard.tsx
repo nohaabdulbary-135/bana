@@ -5,7 +5,7 @@ import { Animated, Easing, Platform, StyleSheet, View } from "react-native";
 import Text from "@/components/Text";
 
 import { HeartPop } from "@/components/animations/BanaLottie";
-import { FrameIcon } from "@/components/icons";
+import { KindIcon } from "@/components/icons";
 import {
   PressableScale,
   useAnimValue,
@@ -83,8 +83,13 @@ export default function ProductCard({
               accessibilityLabel={product.name}
             />
           ) : (
-            <FrameIcon size={96} />
+            <KindIcon kind={product.kind} size={96} />
           )}
+          {product.in_stock === false ? (
+            <View style={styles.soldOut}>
+              <Text style={styles.soldOutText}>{t("stock.soldOut")}</Text>
+            </View>
+          ) : null}
         </View>
         {ribbon ? <CornerRibbon badge={ribbon} /> : null}
         <View style={styles.info}>
@@ -104,7 +109,7 @@ export default function ProductCard({
               ) : null}
             </View>
             <View style={styles.colors}>
-              {product.variants.slice(0, 4).map((v) => (
+              {(product.kind === 'accessory' ? [] : product.variants.slice(0, 4)).map((v) => (
                 <View
                   key={v.id}
                   style={[styles.dot, { backgroundColor: v.color_hex }]}
@@ -149,6 +154,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   image: { width: "86%", height: "76%" },
+  soldOut: {
+    position: "absolute",
+    bottom: 8,
+    alignSelf: "center",
+    backgroundColor: colors.navy,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  soldOutText: { fontSize: 11, fontWeight: "700", color: colors.background },
   fav: {
     position: "absolute",
     top: 8,

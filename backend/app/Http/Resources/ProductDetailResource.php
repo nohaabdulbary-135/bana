@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * Product page: the card fields plus description, frame details, categories and the full brand.
@@ -13,6 +14,12 @@ use Illuminate\Http\Request;
  */
 class ProductDetailResource extends ProductResource
 {
+    /** The product page offers every power. */
+    protected function listedVariants(): Collection
+    {
+        return $this->variants;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -24,6 +31,9 @@ class ProductDetailResource extends ProductResource
             'description' => $this->description,
             'shape' => $this->shape,
             'material' => $this->material,
+            'wear_period' => $this->wear_period,
+            'lens_design' => $this->lens_design,
+            'pack_size' => $this->pack_size,
             'size' => [
                 'lens_width' => $this->lens_width,
                 'bridge_width' => $this->bridge_width,

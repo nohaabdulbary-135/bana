@@ -8,12 +8,12 @@ import { BlinkEmpty, GlassesLoader } from '@/components/animations/BanaLottie';
 import { BOT_CLEARANCE } from '@/components/bot/BotAssistant';
 import Button from '@/components/Button';
 import Chip from '@/components/Chip';
-import { CategoryIcon, CloseIcon, SearchIcon, ShapeIcon, SortIcon } from '@/components/icons';
+import { CategoryIcon, CloseIcon, SearchIcon, ShapeIcon, SortIcon, KindIcon } from '@/components/icons';
 import { FadeInUp, FocusFade, PressableScale, Skeleton, stagger } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { FRAME_SHAPES, getCatalogMeta, getProducts, type Home, type Product, type ProductSort } from '@/lib/api';
+import { FRAME_SHAPES, getCatalogMeta, getProducts, type Home, type ProductKind, type Product, type ProductSort } from '@/lib/api';
 import { colors } from '@/theme/colors';
 
 const PER_PAGE = 12;
@@ -24,15 +24,17 @@ type Filters = { category: string | null; type: string | null; brand: string | n
 /** `key` = the filters + search the list was loaded for; a list for other filters means "loading". */
 type List = { key: string; items: Product[]; page: number; lastPage: number; total: number };
 
+const toKind = (value?: string): ProductKind => (value === 'contact' || value === 'accessory' ? value : 'frame');
 const firstParam = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || null;
 
 export default function StoreScreen() {
   const { t } = useTranslation();
   const breakpoint = useBreakpoint();
   const desktop = breakpoint === 'desktop';
-  const params = useLocalSearchParams<{ category?: string; type?: string; brand?: string; sale?: string }>();
+  const params = useLocalSearchParams<{ category?: string; type?: string; brand?: string; sale?: string; kind?: string }>();
 
   const [meta, setMeta] = useState<Home | null>(null);
+  const [kind, setKind] = useState<ProductKind>(toKind(params.kind));
   const [filters, setFilters] = useState<Filters>({ category: firstParam(params.category), type: firstParam(params.type), brand: firstParam(params.brand), shape: null, sale: params.sale === '1', sort: 'new' });
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
@@ -43,10 +45,13 @@ export default function StoreScreen() {
   const [attempt, setAttempt] = useState(0);
 
   // Tabs stay mounted, so a deep link from home (category / brand) arrives as new params on this same screen.
-  const paramKey = `${params.category ?? ''}|${params.type ?? ''}|${params.brand ?? ''}|${params.sale ?? ''}`;
+  const paramKey = `${params.category ?? ''}|${params.type ?? ''}|${params.brand ?? ''}|${params.sale ?? ''}|${params.kind ?? ''}`;
   const [seenParams, setSeenParams] = useState(paramKey);
   if (paramKey !== seenParams) {
     setSeenParams(paramKey);
+    // A link from home names its shelf; a category, brand or offer link without one means frames.
+    if (params.kind || params.category || params.brand || params.sale) setKind(toKind(params.kind));
+    if (params.kind && !params.category) setFilters((f) => ({ ...f, category: null, type: null, shape: null }));
     if (params.category || params.brand || params.sale) setFilters((f) => ({ ...f, category: firstParam(params.category), type: firstParam(params.type), brand: firstParam(params.brand), sale: params.sale === '1' }));
   }
 
@@ -61,11 +66,11 @@ export default function StoreScreen() {
       .catch(() => setMetaFailed(true));
   }, [attempt]);
 
-  const key = JSON.stringify([filters, q]);
+  const key = JSON.stringify([kind, filters, q]);
   const fetchPage = useCallback(
     (page: number) =>
-      getProducts({ category: filters.category ?? undefined, type: filters.type ?? undefined, brand: filters.brand ?? undefined, shape: filters.shape ?? undefined, on_sale: filters.sale ? '1' : undefined, q, sort: filters.sort, page, per_page: PER_PAGE }),
-    [filters, q],
+      getProducts({ kind, category: filters.category ?? undefined, type: filters.type ?? undefined, brand: filters.brand ?? undefined, shape: filters.shape ?? undefined, on_sale: filters.sale ? '1' : undefined, q, sort: filters.sort, page, per_page: PER_PAGE }),
+    [kind, filters, q],
   );
 
   useEffect(() => {
@@ -114,6 +119,21 @@ export default function StoreScreen() {
   };
   const nextSort = () => set({ sort: SORTS[(SORTS.indexOf(filters.sort) + 1) % SORTS.length] });
 
+  // Each shelf has its own filters: switching starts it clean (brand and sort stay).
+  const shelfChips = meta?.kinds?.length
+    ? (['frame', ...meta.kinds] as ProductKind[]).map((k) => (
+        <Chip
+          key={k}
+          label={t(`shelf.${k}`)}
+          selected={kind === k}
+          icon={(color) => <KindIcon kind={k} size={18} color={color} />}
+          onPress={() => {
+            setKind(k);
+            set({ category: null, type: null, shape: null });
+          }}
+        />
+      ))
+    : [];
   const saleChip = <Chip key="sale" label={t('store.onSale')} selected={filters.sale} onPress={() => set({ sale: !filters.sale })} />;
   // Two levels: the audience first, then the glasses type. A link may arrive with a type as `category`.
   const isType = (slug: string | null) => !!meta?.categories.some((c) => c.slug === slug && c.kind === 'type');
@@ -135,7 +155,7 @@ export default function StoreScreen() {
         )
       : [];
   // The discount chip leads the row so an offer from home lands on a visibly selected filter.
-  const categoryChips = meta ? [saleChip, ...categoryOnly] : [];
+  const categoryChips = meta ? [saleChip, ...(kind === 'frame' ? categoryOnly : [])] : [];
   const brandChips = meta
     ? [{ slug: null, name: t('store.allBrands') }, ...meta.brands].map((b) => (
         <Chip key={b.slug ?? 'all'} label={b.name} selected={filters.brand === b.slug} onPress={() => set({ brand: b.slug })} />
@@ -174,7 +194,7 @@ export default function StoreScreen() {
   const toolbar = (
     <View style={styles.toolbar}>
       <Text style={styles.count} accessibilityLiveRegion="polite">
-        {status === 'ready' && list ? t('store.count', { count: list.total }) : ' '}
+        {status === 'ready' && list ? t(kind === 'frame' ? 'store.count' : 'store.productCount', { count: list.total }) : ' '}
       </Text>
       <PressableScale style={styles.sortBtn} onPress={nextSort} accessibilityRole="button" accessibilityLabel={`${t('store.sort')}: ${t(`store.sorts.${filters.sort}`)}`}>
         <SortIcon size={18} />
@@ -234,16 +254,17 @@ export default function StoreScreen() {
           <View style={styles.inner}>
             <FadeInUp>
               <Text style={styles.title}>{t('store.title')}</Text>
-              <Text style={styles.subtitle}>{t('store.subtitle')}</Text>
+              <Text style={styles.subtitle}>{t(kind === 'frame' ? 'store.subtitle' : 'store.shelfSubtitle')}</Text>
             </FadeInUp>
 
             {desktop ? (
               <View style={styles.desktopRow}>
                 <FadeInUp axis="start" distance={24} delay={80} style={styles.sidebar}>
                   {search}
+                  {shelfChips.length > 0 && <Section title={t('store.section')}>{shelfChips}</Section>}
                   <Section title={t('store.categories')}>{categoryChips}</Section>
-                  {typeChips.length > 0 && <Section title={t('store.types')}>{typeChips}</Section>}
-                  <Section title={t('store.shapes')}>{shapeChips}</Section>
+                  {kind === 'frame' && typeChips.length > 0 && <Section title={t('store.types')}>{typeChips}</Section>}
+                  {kind === 'frame' && <Section title={t('store.shapes')}>{shapeChips}</Section>}
                   <Section title={t('store.brands')}>{brandChips}</Section>
                 </FadeInUp>
                 <View style={styles.main}>
@@ -256,9 +277,10 @@ export default function StoreScreen() {
                 <FadeInUp delay={60} fromScale={0.97} distance={8}>
                   {search}
                 </FadeInUp>
+                {shelfChips.length > 0 && <ChipRow delay={60}>{shelfChips}</ChipRow>}
                 <ChipRow delay={120}>{categoryChips}</ChipRow>
-                {typeChips.length > 0 && <ChipRow delay={0}>{typeChips}</ChipRow>}
-                <ChipRow delay={180}>{shapeChips}</ChipRow>
+                {kind === 'frame' && typeChips.length > 0 && <ChipRow delay={0}>{typeChips}</ChipRow>}
+                {kind === 'frame' && <ChipRow delay={180}>{shapeChips}</ChipRow>}
                 <ChipRow delay={240}>{brandChips}</ChipRow>
                 {toolbar}
                 {results}
