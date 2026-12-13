@@ -36,7 +36,7 @@ class PrescriptionController extends Controller
             throw ValidationException::withMessages(['image' => 'وصلت للحد الأقصى من الوصفات، احذف وصفة قديمة أولًا.']);
         }
 
-        $values = $request->has(['right', 'left'])
+        $values = $request->filled(['right', 'left'])
             ? ['right' => $this->eye($request->input('right')), 'left' => $this->eye($request->input('left')), 'pd' => $request->filled('pd') ? (float) $request->input('pd') : null]
             : null;
 

@@ -17,7 +17,9 @@ class StockHold extends Model
      */
     public static function heldAt(int $variantId, int $branchId): int
     {
-        return (int) static::query()->where('product_variant_id', $variantId)->where('branch_id', $branchId)->whereNull('released_at')->sum('quantity');
+        // A locking read: on MariaDB a plain sum would reuse the transaction's older snapshot and miss
+        // a hold that another order committed while this one waited for the stock rows.
+        return (int) static::query()->where('product_variant_id', $variantId)->where('branch_id', $branchId)->whereNull('released_at')->lockForUpdate()->sum('quantity');
     }
 
     /**

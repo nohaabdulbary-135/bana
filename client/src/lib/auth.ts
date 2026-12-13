@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import { getMe, logoutRequest, setTokenProvider, setUnauthorizedHandler, type Customer } from './api';
+import { cart } from './cart';
 
 const KEY = 'bana.customer.token';
 
@@ -48,6 +49,7 @@ export const auth = {
   async clear() {
     // Signed out first, so concurrent 401s see no token and don't clear twice.
     emit({ status: 'signedOut', token: null, customer: null });
+    cart.clear();
     await storage.clear().catch(() => undefined);
   },
 };

@@ -45,6 +45,9 @@ const toItem = (line: CartLine): OrderItemInput => ({
 
 type Load = { status: 'loading' } | { status: 'error' } | { status: 'ready'; options: CheckoutOptions; addresses: Address[] };
 
+// Mirrors the server's limit on one order.
+const MAX_LINES = 20;
+
 export default function CheckoutScreen() {
   const { t } = useTranslation();
   const { status } = useAuth();
@@ -117,7 +120,15 @@ export default function CheckoutScreen() {
       cart.clear();
       router.replace({ pathname: '/order/[number]', params: { number: order.number, placed: '1' } });
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 422 && e.errors.items?.[0] ? t('checkout.unavailable') : t('checkout.error'));
+      const field = e instanceof ApiError && e.status === 422 ? Object.keys(e.errors).find((k) => k.startsWith('items')) : undefined;
+      const line = lines[Number(field?.split('.')[1] ?? NaN)];
+      setError(
+        line
+          ? t('checkout.lineError', { name: line.product.name })
+          : field === 'items'
+            ? t(lines.length > MAX_LINES ? 'checkout.tooMany' : 'checkout.unavailable', { count: MAX_LINES })
+            : t('checkout.error'),
+      );
     } finally {
       setBusy(false);
     }

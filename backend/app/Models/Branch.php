@@ -33,7 +33,9 @@ class Branch extends Model
     {
         return $this->stocks()->exists()
             || Order::query()->where('branch_id', $this->getKey())->exists()
-            || StockHold::query()->where('branch_id', $this->getKey())->exists();
+            || StockHold::query()->where('branch_id', $this->getKey())->exists()
+            // Deleting it would leave its staff without a branch, which lifts their branch restriction.
+            || User::query()->where('branch_id', $this->getKey())->exists();
     }
 
     /**

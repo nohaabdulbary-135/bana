@@ -38,7 +38,7 @@ class PlaceOrderRequest extends FormRequest
             'items.*.lens' => ['nullable', 'array'],
             'items.*.lens.type_id' => ['required_with:items.*.lens', 'integer', Rule::exists('lens_types', 'id')->where('is_active', true)],
             'items.*.lens.addon_ids' => ['nullable', 'array'],
-            'items.*.lens.addon_ids.*' => ['integer', 'distinct', Rule::exists('lens_addons', 'id')->where('is_active', true)],
+            'items.*.lens.addon_ids.*' => ['integer', Rule::exists('lens_addons', 'id')->where('is_active', true)],
             'items.*.lens.rx' => ['nullable', 'array'],
             'items.*.lens.rx.mode' => ['required_with:items.*.lens.rx', Rule::in(['manual', 'later', 'saved'])],
             'items.*.lens.rx.prescription' => ['required_if:items.*.lens.rx.mode,manual', 'nullable', 'array:right,left,pd'],

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 
 import type { Currency, EyePower, LensIcon, ProductKind } from './api';
 
@@ -36,12 +37,35 @@ export type CartLine = {
 
 export const lineUnitTotal = (l: CartLine) => l.framePrice + l.lensPrice + l.addonsPrice;
 
-// shortcut: in-memory cart, persist (without the prescription) once storage/auth land.
 // A module store instead of a context provider: product and lens screens live outside the tabs navigator.
-let lines: CartLine[] = [];
+// On the web the cart survives a refresh. Anything carrying medical data (typed powers, a prescription, a
+// corrective lens) is never written to the browser: those lines last only as long as the page.
+// shortcut: native keeps the cart in memory only; add a storage module if customers lose carts on phones.
+const KEY = 'bana.cart';
+const web = Platform.OS === 'web';
+const isMedical = (l: CartLine) => l.lens?.rx?.mode === 'manual' || l.prescriptionId !== undefined || l.eye !== undefined;
+
+function restore(): CartLine[] {
+  if (!web) return [];
+  try {
+    const saved: unknown = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? '[]');
+    return Array.isArray(saved) ? (saved as CartLine[]).filter((l) => l?.id && l.product && l.variant && l.currency) : [];
+  } catch {
+    return [];
+  }
+}
+
+let lines: CartLine[] = restore();
 const listeners = new Set<() => void>();
 const emit = (next: CartLine[]) => {
   lines = next;
+  if (web) {
+    try {
+      globalThis.localStorage?.setItem(KEY, JSON.stringify(next.filter((l) => !isMedical(l))));
+    } catch {
+      // Storage full or blocked: the cart still works for this visit.
+    }
+  }
   listeners.forEach((l) => l());
 };
 const subscribe = (l: () => void) => {

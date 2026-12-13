@@ -48,7 +48,7 @@ export default function ProductScreen() {
       .then(([product, meta]) => {
         if (!current) return;
         setState({ status: 'ready', product, currency: meta.currency });
-        setVariantId(product.variants[0]?.id ?? null);
+        setVariantId((product.variants.find((v) => v.in_stock !== false) ?? product.variants[0])?.id ?? null);
       })
       .catch((e: unknown) => current && setState({ status: e instanceof ApiError && e.status === 404 ? 'notFound' : 'error' }));
     return () => {
@@ -61,7 +61,11 @@ export default function ProductScreen() {
     setAttempt((a) => a + 1);
   };
 
-  const goToCart = useCallback(() => router.navigate('/cart'), []);
+  // Closes the success overlay too: this screen stays mounted behind the cart.
+  const goToCart = useCallback(() => {
+    setAdded(false);
+    router.navigate('/cart');
+  }, []);
 
   if (state.status !== 'ready') {
     return (
@@ -235,7 +239,7 @@ export default function ProductScreen() {
 
       {product.description ? (
         <FadeInUp delay={420} style={styles.block}>
-          <Text style={styles.sectionTitle}>{t('product.details')}</Text>
+          <Text style={styles.sectionTitle}>{t(frame ? 'product.details' : 'product.detailsOther')}</Text>
           <Text style={styles.description}>{product.description}</Text>
         </FadeInUp>
       ) : null}

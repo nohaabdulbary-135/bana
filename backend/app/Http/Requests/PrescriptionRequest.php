@@ -44,7 +44,7 @@ class PrescriptionRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
-            if ($validator->errors()->isEmpty() && ! $this->hasFile('image') && ! $this->has(['right', 'left'])) {
+            if ($validator->errors()->isEmpty() && ! $this->hasFile('image') && ! $this->filled(['right', 'left'])) {
                 $validator->errors()->add('image', 'أدخل قيم الوصفة أو ارفع صورتها.');
             }
         }];
