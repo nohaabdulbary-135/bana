@@ -34,7 +34,8 @@ class OrderResource extends JsonResource
             'notes' => $this->notes,
             'can_cancel' => $this->isCancellableByCustomer(),
             'created_at' => $this->created_at->toIso8601String(),
-            'items' => $this->items->map(fn ($item): array => [
+            'items' => $this->items->loadMissing('variant.product')->map(fn ($item): array => [
+                'kind' => $item->variant?->product?->kind ?? 'frame',
                 'product_name' => $item->product_name,
                 'brand_name' => $item->brand_name,
                 'color_name' => $item->color_name,

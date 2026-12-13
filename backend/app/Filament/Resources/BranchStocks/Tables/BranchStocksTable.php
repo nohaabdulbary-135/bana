@@ -21,7 +21,7 @@ class BranchStocksTable
             ->columns([
                 TextColumn::make('variant.product.name')
                     ->label('المنتج')
-                    ->description(fn (BranchStock $record): string => "{$record->variant->color_name} — {$record->variant->sku}")
+                    ->description(fn (BranchStock $record): string => "{$record->variant->displayName()} — {$record->variant->sku}")
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('variant', fn (Builder $variant) => $variant
                         ->where('sku', 'like', "%{$search}%")
                         ->orWhere('color_name', 'like', "%{$search}%")

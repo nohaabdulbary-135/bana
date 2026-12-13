@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlassesLoader } from '@/components/animations/BanaLottie';
 import Button from '@/components/Button';
 import Field from '@/components/Field';
-import { FrameIcon, MapPinIcon, PlusIcon, ShopFrontIcon, TruckIcon, WalletIcon } from '@/components/icons';
+import { KindIcon, MapPinIcon, PlusIcon, ShopFrontIcon, TruckIcon, WalletIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, stagger } from '@/components/motion';
 import ScreenHeader from '@/components/ScreenHeader';
 import SelectCard from '@/components/SelectCard';
@@ -29,6 +29,8 @@ const rxPayload = (rx: NonNullable<NonNullable<CartLine['lens']>['rx']>): NonNul
 /** Only ids and choices are sent: the server prices everything again. */
 const toItem = (line: CartLine): OrderItemInput => ({
   variant_id: line.variant.id,
+  ...(line.eye ? { eye: line.eye } : {}),
+  ...(line.prescriptionId ? { prescription_id: line.prescriptionId } : {}),
   quantity: line.quantity,
   ...(line.lens
     ? {
@@ -239,14 +241,14 @@ export default function CheckoutScreen() {
       {lines.map((line) => (
         <View key={line.id} style={styles.line}>
           <View style={styles.thumb}>
-            {line.variant.image_url ? <Image source={{ uri: line.variant.image_url }} style={styles.thumbImage} resizeMode="contain" /> : <FrameIcon size={40} />}
+            {line.variant.image_url ? <Image source={{ uri: line.variant.image_url }} style={styles.thumbImage} resizeMode="contain" /> : <KindIcon kind={line.kind ?? 'frame'} size={40} />}
           </View>
           <View style={styles.flex}>
             <Text style={styles.lineName} numberOfLines={1}>
               {line.product.name}
             </Text>
             <Text style={styles.small} numberOfLines={1}>
-              {[line.variant.color_name, line.lens ? line.lens.typeName : t('cart.frameOnly')].join(' · ')} × {line.quantity}
+              {[line.variant.color_name, line.lens ? line.lens.typeName : (line.kind ?? 'frame') === 'frame' ? t('cart.frameOnly') : null].filter(Boolean).join(' · ')} × {line.quantity}
             </Text>
           </View>
           <Text style={styles.linePrice}>{formatPrice(lineUnitTotal(line) * line.quantity, line.currency)}</Text>

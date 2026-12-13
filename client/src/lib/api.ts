@@ -7,11 +7,19 @@ export type Brand = { id: number; name: string; slug: string; tagline: string | 
 /** `icon` is a key of the app's own category icons, picked in the admin panel (null = default). */
 /** `kind`: the audience (men, women…) is picked first, the glasses type (optical, sun…) after it. */
 export type Category = { id: number; name: string; slug: string; icon: string | null; kind: 'audience' | 'type' };
+/** The shelf a product sits on. */
+export type ProductKind = 'frame' | 'contact' | 'accessory';
 export type Variant = {
   id: number;
   sku: string;
   color_name: string;
   color_hex: string;
+  /** Contact lens power; null on frames and accessories. */
+  sph: number | null;
+  cyl: number | null;
+  axis: number | null;
+  add: number | null;
+  in_stock: boolean;
   image_url: string | null;
   price: number;
   compare_at_price: number | null;
@@ -19,6 +27,7 @@ export type Variant = {
 export type Badge = 'sale' | 'new' | 'bestseller';
 export type Product = {
   id: number;
+  kind: ProductKind;
   name: string;
   slug: string;
   brand: { id: number; name: string; slug: string };
@@ -33,7 +42,7 @@ export type Product = {
 /** Where a tap on the home offer leads; `null` target = display only. */
 export type BannerTarget = { type: 'sale' | 'category' | 'brand' | 'product' | 'store'; value: string | null };
 export type HomeBanner = { eyebrow: string | null; title: string; button_label: string | null; image_url: string | null; target: BannerTarget | null };
-export type Home = { currency: Currency; banner: HomeBanner | null; brands: Brand[]; categories: Category[]; new_arrivals: Product[] };
+export type Home = { currency: Currency; banner: HomeBanner | null; brands: Brand[]; categories: Category[]; kinds: ProductKind[]; new_arrivals: Product[] };
 
 export type FrameShape = 'rectangle' | 'square' | 'round' | 'oval' | 'cat-eye' | 'browline' | 'aviator' | 'geometric';
 export const FRAME_SHAPES: FrameShape[] = ['rectangle', 'square', 'round', 'oval', 'cat-eye', 'browline', 'aviator', 'geometric'];
@@ -41,13 +50,16 @@ export type ProductDetail = Product & {
   description: string | null;
   shape: string | null;
   material: string | null;
+  wear_period: string | null;
+  lens_design: string | null;
+  pack_size: number | null;
   size: { lens_width: number | null; bridge_width: number | null; temple_length: number | null };
   categories: Category[];
   brand: Brand;
   related: Product[];
 };
 export type ProductSort = 'new' | 'price_asc' | 'price_desc';
-export type ProductQuery = { category?: string; type?: string; brand?: string; shape?: string; q?: string; on_sale?: '1'; sort?: ProductSort; page?: number; per_page?: number };
+export type ProductQuery = { kind?: ProductKind; category?: string; type?: string; brand?: string; shape?: string; q?: string; on_sale?: '1'; sort?: ProductSort; page?: number; per_page?: number };
 export type Page<T> = { data: T[]; meta: { current_page: number; last_page: number; per_page: number; total: number } };
 
 export type LensIcon = 'none' | 'single' | 'progressive' | 'reading' | 'blue';
@@ -82,10 +94,14 @@ export type CheckoutOptions = { payment_methods: PaymentMethod[]; branches: Pick
 export type OrderItemInput = {
   variant_id: number;
   quantity: number;
+  /** Contact lenses: the eye a box is for, and the prescription a corrective power needs. */
+  eye?: 'right' | 'left';
+  prescription_id?: number;
   lens?: { type_id: number; addon_ids: number[]; rx?: { mode: 'later' } | { mode: 'manual'; prescription: unknown } | { mode: 'saved'; prescription_id: number } };
 };
 export type OrderInput = { fulfillment: 'delivery' | 'pickup'; address_id?: number; branch_id?: number; payment_method: string; notes?: string; items: OrderItemInput[] };
 export type OrderLine = {
+  kind: ProductKind;
   product_name: string; brand_name: string | null; color_name: string; quantity: number; frame_price: number;
   lens_name: string | null; lens_price: number; addons: { name: string; price: number }[]; addons_price: number; is_estimated: boolean; rx_mode: 'none' | 'later' | 'manual' | 'saved';
 };

@@ -118,9 +118,9 @@ class ViewOrder extends ViewRecord
             ]),
             Section::make('القطع')->schema([
                 RepeatableEntry::make('items')->hiddenLabel()->columns(4)->schema([
-                    TextEntry::make('product_name')->label('الإطار')->formatStateUsing(fn ($state, $record): string => "{$state} - {$record->color_name} ({$record->sku})"),
+                    TextEntry::make('product_name')->label('المنتج')->formatStateUsing(fn ($state, $record): string => "{$state} - {$record->color_name} ({$record->sku})"),
                     TextEntry::make('quantity')->label('الكمية'),
-                    TextEntry::make('lens_name')->label('العدسة')->placeholder('إطار فقط')->formatStateUsing(fn ($state, $record): string => $state.($record->addons ? ' + '.collect($record->addons)->pluck('name')->implode('، ') : '')),
+                    TextEntry::make('lens_name')->label('العدسة')->placeholder('بدون')->formatStateUsing(fn ($state, $record): string => $state.($record->addons ? ' + '.collect($record->addons)->pluck('name')->implode('، ') : '')),
                     TextEntry::make('rx_mode')->label('الوصفة')->helperText(fn ($record): ?string => $record->prescriptionRecord ? 'حالتها: '.Prescription::STATUSES[$record->prescriptionRecord->status] : null)->formatStateUsing(fn (string $state): string => match ($state) {
                         'manual' => 'أدخلها العميل (يراجعها الفني)',
                         'saved' => 'وصفة محفوظة',

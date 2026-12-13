@@ -11,7 +11,7 @@ import HeroBanner from '@/components/HeroBanner';
 import { router } from 'expo-router';
 
 import Chip from '@/components/Chip';
-import { BellIcon, CartIcon, CategoryIcon, HeartIcon, SearchIcon } from '@/components/icons';
+import { BellIcon, CartIcon, CategoryIcon, HeartIcon, SearchIcon, KindIcon } from '@/components/icons';
 import { FadeInUp, FocusFade, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
 import ViewAllLink from '@/components/ViewAllLink';
@@ -130,6 +130,20 @@ export default function HomeScreen() {
                 ))}
               </View>
             </View>
+
+            {/* Other shelves appear once the store has something on them. */}
+            {state.status === 'ready' && state.home.kinds?.length ? (
+              <View style={styles.shelves}>
+                {state.home.kinds.map((k, i) => (
+                  <FadeInUp key={k} delay={state.delay + stagger(i, 80)} fromScale={0.9} style={styles.shelfCell}>
+                    <PressableScale style={styles.shelf} onPress={() => router.navigate({ pathname: '/store', params: { kind: k } })} accessibilityRole="button">
+                      <KindIcon kind={k} size={28} />
+                      <Text style={styles.shelfText}>{t(`shelf.${k}`)}</Text>
+                    </PressableScale>
+                  </FadeInUp>
+                ))}
+              </View>
+            ) : null}
 
             {state.status === 'loading' && <LoadingSkeleton desktop={desktop} columns={COLUMNS[breakpoint]} />}
 
@@ -330,6 +344,10 @@ const styles = StyleSheet.create({
   quickCellDesktop: { flex: 0 },
   quickItem: { flex: 1, minHeight: 88, justifyContent: 'center', backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 8, alignItems: 'center', gap: 6 },
   quickItemDesktop: { flex: 0, minHeight: 0, flexDirection: 'row', justifyContent: 'flex-start', paddingHorizontal: 20, gap: 12 },
+  shelves: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12, marginBottom: 16 },
+  shelfCell: { flexGrow: 1, flexBasis: 150, maxWidth: 320 },
+  shelf: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
+  shelfText: { flexShrink: 1, fontSize: 14, fontWeight: '600', color: colors.navy },
   quickText: { fontSize: 12, fontWeight: '500', color: colors.navy, textAlign: 'center' },
   status: { alignItems: 'center', paddingVertical: 24, gap: 12 },
   statusText: { fontSize: 14, color: colors.muted, textAlign: 'center' },

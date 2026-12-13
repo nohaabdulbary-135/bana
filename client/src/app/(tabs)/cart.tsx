@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BlinkEmpty } from '@/components/animations/BanaLottie';
 import Button from '@/components/Button';
-import { CheckIcon, FrameIcon, LensTypeIcon, MinusIcon, PlusIcon, TrashIcon } from '@/components/icons';
+import { CheckIcon, KindIcon, LensTypeIcon, MinusIcon, PlusIcon, TrashIcon } from '@/components/icons';
 import { FadeInUp, FocusFade, PressableScale, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
@@ -115,7 +115,7 @@ function CartRow({ line }: { line: CartLine }) {
         },
       ]}>
       <View style={styles.thumb}>
-        {line.variant.image_url ? <Image source={{ uri: line.variant.image_url }} style={styles.thumbImage} resizeMode="contain" accessibilityLabel={line.product.name} /> : <FrameIcon size={64} />}
+        {line.variant.image_url ? <Image source={{ uri: line.variant.image_url }} style={styles.thumbImage} resizeMode="contain" accessibilityLabel={line.product.name} /> : <KindIcon kind={line.kind ?? 'frame'} size={64} />}
       </View>
       <View style={styles.info}>
         <Text style={styles.brand}>{line.product.brand}</Text>
@@ -126,10 +126,12 @@ function CartRow({ line }: { line: CartLine }) {
           <View style={[styles.dot, { backgroundColor: line.variant.color_hex }]} />
           <Text style={styles.small}>{line.variant.color_name}</Text>
         </View>
+        {(line.kind ?? 'frame') === 'frame' && (
         <View style={styles.inline}>
           <LensTypeIcon icon={line.lens?.icon ?? 'none'} size={16} />
           <Text style={styles.small}>{line.lens ? line.lens.typeName : t('cart.frameOnly')}</Text>
         </View>
+        )}
         {rx ? (
           <View style={styles.inline}>
             <CheckIcon size={16} />

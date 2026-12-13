@@ -5,7 +5,7 @@ import { Animated, Easing, Platform, StyleSheet, View } from "react-native";
 import Text from "@/components/Text";
 
 import { HeartPop } from "@/components/animations/BanaLottie";
-import { FrameIcon } from "@/components/icons";
+import { KindIcon } from "@/components/icons";
 import {
   PressableScale,
   useAnimValue,
@@ -83,7 +83,7 @@ export default function ProductCard({
               accessibilityLabel={product.name}
             />
           ) : (
-            <FrameIcon size={96} />
+            <KindIcon kind={product.kind} size={96} />
           )}
         </View>
         {ribbon ? <CornerRibbon badge={ribbon} /> : null}
@@ -104,7 +104,7 @@ export default function ProductCard({
               ) : null}
             </View>
             <View style={styles.colors}>
-              {product.variants.slice(0, 4).map((v) => (
+              {(product.kind === 'accessory' ? [] : product.variants.slice(0, 4)).map((v) => (
                 <View
                   key={v.id}
                   style={[styles.dot, { backgroundColor: v.color_hex }]}

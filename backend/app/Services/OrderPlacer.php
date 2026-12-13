@@ -147,7 +147,14 @@ class OrderPlacer
                 'prescription_id' => null,
             ];
 
+            if ($variant->product->kind === 'contact') {
+                $line = [...$line, ...$this->contactLine($customer, $variant, $item, $index)];
+            }
+
             if (! empty($item['lens'])) {
+                if ($variant->product->kind !== 'frame') {
+                    throw ValidationException::withMessages(["items.{$index}.lens" => 'العدسات الطبية تُركّب في الإطارات فقط.']);
+                }
                 $line = [...$line, ...$this->priceLens($customer, $item['lens'], $index)];
             }
 
@@ -155,6 +162,30 @@ class OrderPlacer
         }
 
         return $lines;
+    }
+
+    /**
+     * A contact lens line: the eye and power are written into the line's option name, so every screen that
+     * shows the color shows them too. A corrective power is only sold with the customer's saved prescription.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    private function contactLine(Customer $customer, ProductVariant $variant, array $item, int $index): array
+    {
+        $eye = ['right' => 'العين اليمنى', 'left' => 'العين اليسرى'][$item['eye'] ?? ''] ?? null;
+        $line = ['color_name' => collect([$variant->color_name, $eye, $variant->powerLabel()])->filter()->implode(' · ')];
+
+        if (! $variant->isCorrective()) {
+            return $line;
+        }
+
+        $saved = $customer->prescriptions()->find($item['prescription_id'] ?? 0);
+        if ($saved === null || $saved->status === 'rejected') {
+            throw ValidationException::withMessages(["items.{$index}.prescription_id" => 'العدسات اللاصقة الطبية تحتاج وصفة صالحة.']);
+        }
+
+        return [...$line, 'rx_mode' => 'saved', 'prescription' => $saved->values, 'prescription_id' => $saved->id];
     }
 
     /**

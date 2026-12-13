@@ -10,13 +10,39 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * One color of a product, with its own SKU, image and price.
+ * One color of a product (for contact lenses: one color and power), with its own SKU, image and price.
  */
-#[Fillable(['product_id', 'sku', 'color_name', 'color_hex', 'image_path', 'price', 'compare_at_price', 'sort_order', 'is_active'])]
+#[Fillable(['product_id', 'sku', 'color_name', 'color_hex', 'sph', 'cyl', 'axis', 'add_power', 'image_path', 'price', 'compare_at_price', 'sort_order', 'is_active'])]
 class ProductVariant extends Model
 {
     /** @use HasFactory<ProductVariantFactory> */
     use HasFactory;
+
+    // Accessories have no color; the column is required.
+    protected $attributes = ['color_hex' => '#FFFFFF'];
+
+    /** A lens that corrects sight (not a plain or colored one with no power): selling it needs a prescription. */
+    public function isCorrective(): bool
+    {
+        return (float) $this->sph !== 0.0 || (float) $this->cyl !== 0.0 || (float) $this->add_power !== 0.0;
+    }
+
+    /** e.g. "SPH -2.00 CYL -0.75 AXIS 180"; empty when the variant has no power. */
+    public function powerLabel(): string
+    {
+        return collect([
+            $this->sph === null ? null : 'SPH '.sprintf('%+.2f', $this->sph),
+            $this->cyl === null ? null : 'CYL '.sprintf('%+.2f', $this->cyl),
+            $this->axis === null ? null : 'AXIS '.$this->axis,
+            $this->add_power === null ? null : 'ADD '.sprintf('%+.2f', $this->add_power),
+        ])->filter()->implode(' ');
+    }
+
+    /** Color plus power, for staff picking a variant. */
+    public function displayName(): string
+    {
+        return collect([$this->color_name, $this->powerLabel()])->filter()->implode(' · ');
+    }
 
     /**
      * @return BelongsTo<Product, $this>
@@ -41,6 +67,10 @@ class ProductVariant extends Model
     {
         return [
             'price' => 'integer',
+            'sph' => 'float',
+            'cyl' => 'float',
+            'axis' => 'integer',
+            'add_power' => 'float',
             'compare_at_price' => 'integer',
             'is_active' => 'boolean',
         ];

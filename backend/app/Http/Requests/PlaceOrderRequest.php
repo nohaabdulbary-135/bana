@@ -32,6 +32,9 @@ class PlaceOrderRequest extends FormRequest
             'items' => ['required', 'array', 'min:1', 'max:20'],
             'items.*.variant_id' => ['required', 'integer', Rule::exists('product_variants', 'id')->where('is_active', true)],
             'items.*.quantity' => ['required', 'integer', 'between:1,10'],
+            // Contact lenses: which eye the box is for, and the prescription a corrective power needs.
+            'items.*.eye' => ['nullable', Rule::in(['right', 'left'])],
+            'items.*.prescription_id' => ['nullable', 'integer'],
             'items.*.lens' => ['nullable', 'array'],
             'items.*.lens.type_id' => ['required_with:items.*.lens', 'integer', Rule::exists('lens_types', 'id')->where('is_active', true)],
             'items.*.lens.addon_ids' => ['nullable', 'array'],

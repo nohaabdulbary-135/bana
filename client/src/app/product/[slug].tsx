@@ -10,9 +10,10 @@ import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import Chip from '@/components/Chip';
 import FrameSizeCard from '@/components/FrameSizeCard';
-import { CartIcon, FrameIcon, ShapeIcon } from '@/components/icons';
+import { CartIcon, KindIcon, ShapeIcon } from '@/components/icons';
 import { FadeInUp, Float, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
+import ShelfBuy from '@/components/ShelfBuy';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { ApiError, getCatalogMeta, getLenses, getProduct, quoteLens, type Currency, type ProductDetail, type Variant } from '@/lib/api';
@@ -87,6 +88,9 @@ export default function ProductScreen() {
   const { product, currency } = state;
   const variant = product.variants.find((v) => v.id === variantId) ?? product.variants[0];
   const price = variant?.price ?? product.price;
+  const frame = product.kind === 'frame';
+  // One swatch (or option chip) per color: a contact lens has many powers of each.
+  const choices = product.variants.filter((v, i, all) => all.findIndex((x) => x.color_name === v.color_name) === i);
   const oldPrice = variant ? variant.compare_at_price : product.compare_at_price;
 
   const chooseLenses = () =>
@@ -146,20 +150,42 @@ export default function ProductScreen() {
       </FadeInUp>
       <FadeInUp delay={180}>{priceBlock}</FadeInUp>
 
-      {product.variants.length > 0 && variant ? (
+      {choices.length > 0 && variant ? (
         <FadeInUp delay={220} style={styles.block}>
-          <Text style={styles.label}>{t('product.color', { name: variant.color_name })}</Text>
+          <Text style={styles.label}>{t(product.kind === 'accessory' ? 'shelf.option' : 'product.color', { name: variant.color_name })}</Text>
           <View style={styles.swatches}>
-            {product.variants.map((v, i) => (
+            {choices.map((v, i) => (
               <FadeInUp key={v.id} delay={260 + stagger(i, 50)} fromScale={0.5} distance={0}>
-                <Swatch variant={v} selected={v.id === variant.id} onPress={() => setVariantId(v.id)} />
+                {product.kind === 'accessory' ? (
+                  <Chip label={v.color_name} selected={v.color_name === variant.color_name} onPress={() => setVariantId(v.id)} />
+                ) : (
+                  <Swatch variant={v} selected={v.color_name === variant.color_name} onPress={() => setVariantId(v.id)} />
+                )}
               </FadeInUp>
             ))}
           </View>
         </FadeInUp>
       ) : null}
 
-      {desktop ? (
+      {!frame && variant ? (
+        <FadeInUp delay={260} style={styles.block}>
+          {product.wear_period || product.pack_size ? (
+            <View style={styles.badges}>
+              {product.wear_period ? <Chip label={t(`shelf.wear.${product.wear_period}`)} selected={false} /> : null}
+              {product.pack_size ? <Chip label={t('shelf.pack', { count: product.pack_size })} selected={false} /> : null}
+            </View>
+          ) : null}
+          <ShelfBuy
+            key={`${product.id}-${variant.color_name}`}
+            product={product}
+            variants={product.variants.filter((v) => v.color_name === variant.color_name)}
+            currency={currency}
+            onAdded={() => setAdded(true)}
+          />
+        </FadeInUp>
+      ) : null}
+
+      {desktop && frame ? (
         <FadeInUp delay={280} style={styles.panel}>
           {actions}
           {addError ? <Text style={styles.error}>{t('product.addError')}</Text> : null}
@@ -188,9 +214,11 @@ export default function ProductScreen() {
         </FadeInUp>
       )}
 
-      <FadeInUp delay={380}>
-        <FrameSizeCard size={product.size} />
-      </FadeInUp>
+      {frame && (
+        <FadeInUp delay={380}>
+          <FrameSizeCard size={product.size} />
+        </FadeInUp>
+      )}
 
       {product.description ? (
         <FadeInUp delay={420} style={styles.block}>
@@ -203,7 +231,7 @@ export default function ProductScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={[styles.content, !desktop && styles.contentPhone]}>
+      <ScrollView contentContainerStyle={[styles.content, !desktop && frame && styles.contentPhone]}>
         <View style={styles.inner}>
           <View style={styles.topBar}>
             <BackButton />
@@ -232,7 +260,7 @@ export default function ProductScreen() {
         </View>
       </ScrollView>
 
-      {!desktop && (
+      {!desktop && frame && (
         <FadeInUp delay={200} distance={40} style={styles.bottomBar}>
           <View style={styles.bottomPrice}>{priceBlock}</View>
           {actions}
@@ -280,7 +308,7 @@ function Gallery({ product, variant, desktop }: { product: ProductDetail; varian
             ]}
           />
         ) : (
-          <FrameIcon size={180} />
+          <KindIcon kind={product.kind} size={180} />
         )}
       </Float>
     </FadeInUp>

@@ -23,7 +23,7 @@ class BranchStockForm
                         Select::make('product_variant_id')
                             ->label('الصنف')
                             ->relationship('variant', 'sku', fn (Builder $query) => $query->with('product'))
-                            ->getOptionLabelFromRecordUsing(fn (ProductVariant $variant): string => "{$variant->product->name} — {$variant->color_name} ({$variant->sku})")
+                            ->getOptionLabelFromRecordUsing(fn (ProductVariant $variant): string => "{$variant->product->name} — {$variant->displayName()} ({$variant->sku})")
                             ->searchable(['sku', 'color_name'])
                             ->preload()
                             ->required(),

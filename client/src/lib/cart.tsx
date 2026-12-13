@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import type { Currency, EyePower, LensIcon } from './api';
+import type { Currency, EyePower, LensIcon, ProductKind } from './api';
 
 export type Prescription = {
   right: EyePower & { axis: number | null; add: number | null };
@@ -12,7 +12,11 @@ export type CartLine = {
   id: string;
   product: { slug: string; name: string; brand: string };
   variant: { id: number; color_name: string; color_hex: string; image_url: string | null };
-  /** null = frame only (no lens type configured in the store). */
+  /** Unset = a frame. */
+  kind?: ProductKind;
+  eye?: 'right' | 'left';
+  prescriptionId?: number;
+  /** null = frame only (no lens type configured in the store), or not a frame. */
   lens: {
     typeId: number;
     typeName: string;
@@ -46,7 +50,7 @@ const subscribe = (l: () => void) => {
 };
 
 export const cart = {
-  add: (line: Omit<CartLine, 'id' | 'quantity'>) => emit([...lines, { ...line, id: `${Date.now()}-${lines.length}`, quantity: 1 }]),
+  add: (line: Omit<CartLine, 'id' | 'quantity'>, quantity = 1) => emit([...lines, { ...line, id: `${Date.now()}-${lines.length}`, quantity }]),
   clear: () => emit([]),
   remove: (id: string) => emit(lines.filter((l) => l.id !== id)),
   setQuantity: (id: string, quantity: number) => emit(lines.map((l) => (l.id === id ? { ...l, quantity: Math.min(Math.max(quantity, 1), 10) } : l))),

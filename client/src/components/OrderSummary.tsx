@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
-import { FrameIcon, LensTypeIcon } from '@/components/icons';
+import { KindIcon, LensTypeIcon } from '@/components/icons';
 import { FadeInUp, stagger } from '@/components/motion';
 import Text from '@/components/Text';
 import type { Order } from '@/lib/api';
@@ -20,17 +20,19 @@ export default function OrderLines({ order, part = 'all' }: { order: Order; part
         ? order.items.map((item, i) => (
             <FadeInUp key={i} delay={stagger(i, 60)} style={[styles.line, i > 0 && styles.lineDivider]}>
               <View style={styles.thumb}>
-                <FrameIcon size={44} />
+                <KindIcon kind={item.kind ?? 'frame'} size={44} />
                 {item.quantity > 1 ? <Text style={styles.qty}>×{item.quantity}</Text> : null}
               </View>
               <View style={styles.info}>
                 {item.brand_name ? <Text style={styles.brand}>{item.brand_name}</Text> : null}
                 <Text style={styles.name}>{item.product_name}</Text>
                 <Text style={styles.muted}>{item.color_name}</Text>
-                <View style={styles.inline}>
-                  <LensTypeIcon icon={item.lens_name ? 'single' : 'none'} size={16} />
-                  <Text style={styles.muted}>{item.lens_name ? [item.lens_name, ...item.addons.map((a) => a.name)].join(' + ') : t('orders.frameOnly')}</Text>
-                </View>
+                {(item.kind ?? 'frame') === 'frame' && (
+                  <View style={styles.inline}>
+                    <LensTypeIcon icon={item.lens_name ? 'single' : 'none'} size={16} />
+                    <Text style={styles.muted}>{item.lens_name ? [item.lens_name, ...item.addons.map((a) => a.name)].join(' + ') : t('orders.frameOnly')}</Text>
+                  </View>
+                )}
                 {item.rx_mode === 'later' ? <Text style={styles.muted}>{t('orders.rxLater')}</Text> : null}
                 {item.rx_mode === 'manual' ? <Text style={styles.muted}>{t('orders.rxManual')}</Text> : null}
               </View>
