@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A store branch, managed from the admin panel (pickup point, stock location).
  */
-#[Fillable(['name', 'city', 'address', 'phone', 'working_hours', 'latitude', 'longitude', 'allows_pickup', 'sort_order', 'is_active'])]
+#[Fillable(['name', 'city', 'address', 'phone', 'working_hours', 'allows_pickup', 'sort_order', 'is_active'])]
 class Branch extends Model
 {
     /** @use HasFactory<BranchFactory> */
@@ -69,6 +69,6 @@ class Branch extends Model
      */
     protected function casts(): array
     {
-        return ['latitude' => 'float', 'longitude' => 'float', 'allows_pickup' => 'boolean', 'is_active' => 'boolean'];
+        return ['allows_pickup' => 'boolean', 'is_active' => 'boolean'];
     }
 }

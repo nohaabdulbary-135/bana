@@ -93,7 +93,7 @@ export type PaymentMethod = { key: string; name: string; fulfillment: 'delivery'
 export type PickupBranch = { id: number; name: string; city: string | null; address: string | null; working_hours: string | null };
 export type CheckoutOptions = { payment_methods: PaymentMethod[]; branches: PickupBranch[] };
 /** A branch at checkout; `missing` lists the cart's variant ids it cannot cover. */
-export type CheckoutBranch = PickupBranch & { latitude: number | null; longitude: number | null; allows_pickup: boolean; missing: number[] };
+export type CheckoutBranch = PickupBranch & { allows_pickup: boolean; missing: number[] };
 export type OrderItemInput = {
   variant_id: number;
   quantity: number;

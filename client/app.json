@@ -38,13 +38,7 @@
         }
       ],
       "expo-font",
-      "expo-secure-store",
-      [
-        "expo-location",
-        {
-          "locationWhenInUsePermission": "نستخدم موقعك لترتيب الفروع من الأقرب إليك. موقعك يبقى في جهازك."
-        }
-      ]
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

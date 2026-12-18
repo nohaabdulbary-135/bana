@@ -61,8 +61,6 @@ class OrderController extends Controller
             'city' => $branch->city,
             'address' => $branch->address,
             'working_hours' => $branch->working_hours,
-            'latitude' => $branch->latitude,
-            'longitude' => $branch->longitude,
             'allows_pickup' => $branch->allows_pickup,
             'missing' => $branch->missing($needed),
         ])]);

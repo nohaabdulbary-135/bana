@@ -5,7 +5,7 @@ import { Image, Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GlassesLoader } from '@/components/animations/BanaLottie';
-import BranchPicker, { sortByDistance } from '@/components/BranchPicker';
+import BranchPicker from '@/components/BranchPicker';
 import Button from '@/components/Button';
 import Field from '@/components/Field';
 import { KindIcon, MapPinIcon, PlusIcon, ShopFrontIcon, TruckIcon, WalletIcon } from '@/components/icons';
@@ -18,7 +18,6 @@ import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { ApiError, getAddresses, getAvailability, getCheckoutOptions, placeOrder, type Address, type CheckoutBranch, type CheckoutOptions, type OrderItemInput } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cart, lineUnitTotal, useCart, type CartLine } from '@/lib/cart';
-import type { Point } from '@/lib/location';
 import { formatPrice } from '@/lib/money';
 import { colors } from '@/theme/colors';
 
@@ -60,7 +59,6 @@ export default function CheckoutScreen() {
   const [addressId, setAddressId] = useState<number | null>(null);
   const [branchId, setBranchId] = useState<number | null>(null);
   const [branches, setBranches] = useState<CheckoutBranch[]>([]);
-  const [from, setFrom] = useState<Point | null>(null);
   const [method, setMethod] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -108,18 +106,11 @@ export default function CheckoutScreen() {
   const addresses = load.status === 'ready' ? load.addresses : [];
   const methods = (options?.payment_methods ?? []).filter((m) => m.fulfillment === null || m.fulfillment === fulfillment);
   const chosen = methods.find((m) => m.key === method) ?? methods[0];
-  // Pickup only from branches that allow it. The customer's choice holds while it can cover the cart,
-  // else the nearest branch that can.
+  // Pickup only from branches that allow it. The order needs a chosen branch that has everything.
   const offered = branches.filter((b) => fulfillment === 'delivery' || b.allows_pickup);
-  const able = sortByDistance(offered, from).filter((b) => b.missing.length === 0);
-  const branch = able.find((b) => b.id === branchId) ?? able[0];
-  const canPlace = !busy && lines.length > 0 && Boolean(chosen) && Boolean(branch) && (fulfillment === 'pickup' || addressId !== null);
+  const branch = offered.find((b) => b.id === branchId);
+  const canPlace = !busy && lines.length > 0 && Boolean(chosen) && branch?.missing.length === 0 && (fulfillment === 'pickup' || addressId !== null);
   const nameOf = (variantId: number) => lines.find((l) => l.variant.id === variantId)?.product.name ?? '';
-  // Position found: the nearest branch takes over from an earlier default.
-  const located = (point: Point) => {
-    setFrom(point);
-    setBranchId(null);
-  };
 
   const submit = async () => {
     if (!chosen) return;
@@ -229,7 +220,7 @@ export default function CheckoutScreen() {
       ) : null}
 
       <Section title={t(fulfillment === 'delivery' ? 'checkout.fromBranch' : 'checkout.branch')} delay={150}>
-        <BranchPicker branches={offered} selected={branch?.id ?? null} onSelect={setBranchId} from={from} onLocate={located} nameOf={nameOf} />
+        <BranchPicker branches={offered} selected={branch?.id ?? null} onSelect={setBranchId} nameOf={nameOf} />
       </Section>
 
       <Section title={t('checkout.payment')} delay={180}>
