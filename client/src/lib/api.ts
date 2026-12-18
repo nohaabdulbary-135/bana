@@ -92,6 +92,8 @@ export type AddressInput = { label?: string; city: string; district?: string; st
 export type PaymentMethod = { key: string; name: string; fulfillment: 'delivery' | 'pickup' | null; deposit_percent: number };
 export type PickupBranch = { id: number; name: string; city: string | null; address: string | null; working_hours: string | null };
 export type CheckoutOptions = { payment_methods: PaymentMethod[]; branches: PickupBranch[] };
+/** A branch at checkout; `missing` lists the cart's variant ids it cannot cover. */
+export type CheckoutBranch = PickupBranch & { allows_pickup: boolean; missing: number[] };
 export type OrderItemInput = {
   variant_id: number;
   quantity: number;
@@ -239,6 +241,8 @@ export async function quoteLens(body: { lens_type_id: number; addon_ids: number[
 }
 
 export const getCheckoutOptions = () => request<{ data: CheckoutOptions }>('/checkout/options').then((r) => r.data);
+export const getAvailability = (items: { variant_id: number; quantity: number }[]) =>
+  request<{ data: CheckoutBranch[] }>('/checkout/availability', { method: 'POST', body: JSON.stringify({ items }) }).then((r) => r.data);
 export const placeOrder = (input: OrderInput) => request<{ data: Order }>('/orders', { method: 'POST', body: JSON.stringify(input) }).then((r) => r.data);
 export const getOrders = () => request<{ data: Order[] }>('/orders').then((r) => r.data);
 export const getOrder = (number: string) => request<{ data: Order }>(`/orders/${encodeURIComponent(number)}`).then((r) => r.data);

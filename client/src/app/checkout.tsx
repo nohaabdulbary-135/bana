@@ -5,6 +5,7 @@ import { Image, Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GlassesLoader } from '@/components/animations/BanaLottie';
+import BranchPicker from '@/components/BranchPicker';
 import Button from '@/components/Button';
 import Field from '@/components/Field';
 import { KindIcon, MapPinIcon, PlusIcon, ShopFrontIcon, TruckIcon, WalletIcon } from '@/components/icons';
@@ -14,7 +15,7 @@ import SelectCard from '@/components/SelectCard';
 import StateView from '@/components/StateView';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { ApiError, getAddresses, getCheckoutOptions, placeOrder, type Address, type CheckoutOptions, type OrderItemInput } from '@/lib/api';
+import { ApiError, getAddresses, getAvailability, getCheckoutOptions, placeOrder, type Address, type CheckoutBranch, type CheckoutOptions, type OrderItemInput } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cart, lineUnitTotal, useCart, type CartLine } from '@/lib/cart';
 import { formatPrice } from '@/lib/money';
@@ -57,6 +58,7 @@ export default function CheckoutScreen() {
   const [fulfillment, setFulfillment] = useState<'delivery' | 'pickup'>('delivery');
   const [addressId, setAddressId] = useState<number | null>(null);
   const [branchId, setBranchId] = useState<number | null>(null);
+  const [branches, setBranches] = useState<CheckoutBranch[]>([]);
   const [method, setMethod] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,8 +66,10 @@ export default function CheckoutScreen() {
   const knownIds = useRef<Set<number> | null>(null);
 
   const fetchAll = useCallback(() => {
-    void Promise.all([getCheckoutOptions(), getAddresses()]).then(
-      ([options, addresses]) => {
+    const items = lines.map((l) => ({ variant_id: l.variant.id, quantity: l.quantity }));
+    void Promise.all([getCheckoutOptions(), getAddresses(), items.length > 0 ? getAvailability(items.slice(0, MAX_LINES)) : []]).then(
+      ([options, addresses, available]) => {
+        setBranches(available);
         setLoad({ status: 'ready', options, addresses });
         // An address added on the addresses screen is picked on return; otherwise keep the choice, else the default.
         const added = knownIds.current ? addresses.filter((a) => !knownIds.current?.has(a.id)) : [];
@@ -77,11 +81,10 @@ export default function CheckoutScreen() {
               ? current
               : (addresses.find((a) => a.is_default)?.id ?? addresses[0]?.id ?? null),
         );
-        setBranchId((current) => (options.branches.some((b) => b.id === current) ? current : (options.branches[0]?.id ?? null)));
       },
       () => setLoad((cur) => (cur.status === 'ready' ? cur : { status: 'error' })),
     );
-  }, []);
+  }, [lines]);
 
   // Reload on every focus: coming back from "add address" must show the new address at once.
   useFocusEffect(
@@ -103,7 +106,11 @@ export default function CheckoutScreen() {
   const addresses = load.status === 'ready' ? load.addresses : [];
   const methods = (options?.payment_methods ?? []).filter((m) => m.fulfillment === null || m.fulfillment === fulfillment);
   const chosen = methods.find((m) => m.key === method) ?? methods[0];
-  const canPlace = !busy && lines.length > 0 && Boolean(chosen) && (fulfillment === 'delivery' ? addressId !== null : branchId !== null);
+  // Pickup only from branches that allow it. The order needs a chosen branch that has everything.
+  const offered = branches.filter((b) => fulfillment === 'delivery' || b.allows_pickup);
+  const branch = offered.find((b) => b.id === branchId);
+  const canPlace = !busy && lines.length > 0 && Boolean(chosen) && branch?.missing.length === 0 && (fulfillment === 'pickup' || addressId !== null);
+  const nameOf = (variantId: number) => lines.find((l) => l.variant.id === variantId)?.product.name ?? '';
 
   const submit = async () => {
     if (!chosen) return;
@@ -112,7 +119,8 @@ export default function CheckoutScreen() {
     try {
       const order = await placeOrder({
         fulfillment,
-        ...(fulfillment === 'delivery' ? { address_id: addressId ?? undefined } : { branch_id: branchId ?? undefined }),
+        ...(fulfillment === 'delivery' ? { address_id: addressId ?? undefined } : {}),
+        branch_id: branch?.id,
         payment_method: chosen.key,
         notes: notes.trim() || undefined,
         items: lines.map(toItem),
@@ -129,6 +137,8 @@ export default function CheckoutScreen() {
             ? t(lines.length > MAX_LINES ? 'checkout.tooMany' : 'checkout.unavailable', { count: MAX_LINES })
             : t('checkout.error'),
       );
+      // Stock may have moved since the branches were listed.
+      if (field) fetchAll();
     } finally {
       setBusy(false);
     }
@@ -183,43 +193,34 @@ export default function CheckoutScreen() {
         </View>
       </Section>
 
-      <Section title={t(fulfillment === 'delivery' ? 'checkout.address' : 'checkout.branch')} delay={120}>
-        {/* Keyed by method so switching slides the new list in. */}
-        <FadeInUp key={fulfillment} axis="start" distance={24} duration={300} style={[styles.cards, desktop && styles.cardsRow]}>
-          {fulfillment === 'delivery' ? (
-            <>
-              {addresses.length === 0 ? <Text style={[styles.muted, styles.full]}>{t('checkout.noAddress')}</Text> : null}
-              {addresses.map((a, i) => (
-                <FadeInUp key={a.id} delay={stagger(i, 50)} style={desktop ? styles.half : undefined}>
-                  <SelectCard compact selected={a.id === addressId} onPress={() => setAddressId(a.id)} icon={<MapPinIcon size={26} />}>
-                    <Text style={styles.cardTitle}>{a.label || a.city}</Text>
-                    <Text style={styles.small} numberOfLines={2}>
-                      {[a.city, a.district, a.street].filter(Boolean).join('، ')}
-                    </Text>
-                  </SelectCard>
-                </FadeInUp>
-              ))}
-              <View style={desktop ? styles.half : undefined}>
-                <PressableScale style={styles.addCard} onPress={() => router.push('/addresses')} accessibilityRole="button">
-                  <View style={styles.addIcon}>
-                    <PlusIcon size={22} />
-                  </View>
-                  <Text style={styles.addText}>{t('checkout.addAddress')}</Text>
-                </PressableScale>
-              </View>
-            </>
-          ) : (
-            options?.branches.map((b, i) => (
-              <FadeInUp key={b.id} delay={stagger(i, 50)} style={desktop ? styles.half : undefined}>
-                <SelectCard compact selected={b.id === branchId} onPress={() => setBranchId(b.id)} icon={<ShopFrontIcon size={26} />}>
-                  <Text style={styles.cardTitle}>{b.name}</Text>
-                  {[b.city, b.address].some(Boolean) ? <Text style={styles.small}>{[b.city, b.address].filter(Boolean).join('، ')}</Text> : null}
-                  {b.working_hours ? <Text style={styles.small}>{b.working_hours}</Text> : null}
+      {fulfillment === 'delivery' ? (
+        <Section title={t('checkout.address')} delay={120}>
+          <View style={[styles.cards, desktop && styles.cardsRow]}>
+            {addresses.length === 0 ? <Text style={[styles.muted, styles.full]}>{t('checkout.noAddress')}</Text> : null}
+            {addresses.map((a, i) => (
+              <FadeInUp key={a.id} delay={stagger(i, 50)} style={desktop ? styles.half : undefined}>
+                <SelectCard compact selected={a.id === addressId} onPress={() => setAddressId(a.id)} icon={<MapPinIcon size={26} />}>
+                  <Text style={styles.cardTitle}>{a.label || a.city}</Text>
+                  <Text style={styles.small} numberOfLines={2}>
+                    {[a.city, a.district, a.street].filter(Boolean).join('، ')}
+                  </Text>
                 </SelectCard>
               </FadeInUp>
-            ))
-          )}
-        </FadeInUp>
+            ))}
+            <View style={desktop ? styles.half : undefined}>
+              <PressableScale style={styles.addCard} onPress={() => router.push('/addresses')} accessibilityRole="button">
+                <View style={styles.addIcon}>
+                  <PlusIcon size={22} />
+                </View>
+                <Text style={styles.addText}>{t('checkout.addAddress')}</Text>
+              </PressableScale>
+            </View>
+          </View>
+        </Section>
+      ) : null}
+
+      <Section title={t(fulfillment === 'delivery' ? 'checkout.fromBranch' : 'checkout.branch')} delay={150}>
+        <BranchPicker branches={offered} selected={branch?.id ?? null} onSelect={setBranchId} nameOf={nameOf} />
       </Section>
 
       <Section title={t('checkout.payment')} delay={180}>

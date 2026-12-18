@@ -42,6 +42,30 @@ class OrderController extends Controller
         ]]);
     }
 
+    /**
+     * Every active branch and which of the cart's lines it cannot cover, for the branch choice at checkout.
+     * Says only whether there is enough, never how many are in stock.
+     */
+    public function availability(Request $request): JsonResponse
+    {
+        $items = $request->validate([
+            'items' => ['required', 'list', 'min:1', 'max:100'],
+            'items.*.variant_id' => ['required', 'integer'],
+            'items.*.quantity' => ['required', 'integer', 'between:1,999'],
+        ])['items'];
+        $needed = collect($items)->groupBy('variant_id')->map(fn ($group) => (int) $group->sum('quantity'))->all();
+
+        return response()->json(['data' => Branch::active()->orderBy('sort_order')->get()->map(fn (Branch $branch): array => [
+            'id' => $branch->id,
+            'name' => $branch->name,
+            'city' => $branch->city,
+            'address' => $branch->address,
+            'working_hours' => $branch->working_hours,
+            'allows_pickup' => $branch->allows_pickup,
+            'missing' => $branch->missing($needed),
+        ])]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $orders = $this->customer($request)->orders()->with(['branch', 'items'])->latest('id')->limit(50)->get();

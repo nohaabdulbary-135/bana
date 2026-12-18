@@ -26,7 +26,9 @@ class PlaceOrderRequest extends FormRequest
         $rules = [
             'fulfillment' => ['required', Rule::in(['delivery', 'pickup'])],
             'address_id' => ['required_if:fulfillment,delivery', 'nullable', 'integer'],
-            'branch_id' => ['required_if:fulfillment,pickup', 'nullable', 'integer', Rule::exists('branches', 'id')->where('is_active', true)->where('allows_pickup', true)],
+            // A delivery may name the branch it leaves from; a pickup must, and only a branch that allows it.
+            'branch_id' => ['required_if:fulfillment,pickup', 'nullable', 'integer', Rule::exists('branches', 'id')->where('is_active', true)
+                ->when($this->input('fulfillment') === 'pickup', fn ($rule) => $rule->where('allows_pickup', true))],
             'payment_method' => ['required', 'string', Rule::exists('payment_methods', 'key')->where('is_active', true)],
             'notes' => ['nullable', 'string', 'max:500'],
             // Customers order as much as the stock covers; these caps only keep a request sane.

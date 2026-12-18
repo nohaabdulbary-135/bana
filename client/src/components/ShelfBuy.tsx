@@ -7,14 +7,14 @@ import { BlinkEmpty } from '@/components/animations/BanaLottie';
 import Button from '@/components/Button';
 import ChatHelp from '@/components/ChatHelp';
 import Chip from '@/components/Chip';
-import { MinusIcon, PlusIcon } from '@/components/icons';
-import { FadeInUp, PressableScale, Skeleton, stagger } from '@/components/motion';
+import { FadeInUp, Skeleton, stagger } from '@/components/motion';
+import QuantityStepper from '@/components/QuantityStepper';
 import SelectCard from '@/components/SelectCard';
 import Text from '@/components/Text';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { getPrescriptions, type Currency, type Prescription, type ProductDetail, type Variant } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { cart, MAX_QUANTITY } from '@/lib/cart';
+import { cart } from '@/lib/cart';
 import { formatDate } from '@/lib/date';
 import { formatPrice } from '@/lib/money';
 import { colors } from '@/theme/colors';
@@ -143,15 +143,7 @@ export default function ShelfBuy({ product, variants, currency, onAdded, onBar }
             ))}
           <View style={styles.qtyRow}>
             <Text style={styles.label}>{t(product.kind === 'contact' ? 'shelf.boxes' : 'cart.quantity')}</Text>
-            <View style={styles.qty}>
-              <PressableScale style={styles.qtyBtn} disabled={boxes >= MAX_QUANTITY} onPress={() => update(eye, { boxes: boxes + 1 })} accessibilityRole="button" accessibilityLabel={t('lenses.increase', { field: t('cart.quantity') })}>
-                <PlusIcon size={18} />
-              </PressableScale>
-              <Text style={styles.qtyValue}>{boxes}</Text>
-              <PressableScale style={styles.qtyBtn} disabled={boxes <= (eye ? 0 : 1)} onPress={() => update(eye, { boxes: boxes - 1 })} accessibilityRole="button" accessibilityLabel={t('lenses.decrease', { field: t('cart.quantity') })}>
-                <MinusIcon size={18} />
-              </PressableScale>
-            </View>
+            <QuantityStepper value={boxes} min={eye ? 0 : 1} onChange={(n) => update(eye, { boxes: n })} />
           </View>
           {boxes > 0 && variant && !variant.in_stock && variants.some((v) => v.in_stock) ? <Text style={styles.warn}>{t('stock.soldOutNote')}</Text> : null}
         </FadeInUp>
@@ -244,8 +236,5 @@ const styles = StyleSheet.create({
   hint: { fontSize: 13, color: colors.muted, lineHeight: 22 },
   warn: { fontSize: 13, color: colors.danger },
   qtyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  qty: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  qtyBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  qtyValue: { minWidth: 28, textAlign: 'center', fontSize: 15, fontWeight: '600', color: colors.navy },
   total: { fontSize: 18, fontWeight: '700', color: colors.navy, writingDirection: 'ltr' },
 });
