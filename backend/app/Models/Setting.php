@@ -14,6 +14,9 @@ class Setting extends Model
     /** Units kept back in every branch for each color (SRS §5): the app never sells them. */
     public const SAFETY_STOCK = 'stock.safety_quantity';
 
+    /** A color with at most this many sellable units in a branch is listed as running low in the reports. */
+    public const LOW_STOCK = 'stock.low_quantity';
+
     public const EMAIL_ALERTS = 'alerts.email';
 
     public const WHATSAPP_ALERTS = 'alerts.whatsapp';
@@ -46,6 +49,11 @@ class Setting extends Model
     public static function pendingReminderHours(): int
     {
         return max(0, (int) static::get(self::PENDING_REMINDER_HOURS, 2));
+    }
+
+    public static function lowStock(): int
+    {
+        return max(0, (int) static::get(self::LOW_STOCK, 2));
     }
 
     public static function safetyStock(): int

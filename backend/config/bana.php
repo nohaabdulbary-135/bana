@@ -13,6 +13,9 @@ return [
     |
     */
 
+    // The app stores UTC; reports cut days and months in the business's own timezone.
+    'timezone' => env('BANA_TIMEZONE', 'Asia/Riyadh'),
+
     'currency' => [
         'code' => env('BANA_CURRENCY', 'SAR'),
         'decimals' => (int) env('BANA_CURRENCY_DECIMALS', 2),

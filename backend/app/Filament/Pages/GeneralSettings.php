@@ -44,6 +44,7 @@ class GeneralSettings extends Page
     {
         $this->form->fill([
             'safety_stock' => Setting::safetyStock(),
+            'low_stock' => Setting::lowStock(),
             'email_alerts' => Setting::emailAlerts(),
             'whatsapp_alerts' => Setting::whatsAppAlerts(),
             'pending_hours' => Setting::pendingReminderHours(),
@@ -61,6 +62,13 @@ class GeneralSettings extends Page
                         TextInput::make('safety_stock')
                             ->label('حد الأمان (قطعة)')
                             ->helperText('عدد القطع التي لا يبيعها التطبيق من كل لون في كل فرع. مثال: 1 يعني أن آخر قطعة في الفرع لا تُعرض للبيع. 0 يعطّل الحد.')
+                            ->integer()
+                            ->minValue(0)
+                            ->maxValue(1000)
+                            ->required(),
+                        TextInput::make('low_stock')
+                            ->label('حد «قارب على النفاد» (قطعة)')
+                            ->helperText('يظهر في التقارير كل لون متاحه للبيع في الفرع هذا العدد أو أقل.')
                             ->integer()
                             ->minValue(0)
                             ->maxValue(1000)
@@ -102,6 +110,7 @@ class GeneralSettings extends Page
     {
         $data = $this->form->getState();
         Setting::put(Setting::SAFETY_STOCK, (int) $data['safety_stock']);
+        Setting::put(Setting::LOW_STOCK, (int) $data['low_stock']);
         Setting::put(Setting::EMAIL_ALERTS, (bool) $data['email_alerts']);
         Setting::put(Setting::WHATSAPP_ALERTS, (bool) $data['whatsapp_alerts']);
         Setting::put(Setting::PENDING_REMINDER_HOURS, (int) $data['pending_hours']);
