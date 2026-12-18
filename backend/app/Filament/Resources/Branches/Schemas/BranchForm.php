@@ -24,6 +24,14 @@ class BranchForm
                             ->label('أوقات الدوام')
                             ->helperText('نص حر يظهر للعميل، مثل: 9 ص - 10 م.')
                             ->maxLength(255),
+                        TextInput::make('latitude')
+                            ->label('خط العرض')
+                            ->helperText('من خرائط Google: اضغط بزر الفأرة الأيمن على الفرع، وانسخ الرقم الأول.')
+                            ->numeric()->minValue(-90)->maxValue(90)->requiredWith('longitude'),
+                        TextInput::make('longitude')
+                            ->label('خط الطول')
+                            ->helperText('الرقم الثاني. يُستخدم لترتيب الفروع حسب قربها من العميل.')
+                            ->numeric()->minValue(-180)->maxValue(180)->requiredWith('latitude'),
                         TextInput::make('sort_order')->label('الترتيب')->numeric()->minValue(0)->default(0)->required(),
                         Toggle::make('allows_pickup')
                             ->label('يسمح بالاستلام من الفرع')

@@ -18,7 +18,7 @@ import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { addonPrice, createPrescription, getLenses, getPrescriptions, getProduct, quoteLens, type Prescription as SavedPrescription, type LensAddon, type LensQuote, type Lenses, type LensType, type ProductDetail } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { cart, type Prescription } from '@/lib/cart';
+import { cart, type Prescription, MAX_QUANTITY } from '@/lib/cart';
 import { estimateLensPrice } from '@/lib/lens';
 import { formatPrice } from '@/lib/money';
 import { colors } from '@/theme/colors';
@@ -57,7 +57,9 @@ type Data = { product: ProductDetail; lenses: Lenses };
 
 export default function LensesScreen() {
   const { t } = useTranslation();
-  const { slug, variant: variantParam } = useLocalSearchParams<{ slug: string; variant?: string }>();
+  const { slug, variant: variantParam, qty } = useLocalSearchParams<{ slug: string; variant?: string; qty?: string }>();
+  // Chosen on the product screen: that many identical pairs.
+  const quantity = Math.min(Math.max(Math.trunc(Number(qty)) || 1, 1), MAX_QUANTITY);
   const desktop = useBreakpoint() === 'desktop';
 
   const [data, setData] = useState<Data | null>(null);
@@ -221,12 +223,12 @@ export default function LensesScreen() {
       addonsPrice: ready.addons_price,
       estimated: ready.lens_price === null,
       currency,
-    });
+    }, quantity);
     setAdded(true);
   };
 
   const price = (v: number) => formatPrice(v, currency);
-  const totalLabel = isFrom ? t('lenses.from', { price: price(total) }) : price(total);
+  const totalLabel = isFrom ? t('lenses.from', { price: price(total * quantity) }) : price(total * quantity);
 
   const summary = (
     <SummaryCard
@@ -237,6 +239,7 @@ export default function LensesScreen() {
       rxLine={!type ? null : !type.requires_prescription ? t('lenses.rxNotNeeded') : rxMode === 'later' ? t('lenses.rxLaterShort') : rxMode === 'saved' ? t('lenses.rxSavedShort') : t('lenses.rxEntered')}
       addons={selectedAddons}
       rows={[
+        ...(quantity > 1 ? [{ label: t('cart.quantity'), value: `× ${quantity}` }] : []),
         { label: t('lenses.frame'), value: price(framePrice) },
         { label: t('lenses.lens'), value: type ? (isFrom ? t('lenses.from', { price: price(lensPrice) }) : price(lensPrice)) : '—' },
         { label: t('lenses.addons'), value: addonsPrice ? price(addonsPrice) : t('lenses.none') },

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A store branch, managed from the admin panel (pickup point, stock location).
  */
-#[Fillable(['name', 'city', 'address', 'phone', 'working_hours', 'allows_pickup', 'sort_order', 'is_active'])]
+#[Fillable(['name', 'city', 'address', 'phone', 'working_hours', 'latitude', 'longitude', 'allows_pickup', 'sort_order', 'is_active'])]
 class Branch extends Model
 {
     /** @use HasFactory<BranchFactory> */
@@ -24,6 +24,24 @@ class Branch extends Model
     public function stocks(): HasMany
     {
         return $this->hasMany(BranchStock::class);
+    }
+
+    /**
+     * The lines of a cart this branch cannot cover, counting what open orders hold and the safety stock.
+     *
+     * @param  array<int, int>  $needed  Variant id => quantity.
+     * @return list<int> Variant ids.
+     */
+    public function missing(array $needed, bool $lock = false): array
+    {
+        $query = $this->stocks()->whereIn('product_variant_id', array_keys($needed));
+        $stocks = ($lock ? $query->lockForUpdate() : $query)->pluck('quantity', 'product_variant_id');
+        $safety = Setting::safetyStock();
+
+        return array_values(array_filter(
+            array_keys($needed),
+            fn (int $variantId): bool => ($stocks[$variantId] ?? 0) - StockHold::heldAt($variantId, $this->id, $lock) - $safety < $needed[$variantId],
+        ));
     }
 
     /**
@@ -51,6 +69,6 @@ class Branch extends Model
      */
     protected function casts(): array
     {
-        return ['allows_pickup' => 'boolean', 'is_active' => 'boolean'];
+        return ['latitude' => 'float', 'longitude' => 'float', 'allows_pickup' => 'boolean', 'is_active' => 'boolean'];
     }
 }

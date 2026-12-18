@@ -13,6 +13,7 @@ import FrameSizeCard from '@/components/FrameSizeCard';
 import { CartIcon, KindIcon, ShapeIcon } from '@/components/icons';
 import { FadeInUp, Float, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
+import QuantityStepper from '@/components/QuantityStepper';
 import ShelfBuy, { type ShelfBar } from '@/components/ShelfBuy';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
@@ -36,6 +37,7 @@ export default function ProductScreen() {
   const [state, setState] = useState<State>({ status: 'loading' });
   const [variantId, setVariantId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [shelfBar, setShelfBar] = useState<ShelfBar | null>(null);
   const [addError, setAddError] = useState(false);
@@ -105,7 +107,7 @@ export default function ProductScreen() {
   const percentOff = oldPrice && oldPrice > price ? Math.round(((oldPrice - price) / oldPrice) * 100) : null;
 
   const chooseLenses = () =>
-    router.push({ pathname: '/product/[slug]/lenses', params: { slug: product.slug, ...(variant ? { variant: String(variant.id) } : {}) } });
+    router.push({ pathname: '/product/[slug]/lenses', params: { slug: product.slug, qty: String(quantity), ...(variant ? { variant: String(variant.id) } : {}) } });
 
   // Frame only = the store's no-prescription "none" lens type when it exists (priced by the server), else just the frame.
   const buyFrameOnly = async () => {
@@ -125,7 +127,7 @@ export default function ProductScreen() {
         addonsPrice: 0,
         estimated: false,
         currency,
-      });
+      }, quantity);
       setAdded(true);
     } catch {
       setAddError(true);
@@ -138,6 +140,13 @@ export default function ProductScreen() {
     <View style={styles.priceRow}>
       <Text style={styles.price}>{formatPrice(price, currency)}</Text>
       {oldPrice ? <Text style={styles.oldPrice}>{formatPrice(oldPrice, currency)}</Text> : null}
+    </View>
+  );
+
+  const quantityRow = (
+    <View style={styles.quantityRow}>
+      <Text style={styles.label}>{t('cart.quantity')}</Text>
+      <QuantityStepper value={quantity} onChange={setQuantity} />
     </View>
   );
 
@@ -204,6 +213,7 @@ export default function ProductScreen() {
 
       {desktop && frame ? (
         <FadeInUp delay={280} style={styles.panel}>
+          {quantityRow}
           {actions}
           {addError ? <Text style={styles.error}>{t('product.addError')}</Text> : null}
           <Text style={styles.note}>{t('product.preparation')}</Text>
@@ -279,7 +289,10 @@ export default function ProductScreen() {
 
       {!desktop && frame && (
         <FadeInUp delay={200} distance={40} style={styles.bottomBar}>
-          <View style={styles.bottomPrice}>{priceBlock}</View>
+          <View style={styles.bottomPrice}>
+            {priceBlock}
+            <QuantityStepper value={quantity} onChange={setQuantity} />
+          </View>
           {actions}
           {addError ? <Text style={styles.error}>{t('product.addError')}</Text> : null}
         </FadeInUp>
@@ -448,7 +461,8 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   shelfTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  bottomPrice: { flexDirection: 'row', justifyContent: 'space-between' },
+  bottomPrice: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  quantityRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   status: { alignItems: 'center', paddingVertical: 48, gap: 12, paddingHorizontal: 24 },
   statusText: { fontSize: 15, color: colors.muted, textAlign: 'center' },
   skeletonInfo: { paddingTop: 8 },

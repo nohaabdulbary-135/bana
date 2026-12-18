@@ -11,8 +11,6 @@ use App\Models\LensType;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\ProductVariant;
-use App\Models\Setting;
-use App\Models\StockHold;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -251,25 +249,19 @@ class OrderPlacer
      */
     private function holdBranch(array $data, array $lines): Branch
     {
-        $needed = collect($lines)->groupBy(fn (array $line) => $line['variant']->id)->map(fn ($group) => $group->sum('quantity'));
+        $needed = collect($lines)->groupBy(fn (array $line) => $line['variant']->id)->map(fn ($group) => (int) $group->sum('quantity'))->all();
 
-        $candidates = $data['fulfillment'] === 'pickup'
-            ? Branch::active()->whereKey($data['branch_id'])->get()
-            : Branch::active()->orderBy('sort_order')->get();
-
-        // Units kept back per color in each branch (SRS §5): the app never sells below this.
-        $safety = Setting::safetyStock();
+        // The branch the customer chose; a delivery without a choice goes to the first that has everything.
+        $chosen = $data['branch_id'] ?? null;
+        $candidates = Branch::active()->when($chosen, fn ($query) => $query->whereKey($chosen))->orderBy('sort_order')->get();
 
         foreach ($candidates as $branch) {
-            $stocks = BranchStock::where('branch_id', $branch->id)->whereIn('product_variant_id', $needed->keys())->lockForUpdate()->get()->keyBy('product_variant_id');
-
-            $covers = $needed->every(fn (int $quantity, int $variantId): bool => ($stocks[$variantId]->quantity ?? 0) - StockHold::heldAt($variantId, $branch->id) - $safety >= $quantity);
-            if ($covers) {
+            if ($branch->missing($needed, lock: true) === []) {
                 return $branch;
             }
         }
 
-        throw ValidationException::withMessages(['items' => $data['fulfillment'] === 'pickup'
+        throw ValidationException::withMessages(['items' => $chosen
             ? 'بعض القطع غير متوفرة في هذا الفرع بالكمية المطلوبة.'
             : 'بعض القطع غير متوفرة بالكمية المطلوبة حاليًا.']);
     }
