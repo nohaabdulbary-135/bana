@@ -13,7 +13,7 @@ use Laravel\Sanctum\HasApiTokens;
 /**
  * An app customer, identified by a verified phone number (SRS §8, §9). Staff accounts are `User`.
  */
-#[Fillable(['phone', 'name', 'phone_verified_at'])]
+#[Fillable(['phone', 'name', 'phone_verified_at', 'offers_opt_in'])]
 class Customer extends Authenticatable
 {
     /** @use HasFactory<CustomerFactory> */
@@ -99,6 +99,6 @@ class Customer extends Authenticatable
      */
     protected function casts(): array
     {
-        return ['phone_verified_at' => 'datetime', 'deleted_at' => 'datetime'];
+        return ['phone_verified_at' => 'datetime', 'deleted_at' => 'datetime', 'offers_opt_in' => 'boolean'];
     }
 }

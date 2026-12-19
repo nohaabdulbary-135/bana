@@ -164,3 +164,13 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 | Supervisor (queue + Reverb) و Cron على السيرفر | مع أول نشر للخلفية |
 | تفعيل `DEPLOY_ENABLED` | بعد الهيكلة — أول نشر حقيقي |
 | حذف بيانات العرض: `php artisan bana:wipe-demo` (يعرض ما سيُحذف ويطلب كتابة «حذف»؛ يرفض الإنتاج إلا مع `--allow-production`) | قبل أن يُدخل العميل بياناته الحقيقية |
+
+## إشعارات الجوال (لم تُجهَّز بعد)
+
+الكود جاهز في التطبيق والخلفية، وتبقى خاملة حتى:
+
+1. حساب Expo باسم الشركة، ثم `npx eas-cli@latest init` داخل `client/` (يكتب `extra.eas.projectId` في app.json).
+2. أندرويد: مشروع Firebase للتطبيق `com.bana.optics`، ووضع `google-services.json` في `client/` وربطه بـ `android.googleServicesFile`، ورفع مفتاح FCM V1 إلى EAS (https://docs.expo.dev/push-notifications/push-notifications-setup.md).
+3. آيفون: حساب Apple Developer (99 دولارًا سنويًا)؛ EAS ينشئ مفتاح APNs.
+4. بناء التطبيق بـ EAS وتجربته على جوال حقيقي.
+

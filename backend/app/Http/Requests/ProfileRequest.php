@@ -17,6 +17,9 @@ class ProfileRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['name' => ['required', 'string', 'min:2', 'max:100']];
+        return [
+            'name' => ['required_without:offers_opt_in', 'string', 'min:2', 'max:100'],
+            'offers_opt_in' => ['sometimes', 'boolean'],
+        ];
     }
 }

@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import { getMe, logoutRequest, setTokenProvider, setUnauthorizedHandler, type Customer } from './api';
 import { cart } from './cart';
+import { registerPush, unregisterPush } from './push';
 
 const KEY = 'bana.customer.token';
 
@@ -35,14 +36,18 @@ export const auth = {
     if (!token) return emit({ status: 'signedOut', token: null, customer: null });
     emit({ status: 'signedIn', token, customer: null });
     const customer = await getMe().catch(() => null);
+    // A device that already allowed notifications stays registered; asking happens elsewhere.
+    if (customer) void registerPush(false);
     if (customer && state.token === token) emit({ status: 'signedIn', token, customer });
   },
   async signIn(token: string, customer: Customer) {
     await storage.set(token);
     emit({ status: 'signedIn', token, customer });
+    void registerPush(false);
   },
   setCustomer: (customer: Customer) => emit({ ...state, customer }),
   async signOut() {
+    await unregisterPush();
     await logoutRequest().catch(() => undefined);
     await auth.clear();
   },
