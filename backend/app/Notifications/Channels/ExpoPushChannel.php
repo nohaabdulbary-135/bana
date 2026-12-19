@@ -3,7 +3,9 @@
 namespace App\Notifications\Channels;
 
 use App\Models\Customer;
+use App\Models\PushToken;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -17,14 +19,24 @@ class ExpoPushChannel
 
     public function send(Customer $notifiable, Notification $notification): void
     {
-        $tokens = $notifiable->pushTokens()->pluck('token');
-
-        if ($tokens->isEmpty() || ! method_exists($notification, 'toPush')) {
+        if (! method_exists($notification, 'toPush')) {
             return;
         }
 
-        /** @var array{title: string, body: string, data?: array<string, mixed>} $message */
-        $message = $notification->toPush($notifiable);
+        $this->deliver($notifiable->pushTokens()->pluck('token'), $notification->toPush($notifiable));
+    }
+
+    /**
+     * One message to up to 100 devices; tokens of uninstalled apps are dropped.
+     *
+     * @param  Collection<int, string>  $tokens
+     * @param  array{title: string, body: string, data?: array<string, mixed>}  $message
+     */
+    public function deliver(Collection $tokens, array $message): void
+    {
+        if ($tokens->isEmpty()) {
+            return;
+        }
 
         try {
             $response = Http::timeout(3)->acceptJson()->post(self::ENDPOINT, $tokens->map(fn (string $token): array => [
@@ -41,7 +53,7 @@ class ExpoPushChannel
                 ->keys()->map(fn (int $index): ?string => $tokens->get($index))->filter();
 
             if ($dead->isNotEmpty()) {
-                $notifiable->pushTokens()->whereIn('token', $dead->all())->delete();
+                PushToken::whereIn('token', $dead->all())->delete();
             }
         } catch (\Throwable $e) {
             // Never log the message text: it can mention an order or a prescription.

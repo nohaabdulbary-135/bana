@@ -17,6 +17,7 @@ import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { cancelOrder, getOrder, type Order } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/date';
+import { registerPush } from '@/lib/push';
 import { colors } from '@/theme/colors';
 
 // The web summary column stays in view while the items scroll (react-native-web passes `sticky` through).
@@ -44,6 +45,11 @@ export default function OrderScreen() {
       ),
     [number],
   );
+
+  // Right after ordering is when the question about notifications makes sense.
+  useEffect(() => {
+    if (placed) void registerPush(true);
+  }, [placed]);
 
   useEffect(() => {
     if (status === 'signedIn') void load();

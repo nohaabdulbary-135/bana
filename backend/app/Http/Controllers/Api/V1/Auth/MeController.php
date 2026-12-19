@@ -56,6 +56,8 @@ class MeController extends Controller
     public function logoutEverywhere(Request $request): JsonResponse
     {
         $this->customer($request)->tokens()->delete();
+        // Signed out everywhere means no device should keep getting this customer's notifications.
+        $this->customer($request)->pushTokens()->delete();
 
         return response()->json(null, 204);
     }

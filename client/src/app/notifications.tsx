@@ -9,10 +9,12 @@ import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import { BellIcon, ChatIcon, CheckIcon, PrescriptionIcon, TruckIcon, type IconProps } from '@/components/icons';
 import { FadeInUp, PressableScale, Skeleton, stagger } from '@/components/motion';
+import OffersToggle from '@/components/OffersToggle';
 import Text from '@/components/Text';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { getNotifications, markNotificationsRead, type AppNotification } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { openNotification } from '@/lib/openNotification';
 import { colors } from '@/theme/colors';
 
 const MAX_WIDTH = 760;
@@ -64,13 +66,8 @@ export default function NotificationsScreen() {
 
   const open = (n: AppNotification) => {
     if (!n.read) markRead(n.id);
-    if (n.data.type === 'order' && n.data.number) router.push({ pathname: '/order/[number]', params: { number: n.data.number } });
-    if (n.data.type === 'prescription') router.push('/prescriptions');
-    if (n.data.type === 'chat') {
-      // `topic` and `staff` come with chat replies (backend); without them the general technician thread opens.
-      const data = n.data as { topic?: string; staff?: number };
-      router.push({ pathname: '/chat', params: { with: data.topic === 'doctor' ? 'doctor' : 'technician', staff: String(data.staff ?? 0) } });
-    }
+    // A general message has nowhere further to go than this list.
+    if (n.data.type && n.data.type !== 'general') openNotification(n.data);
   };
 
   const retry = () => {
@@ -92,6 +89,8 @@ export default function NotificationsScreen() {
               </PressableScale>
             ) : null}
           </FadeInUp>
+
+          <OffersToggle />
 
           {status === 'signedOut' ? (
             <FadeInUp style={styles.center}>

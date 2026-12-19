@@ -85,7 +85,7 @@ export type EyePower = { sph: number; cyl: number };
 export const addonPrice = (addon: LensAddon, typeId: number | undefined) => (typeId === undefined ? undefined : addon.type_prices[typeId]) ?? addon.price;
 export type LensQuote = { lens_price: number | null; addons_price: number; total: number | null; price_from: number };
 
-export type Customer = { id: number; phone: string; name: string | null };
+export type Customer = { id: number; phone: string; name: string | null; offers_opt_in: boolean };
 export type Address = { id: number; label: string | null; city: string; district: string | null; street: string; notes: string | null; is_default: boolean };
 export type AddressInput = { label?: string; city: string; district?: string; street: string; notes?: string; is_default?: boolean };
 
@@ -187,6 +187,9 @@ export const verifyOtp = (phone: string, code: string, name?: string) =>
   request<{ data: { token: string; customer: Customer } }>('/auth/otp/verify', { method: 'POST', body: JSON.stringify({ phone, code, name }) }).then((r) => r.data);
 export const getMe = () => request<{ data: Customer }>('/me').then((r) => r.data);
 export const updateMe = (name: string) => request<{ data: Customer }>('/me', { method: 'PATCH', body: JSON.stringify({ name }) }).then((r) => r.data);
+export const setOffersOptIn = (offers_opt_in: boolean) => request<{ data: Customer }>('/me', { method: 'PATCH', body: JSON.stringify({ offers_opt_in }) }).then((r) => r.data);
+export const savePushToken = (token: string, platform: string) => request<void>('/me/push-token', { method: 'POST', body: JSON.stringify({ token, platform }) });
+export const deletePushToken = (token: string) => request<void>('/me/push-token', { method: 'DELETE', body: JSON.stringify({ token }) });
 export type PageKey = 'privacy' | 'terms' | 'returns';
 export type PageBlock = { type: 'heading' | 'paragraph'; text: string };
 export type PolicyPage = { key: PageKey; title: string; blocks: PageBlock[]; updated_at: string | null };
@@ -274,7 +277,7 @@ export async function createPrescription(input: PrescriptionInput): Promise<Pres
   return (await request<{ data: Prescription }>('/me/prescriptions', { method: 'POST', body: form })).data;
 }
 
-export type AppNotification = { id: string; title: string; body: string; data: { type?: 'order' | 'prescription' | 'chat'; number?: string; id?: number }; read: boolean; created_at: string };
+export type AppNotification = { id: string; title: string; body: string; data: { type?: 'order' | 'prescription' | 'chat' | 'offers' | 'general'; number?: string; id?: number; topic?: string; staff?: number }; read: boolean; created_at: string };
 export const getNotifications = () => request<{ data: AppNotification[]; meta: { unread: number } }>('/me/notifications');
 /** Badge count only: `per_page=0` returns no rows, just `meta.unread`. */
 export const getUnreadCount = () => request<{ meta: { unread: number } }>('/me/notifications?per_page=0').then((r) => r.meta.unread);

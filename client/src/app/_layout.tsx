@@ -13,6 +13,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { auth } from '@/lib/auth';
+import { usePushTaps } from '@/lib/push';
 
 // Native RTL comes from the expo-localization plugin (forcesRTL in app.json); web needs the page direction.
 if (Platform.OS === 'web') {
@@ -29,6 +30,7 @@ export default function RootLayout() {
   });
 
   const ready = fontsLoaded || !!fontError;
+  usePushTaps();
 
   useEffect(() => {
     void auth.restore();

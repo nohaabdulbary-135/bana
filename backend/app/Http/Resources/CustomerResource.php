@@ -20,6 +20,7 @@ class CustomerResource extends JsonResource
             'id' => $this->id,
             'phone' => $this->phone,
             'name' => $this->name,
+            'offers_opt_in' => (bool) $this->offers_opt_in,
         ];
     }
 }
