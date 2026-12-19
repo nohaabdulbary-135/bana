@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\Discounts;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
@@ -20,6 +21,8 @@ class ProductResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        // Running discounts first: every price below is then what the customer pays today.
+        app(Discounts::class)->apply($this->resource);
         $variants = ProductVariantResource::collection($this->listedVariants())->resolve($request);
         $cheapest = $this->variants->sortBy('price')->first();
         $cheapestDiscount = $this->discountPercent($cheapest?->price, $cheapest?->compare_at_price);

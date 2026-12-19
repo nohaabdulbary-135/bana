@@ -87,6 +87,18 @@ export const cart = {
     emit(existing ? lines.map((l) => (l === existing ? { ...l, quantity: clamp(l.quantity + quantity) } : l)) : [...lines, added]);
   },
   clear: () => emit([]),
+  /** Today's server prices, in the order of `ids`. True when any line changed. */
+  reprice: (ids: string[], prices: { frame_price: number; lens_price: number; addons_price: number }[]) => {
+    let changed = false;
+    const next = lines.map((l) => {
+      const p = prices[ids.indexOf(l.id)];
+      if (!p || (p.frame_price === l.framePrice && p.lens_price === l.lensPrice && p.addons_price === l.addonsPrice)) return l;
+      changed = true;
+      return { ...l, framePrice: p.frame_price, lensPrice: p.lens_price, addonsPrice: p.addons_price };
+    });
+    if (changed) emit(next);
+    return changed;
+  },
   remove: (id: string) => emit(lines.filter((l) => l.id !== id)),
   setQuantity: (id: string, quantity: number) => emit(lines.map((l) => (l.id === id ? { ...l, quantity: clamp(quantity) } : l))),
 };
