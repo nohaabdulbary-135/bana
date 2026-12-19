@@ -104,6 +104,7 @@ export type OrderItemInput = {
 };
 export type OrderInput = { fulfillment: 'delivery' | 'pickup'; address_id?: number; branch_id?: number; payment_method: string; notes?: string; coupon?: string; items: OrderItemInput[] };
 export type CouponQuote = { coupon: string; subtotal: number; discount: number };
+export type CartQuote = { subtotal: number; lines: { frame_price: number; lens_price: number; addons_price: number }[] };
 export type OrderLine = {
   kind: ProductKind;
   product_name: string; brand_name: string | null; color_name: string; quantity: number; frame_price: number;
@@ -246,6 +247,8 @@ export const getAvailability = (items: { variant_id: number; quantity: number }[
   request<{ data: CheckoutBranch[] }>('/checkout/availability', { method: 'POST', body: JSON.stringify({ items }) }).then((r) => r.data);
 export const checkCoupon = (coupon: string, items: OrderItemInput[]) =>
   request<{ data: CouponQuote }>('/checkout/coupon', { method: 'POST', body: JSON.stringify({ coupon, items }) }).then((r) => r.data);
+export const quoteCart = (items: OrderItemInput[]) =>
+  request<{ data: CartQuote }>('/checkout/coupon', { method: 'POST', body: JSON.stringify({ items }) }).then((r) => r.data);
 export const placeOrder = (input: OrderInput) => request<{ data: Order }>('/orders', { method: 'POST', body: JSON.stringify(input) }).then((r) => r.data);
 export const getOrders = () => request<{ data: Order[] }>('/orders').then((r) => r.data);
 export const getOrder = (number: string) => request<{ data: Order }>(`/orders/${encodeURIComponent(number)}`).then((r) => r.data);

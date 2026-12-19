@@ -16,7 +16,7 @@ import SelectCard from '@/components/SelectCard';
 import StateView from '@/components/StateView';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { ApiError, getAddresses, getAvailability, getCheckoutOptions, placeOrder, type Address, type CheckoutBranch, type CheckoutOptions, type CouponQuote, type OrderItemInput } from '@/lib/api';
+import { ApiError, getAddresses, getAvailability, getCheckoutOptions, placeOrder, quoteCart, type Address, type CheckoutBranch, type CheckoutOptions, type CouponQuote, type OrderItemInput } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cart, lineUnitTotal, useCart, type CartLine } from '@/lib/cart';
 import { formatPrice } from '@/lib/money';
@@ -69,8 +69,21 @@ export default function CheckoutScreen() {
   const [error, setError] = useState<string | null>(null);
   const knownIds = useRef<Set<number> | null>(null);
 
+  const [repriced, setRepriced] = useState(false);
+
   const fetchAll = useCallback(() => {
     const items = lines.map((l) => ({ variant_id: l.variant.id, quantity: l.quantity }));
+    // A discount may have started or ended since the items were added: show what will really be charged.
+    const priced = lines.slice(0, MAX_LINES);
+    if (priced.length > 0) {
+      void quoteCart(priced.map(toItem)).then(
+        (quote) => {
+          if (cart.reprice(priced.map((l) => l.id), quote.lines)) setRepriced(true);
+        },
+        // The order itself reports what is wrong with a line.
+        () => {},
+      );
+    }
     void Promise.all([getCheckoutOptions(), getAddresses(), items.length > 0 ? getAvailability(items.slice(0, MAX_LINES)) : []]).then(
       ([options, addresses, available]) => {
         setBranches(available);
@@ -282,6 +295,7 @@ export default function CheckoutScreen() {
         </View>
       ))}
       <View style={styles.divider} />
+      {repriced ? <Text style={styles.small}>{t('checkout.repriced')}</Text> : null}
       <CouponBox items={() => lines.map(toItem)} applied={coupon} onApply={(quote) => setQuoted(quote ? { lines, quote } : null)} error={couponError} onError={setCouponError} />
       {coupon && currency ? (
         <>

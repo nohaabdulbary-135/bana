@@ -7,6 +7,7 @@ use App\Http\Requests\ProductIndexRequest;
 use App\Http\Resources\ProductDetailResource;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Services\Discounts;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,10 +41,10 @@ class ProductController extends Controller
                 fn (Builder $brand) => $brand->where('slug', $slug),
             ))
             // Only frames with a real reduction on at least one active color.
-            ->when($request->boolean('on_sale'), fn (Builder $query) => $query->whereHas(
-                'variants',
-                fn (Builder $variant) => $variant->where('is_active', true)->whereNotNull('compare_at_price')->whereColumn('compare_at_price', '>', 'price'),
-            ))
+            ->when($request->boolean('on_sale'), fn (Builder $query) => $query->where(function (Builder $sale): void {
+                $sale->whereHas('variants', fn (Builder $variant) => $variant->where('is_active', true)->whereNotNull('compare_at_price')->whereColumn('compare_at_price', '>', 'price'));
+                app(Discounts::class)->orCovered($sale);
+            }))
             ->when($request->validated('shape'), fn (Builder $query, string $shape) => $query->where('shape', $shape))
             // The app's search box promises frames or brands, so match either name.
             ->when($request->validated('q'), fn (Builder $query, string $search) => $query->where(
@@ -53,7 +54,7 @@ class ProductController extends Controller
 
         match ($request->validated('sort') ?? 'new') {
             'price_asc', 'price_desc' => $query
-                ->withMin(['variants as min_price' => fn (Builder $variant) => $variant->where('is_active', true)], 'price')
+                ->withMin(['variants as min_price' => fn (Builder $variant) => $variant->where('is_active', true)], app(Discounts::class)->sortPrice())
                 ->orderBy('min_price', $request->validated('sort') === 'price_asc' ? 'asc' : 'desc'),
             default => $query->latest(),
         };

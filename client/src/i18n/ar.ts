@@ -498,6 +498,7 @@ export default {
     chooseOther: '«{{names}}» غير متوفر في هذا الفرع بالكمية المطلوبة. اختر فرعًا آخر.',
     chooseBranch: 'اختر الفرع لإكمال الطلب.',
     coupon: 'عندك كوبون؟',
+    repriced: 'تغيّرت بعض الأسعار منذ إضافتها للسلة، والمعروض الآن هو السعر الحالي.',
     couponApply: 'تطبيق',
     couponApplied: 'طُبّق الكوبون {{code}}',
     couponRemove: 'إزالة',

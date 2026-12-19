@@ -69,7 +69,7 @@ class OrderController extends Controller
 
     public function coupon(CheckCouponRequest $request, OrderPlacer $placer): JsonResponse
     {
-        return response()->json(['data' => $placer->quoteCoupon($this->customer($request), $request->validated('items'), $request->validated('coupon'))]);
+        return response()->json(['data' => $placer->quote($this->customer($request), $request->validated('items'), $request->validated('coupon'))]);
     }
 
     public function index(Request $request): JsonResponse

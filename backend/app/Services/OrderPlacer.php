@@ -11,6 +11,7 @@ use App\Models\LensType;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\ProductVariant;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -73,17 +74,22 @@ class OrderPlacer
     }
 
     /**
-     * What a code would take off this cart, priced exactly as the order would be.
+     * Today's prices for this cart, exactly as the order would be priced, and what a code would take off.
      *
      * @param  list<array<string, mixed>>  $items
-     * @return array{coupon: string, subtotal: int, discount: int}
+     * @return array{coupon: ?string, subtotal: int, discount: int, lines: list<array{frame_price: int, lens_price: int, addons_price: int}>}
      */
-    public function quoteCoupon(Customer $customer, array $items, string $code): array
+    public function quote(Customer $customer, array $items, ?string $code = null): array
     {
         $lines = $this->priceLines($customer, $items);
-        $result = app(CouponDiscount::class)->for($code, $customer, $lines);
+        $result = filled($code) ? app(CouponDiscount::class)->for($code, $customer, $lines) : null;
 
-        return ['coupon' => $result['coupon']->code, 'subtotal' => $this->subtotal($lines), 'discount' => $result['amount']];
+        return [
+            'coupon' => $result['coupon']->code ?? null,
+            'subtotal' => $this->subtotal($lines),
+            'discount' => $result['amount'] ?? 0,
+            'lines' => array_map(fn (array $line): array => Arr::only($line, ['frame_price', 'lens_price', 'addons_price']), $lines),
+        ];
     }
 
     /**
@@ -153,6 +159,8 @@ class OrderPlacer
         foreach ($items as $index => $item) {
             $variant = $variants[$item['variant_id']];
             abort_unless($variant->product?->is_active && $variant->product->brand?->is_active, 422, 'منتج غير متاح.');
+
+            app(Discounts::class)->apply($variant->product, $variant);
 
             $line = [
                 'variant' => $variant,
