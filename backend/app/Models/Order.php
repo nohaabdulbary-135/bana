@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A customer order. Statuses only move along STATUSES' transitions; amounts are frozen at placement.
  */
-#[Fillable(['number', 'customer_id', 'status', 'fulfillment', 'branch_id', 'address', 'payment_method', 'deposit_percent', 'currency_code', 'currency_decimals', 'subtotal', 'deposit_amount', 'is_estimated', 'notes', 'cancelled_at', 'completed_at'])]
+#[Fillable(['number', 'customer_id', 'status', 'fulfillment', 'branch_id', 'address', 'payment_method', 'deposit_percent', 'currency_code', 'currency_decimals', 'subtotal', 'coupon_id', 'coupon_code', 'discount_amount', 'deposit_amount', 'is_estimated', 'notes', 'cancelled_at', 'completed_at'])]
 class Order extends Model
 {
     public const STATUSES = [
@@ -46,7 +46,7 @@ class Order extends Model
 
     public function total(): int
     {
-        return $this->subtotal;
+        return $this->subtotal - (int) $this->discount_amount;
     }
 
     /**

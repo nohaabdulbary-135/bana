@@ -72,7 +72,7 @@ class OrderResource extends Resource
                 TextColumn::make('status')->label('الحالة')->badge()->formatStateUsing(fn (string $state): string => Order::STATUSES[$state] ?? $state),
                 TextColumn::make('fulfillment')->label('الاستلام')->formatStateUsing(fn (string $state): string => Order::FULFILLMENTS[$state] ?? $state),
                 TextColumn::make('branch.name')->label('الفرع'),
-                TextColumn::make('subtotal')->label('الإجمالي')->formatStateUsing(fn (int $state, Order $record): string => number_format($state / 10 ** $record->currency_decimals, $record->currency_decimals).' '.$record->currency_code),
+                TextColumn::make('subtotal')->label('الإجمالي')->formatStateUsing(fn (Order $record): string => number_format($record->total() / 10 ** $record->currency_decimals, $record->currency_decimals).' '.$record->currency_code),
                 TextColumn::make('created_at')->label('وقت الطلب')->since()->sortable(),
             ])
             ->filters([

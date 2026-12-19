@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlassesLoader } from '@/components/animations/BanaLottie';
 import BranchPicker from '@/components/BranchPicker';
 import Button from '@/components/Button';
+import CouponBox from '@/components/CouponBox';
 import Field from '@/components/Field';
 import { KindIcon, MapPinIcon, PlusIcon, ShopFrontIcon, TruckIcon, WalletIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, stagger } from '@/components/motion';
@@ -15,7 +16,7 @@ import SelectCard from '@/components/SelectCard';
 import StateView from '@/components/StateView';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { ApiError, getAddresses, getAvailability, getCheckoutOptions, placeOrder, type Address, type CheckoutBranch, type CheckoutOptions, type OrderItemInput } from '@/lib/api';
+import { ApiError, getAddresses, getAvailability, getCheckoutOptions, placeOrder, type Address, type CheckoutBranch, type CheckoutOptions, type CouponQuote, type OrderItemInput } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cart, lineUnitTotal, useCart, type CartLine } from '@/lib/cart';
 import { formatPrice } from '@/lib/money';
@@ -61,6 +62,9 @@ export default function CheckoutScreen() {
   const [branches, setBranches] = useState<CheckoutBranch[]>([]);
   const [method, setMethod] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
+  // A quote holds only for the cart it was made for.
+  const [quoted, setQuoted] = useState<{ lines: CartLine[]; quote: CouponQuote } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const knownIds = useRef<Set<number> | null>(null);
@@ -102,6 +106,8 @@ export default function CheckoutScreen() {
   const count = lines.reduce((n, l) => n + l.quantity, 0);
   const total = lines.reduce((sum, l) => sum + lineUnitTotal(l) * l.quantity, 0);
   const estimated = lines.some((l) => l.estimated);
+  const coupon = quoted?.lines === lines ? quoted.quote : null;
+  const toPay = total - (coupon?.discount ?? 0);
   const options = load.status === 'ready' ? load.options : null;
   const addresses = load.status === 'ready' ? load.addresses : [];
   const methods = (options?.payment_methods ?? []).filter((m) => m.fulfillment === null || m.fulfillment === fulfillment);
@@ -123,6 +129,7 @@ export default function CheckoutScreen() {
         branch_id: branch?.id,
         payment_method: chosen.key,
         notes: notes.trim() || undefined,
+        coupon: coupon?.coupon,
         items: lines.map(toItem),
       });
       cart.clear();
@@ -130,8 +137,16 @@ export default function CheckoutScreen() {
     } catch (e) {
       const field = e instanceof ApiError && e.status === 422 ? Object.keys(e.errors).find((k) => k.startsWith('items')) : undefined;
       const line = lines[Number(field?.split('.')[1] ?? NaN)];
+      // The code may have run out since it was applied: drop it and say why.
+      const refused = e instanceof ApiError ? e.errors.coupon?.[0] : undefined;
+      if (refused) {
+        setQuoted(null);
+        setCouponError(refused);
+      }
       setError(
-        line
+        refused
+          ? refused
+          : line
           ? t('checkout.lineError', { name: line.product.name })
           : field === 'items'
             ? t(lines.length > MAX_LINES ? 'checkout.tooMany' : 'checkout.unavailable', { count: MAX_LINES })
@@ -242,7 +257,7 @@ export default function CheckoutScreen() {
     </View>
   );
 
-  const totalValue = currency ? formatPrice(total, currency) : '';
+  const totalValue = currency ? formatPrice(toPay, currency) : '';
 
   const summary = (
     <View style={styles.summary}>
@@ -267,6 +282,19 @@ export default function CheckoutScreen() {
         </View>
       ))}
       <View style={styles.divider} />
+      <CouponBox items={() => lines.map(toItem)} applied={coupon} onApply={(quote) => setQuoted(quote ? { lines, quote } : null)} error={couponError} onError={setCouponError} />
+      {coupon && currency ? (
+        <>
+          <View style={styles.totalRow}>
+            <Text style={styles.small}>{t('checkout.subtotal')}</Text>
+            <Text style={styles.linePrice}>{formatPrice(total, currency)}</Text>
+          </View>
+          <View style={styles.totalRow}>
+            <Text style={styles.small}>{t('checkout.discount')}</Text>
+            <Text style={styles.discount}>{formatPrice(-coupon.discount, currency)}</Text>
+          </View>
+        </>
+      ) : null}
       <View style={styles.totalRow}>
         <Text style={styles.sectionTitle}>{t('checkout.total')}</Text>
         <Text style={styles.total}>{totalValue}</Text>
@@ -367,6 +395,7 @@ const styles = StyleSheet.create({
   thumbImage: { width: 50, height: 34 },
   lineName: { fontSize: 14, fontWeight: '600', color: colors.foreground },
   linePrice: { fontSize: 14, fontWeight: '600', color: colors.navy },
+  discount: { fontSize: 14, fontWeight: '700', color: colors.danger, writingDirection: 'ltr' },
   divider: { height: 1, backgroundColor: colors.border },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   total: { fontSize: 20, fontWeight: '700', color: colors.navy },

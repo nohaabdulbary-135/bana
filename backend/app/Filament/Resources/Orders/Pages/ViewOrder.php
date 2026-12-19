@@ -112,7 +112,10 @@ class ViewOrder extends ViewRecord
             ]),
             Section::make('الدفع')->columns(3)->schema([
                 TextEntry::make('payment_method')->label('الطريقة')->formatStateUsing(fn (string $state): string => PaymentMethod::where('key', $state)->value('name') ?? $state),
-                TextEntry::make('subtotal')->label('الإجمالي')->formatStateUsing(fn (int $state, Order $record): string => self::money($state, $record)),
+                TextEntry::make('coupon_code')->label('الكوبون')->visible(fn (Order $record): bool => filled($record->coupon_code)),
+                TextEntry::make('discount_amount')->label('الخصم')->visible(fn (Order $record): bool => $record->discount_amount > 0)
+                    ->formatStateUsing(fn (int $state, Order $record): string => self::money($state, $record)),
+                TextEntry::make('subtotal')->label('الإجمالي')->formatStateUsing(fn (Order $record): string => self::money($record->total(), $record)),
                 TextEntry::make('deposit_amount')->label('العربون')->formatStateUsing(fn (int $state, Order $record): string => self::money($state, $record)),
                 TextEntry::make('is_estimated')->label('السعر')->formatStateUsing(fn (bool $state): string => $state ? 'تقديري: يؤكد الفني سعر العدسة' : 'نهائي')->columnSpanFull(),
             ]),

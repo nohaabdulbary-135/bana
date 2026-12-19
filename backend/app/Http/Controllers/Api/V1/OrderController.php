@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CheckCouponRequest;
 use App\Http\Requests\PlaceOrderRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Branch;
@@ -64,6 +65,11 @@ class OrderController extends Controller
             'allows_pickup' => $branch->allows_pickup,
             'missing' => $branch->missing($needed),
         ])]);
+    }
+
+    public function coupon(CheckCouponRequest $request, OrderPlacer $placer): JsonResponse
+    {
+        return response()->json(['data' => $placer->quoteCoupon($this->customer($request), $request->validated('items'), $request->validated('coupon'))]);
     }
 
     public function index(Request $request): JsonResponse

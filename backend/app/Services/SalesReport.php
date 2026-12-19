@@ -68,6 +68,7 @@ class SalesReport
             ...$this->lenses($lines),
             $this->orderGroups('طرق الدفع', 'طريقة الدفع', $sales, fn (Order $order): string => PaymentMethod::where('key', $order->payment_method)->value('name') ?? $order->payment_method),
             $this->orderGroups('التوصيل والاستلام', 'الطريقة', $sales, fn (Order $order): string => Order::FULFILLMENTS[$order->fulfillment] ?? $order->fulfillment),
+            $this->coupons($sales),
             $this->statuses($placed),
             ...($this->withCustomers ? $this->customers($sales) : []),
             $this->stock(),
@@ -125,9 +126,9 @@ class SalesReport
     private function summary($sales, $previous): array
     {
         $figures = fn ($orders): array => [
-            (int) $orders->sum('subtotal'),
+            (int) $orders->sum(fn (Order $o): int => $o->total()),
             $orders->count(),
-            $orders->count() ? intdiv((int) $orders->sum('subtotal'), $orders->count()) : 0,
+            $orders->count() ? intdiv((int) $orders->sum(fn (Order $o): int => $o->total()), $orders->count()) : 0,
             (int) $orders->sum(fn (Order $order) => $order->items->sum('quantity')),
         ];
         [$now, $before] = [$figures($sales), $figures($previous)];
@@ -152,7 +153,7 @@ class SalesReport
         $rows = [];
         for ($day = $this->from; $day <= $this->to; $day = $days > 62 ? $day->startOfMonth()->addMonth() : $day->addDay()) {
             $orders = $by->get($day->format($format), collect());
-            $rows[] = [$day->format($format), $orders->count(), (int) $orders->sum('subtotal')];
+            $rows[] = [$day->format($format), $orders->count(), (int) $orders->sum(fn (Order $o): int => $o->total())];
         }
 
         return $this->section('المبيعات عبر الزمن', [$days > 62 ? 'الشهر' : 'اليوم', 'الطلبات', 'المبيعات'], $rows, [2]);
@@ -164,7 +165,7 @@ class SalesReport
             ->map(function (Branch $branch) use ($sales, $placed): array {
                 $orders = $sales->where('branch_id', $branch->id);
                 $all = $placed->where('branch_id', $branch->id);
-                $total = (int) $orders->sum('subtotal');
+                $total = (int) $orders->sum(fn (Order $o): int => $o->total());
 
                 return [
                     $branch->name,
@@ -219,9 +220,17 @@ class SalesReport
 
     private function orderGroups(string $title, string $label, $sales, callable $key): array
     {
-        $rows = $sales->groupBy($key)->map(fn ($group, $name): array => [(string) $name, $group->count(), (int) $group->sum('subtotal')]);
+        $rows = $sales->groupBy($key)->map(fn ($group, $name): array => [(string) $name, $group->count(), (int) $group->sum(fn (Order $o): int => $o->total())]);
 
         return $this->section($title, [$label, 'الطلبات', 'المبيعات'], $rows->sortByDesc(2), [2]);
+    }
+
+    private function coupons($sales): array
+    {
+        $rows = $sales->whereNotNull('coupon_code')->groupBy('coupon_code')
+            ->map(fn ($group, $code): array => [(string) $code, $group->count(), (int) $group->sum('discount_amount'), (int) $group->sum(fn (Order $o): int => $o->total())]);
+
+        return $this->section('الكوبونات', ['الرمز', 'الطلبات', 'الخصم', 'المبيعات بعد الخصم'], $rows->sortByDesc(3), [2, 3]);
     }
 
     private function statuses($placed): array
@@ -244,7 +253,7 @@ class SalesReport
             ->when($this->branchId, fn (Builder $q) => $q->whereHas('orders', fn (Builder $o) => $this->scoped($o)))
             ->count();
         $people = Customer::whereIn('id', $by->keys())->get(['id', 'name', 'phone'])->keyBy('id');
-        $top = $by->map(fn ($orders, $id): array => [$people[$id]->name ?? '—', $people[$id]->phone ?? '—', $orders->count(), (int) $orders->sum('subtotal')])
+        $top = $by->map(fn ($orders, $id): array => [$people[$id]->name ?? '—', $people[$id]->phone ?? '—', $orders->count(), (int) $orders->sum(fn (Order $o): int => $o->total())])
             ->sortByDesc(3)->take(10);
 
         return [

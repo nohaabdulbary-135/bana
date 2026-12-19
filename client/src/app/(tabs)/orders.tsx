@@ -119,7 +119,7 @@ function OrderCard({ order }: { order: Order }) {
           <Text style={styles.small}>{t('orders.items', { count })}</Text>
         </View>
         <View style={styles.meta}>
-          <Text style={styles.total}>{formatPrice(order.subtotal, order.currency)}</Text>
+          <Text style={styles.total}>{formatPrice(order.total, order.currency)}</Text>
           <ChevronForwardIcon size={18} color={colors.muted} />
         </View>
       </View>
