@@ -62,6 +62,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('/checkout/options', [OrderController::class, 'options'])->name('checkout.options');
         Route::post('/checkout/availability', [OrderController::class, 'availability'])->middleware('throttle:60,1')->name('checkout.availability');
+        Route::post('/checkout/coupon', [OrderController::class, 'coupon'])->middleware('throttle:30,1')->name('checkout.coupon');
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
         Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
         Route::get('/orders/{number}', [OrderController::class, 'show'])->name('orders.show');

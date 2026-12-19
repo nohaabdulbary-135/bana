@@ -42,9 +42,21 @@ export default function OrderLines({ order, part = 'all' }: { order: Order; part
         : null}
       {part !== 'items' ? (
         <View style={[styles.totals, part === 'all' && styles.totalsDivider]}>
+          {order.discount_amount > 0 ? (
+            <>
+              <View style={styles.totalRow}>
+                <Text style={styles.muted}>{t('orders.subtotal')}</Text>
+                <Text style={styles.name}>{formatPrice(order.subtotal, order.currency)}</Text>
+              </View>
+              <View style={styles.totalRow}>
+                <Text style={styles.muted}>{t('orders.discount', { code: order.coupon_code })}</Text>
+                <Text style={styles.name}>{formatPrice(-order.discount_amount, order.currency)}</Text>
+              </View>
+            </>
+          ) : null}
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>{t('orders.total')}</Text>
-            <Text style={styles.total}>{formatPrice(order.subtotal, order.currency)}</Text>
+            <Text style={styles.total}>{formatPrice(order.total, order.currency)}</Text>
           </View>
           {order.deposit_amount > 0 ? (
             <View style={styles.totalRow}>

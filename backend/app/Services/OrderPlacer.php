@@ -38,7 +38,9 @@ class OrderPlacer
             $branch = $this->holdBranch($data, $lines);
             $currency = Currency::base();
             $method = PaymentMethod::where('key', $data['payment_method'])->firstOrFail();
-            $subtotal = collect($lines)->sum(fn (array $line): int => ($line['frame_price'] + $line['lens_price'] + $line['addons_price']) * $line['quantity']);
+            $subtotal = $this->subtotal($lines);
+            $discount = filled($data['coupon'] ?? null) ? app(CouponDiscount::class)->for($data['coupon'], $customer, $lines, lock: true) : null;
+            $total = $subtotal - ($discount['amount'] ?? 0);
 
             $order = Order::create([
                 'number' => 'TMP-'.Str::random(12),
@@ -52,7 +54,10 @@ class OrderPlacer
                 'currency_code' => $currency['code'],
                 'currency_decimals' => $currency['decimals'],
                 'subtotal' => $subtotal,
-                'deposit_amount' => intdiv($subtotal * $method->deposit_percent, 100),
+                'coupon_id' => $discount['coupon']->id ?? null,
+                'coupon_code' => $discount['coupon']->code ?? null,
+                'discount_amount' => $discount['amount'] ?? 0,
+                'deposit_amount' => intdiv($total * $method->deposit_percent, 100),
                 'is_estimated' => collect($lines)->contains('is_estimated', true),
                 'notes' => $data['notes'] ?? null,
             ]);
@@ -65,6 +70,28 @@ class OrderPlacer
 
             return $order;
         }, 3); // Retried if two orders deadlock on the same stock rows.
+    }
+
+    /**
+     * What a code would take off this cart, priced exactly as the order would be.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return array{coupon: string, subtotal: int, discount: int}
+     */
+    public function quoteCoupon(Customer $customer, array $items, string $code): array
+    {
+        $lines = $this->priceLines($customer, $items);
+        $result = app(CouponDiscount::class)->for($code, $customer, $lines);
+
+        return ['coupon' => $result['coupon']->code, 'subtotal' => $this->subtotal($lines), 'discount' => $result['amount']];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $lines
+     */
+    private function subtotal(array $lines): int
+    {
+        return (int) collect($lines)->sum(fn (array $line): int => ($line['frame_price'] + $line['lens_price'] + $line['addons_price']) * $line['quantity']);
     }
 
     /**
