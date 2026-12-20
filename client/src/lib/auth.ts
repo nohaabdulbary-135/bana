@@ -47,14 +47,16 @@ export const auth = {
   },
   setCustomer: (customer: Customer) => emit({ ...state, customer }),
   async signOut() {
-    await unregisterPush();
-    await logoutRequest().catch(() => undefined);
+    // In order (the logout revokes the token the push delete needs); a slow network must not keep the customer from signing out.
+    const requests = unregisterPush().then(() => logoutRequest().catch(() => undefined));
+    await Promise.race([requests, new Promise((done) => setTimeout(done, 3000))]);
+    // Only a chosen sign-out empties the cart: an expired session (401) keeps it for the next sign-in.
+    cart.clear();
     await auth.clear();
   },
   async clear() {
     // Signed out first, so concurrent 401s see no token and don't clear twice.
     emit({ status: 'signedOut', token: null, customer: null });
-    cart.clear();
     await storage.clear().catch(() => undefined);
   },
 };

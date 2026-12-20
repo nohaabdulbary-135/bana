@@ -30,7 +30,7 @@ export default function RootLayout() {
   });
 
   const ready = fontsLoaded || !!fontError;
-  usePushTaps();
+  usePushTaps(ready);
 
   useEffect(() => {
     void auth.restore();

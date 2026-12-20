@@ -8,4 +8,4 @@ export async function registerPush(_ask: boolean): Promise<'ok' | 'denied' | 'un
 export async function unregisterPush(): Promise<void> {}
 
 /** Opens what a tapped phone notification points to. */
-export function usePushTaps(): void {}
+export function usePushTaps(_ready: boolean): void {}

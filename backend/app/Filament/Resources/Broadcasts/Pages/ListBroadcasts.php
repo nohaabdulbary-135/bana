@@ -11,6 +11,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Support\Facades\Cache;
 
 class ListBroadcasts extends ListRecords
 {
@@ -34,7 +35,13 @@ class ListBroadcasts extends ListRecords
                     Toggle::make('opens_sale')->label('الضغط عليه يفتح المنتجات المخفضة')->default(true),
                 ])
                 ->modalSubmitActionLabel('إرسال')
-                ->action(function (array $data): void {
+                ->action(function (array $data, Action $action): void {
+                    // A double click, or a resend after a slow request timed out, must not reach every customer twice.
+                    if (! Cache::add('broadcast:'.sha1($data['title']."\n".$data['body']), true, now()->addMinutes(10))) {
+                        Notification::make()->warning()->title('أُرسل هذا الإشعار قبل قليل')->body('انتظر عشر دقائق أو غيّر النص.')->send();
+                        $action->halt();
+                    }
+
                     $broadcast = Broadcast::create([...$data, 'user_id' => auth()->id()]);
                     app(BroadcastSender::class)->send($broadcast);
 

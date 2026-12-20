@@ -13,7 +13,7 @@ export default function QuantityStepper({ value, onChange, min = 1 }: { value: n
   const field = t('cart.quantity');
 
   return (
-    <View style={styles.box}>
+    <View style={styles.box} accessibilityRole="adjustable" accessibilityLabel={field} accessibilityValue={{ min, max: MAX_QUANTITY, now: value }}>
       <PressableScale style={styles.button} disabled={value >= MAX_QUANTITY} onPress={() => onChange(value + 1)} accessibilityRole="button" accessibilityLabel={t('lenses.increase', { field })}>
         <PlusIcon size={18} />
       </PressableScale>

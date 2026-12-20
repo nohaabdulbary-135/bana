@@ -28,6 +28,19 @@ it('puts an offer in every inbox and pushes it only to those who asked', functio
     Http::assertSent(fn ($request) => $request[0]['to'] === 'ExponentPushToken[yes]' && count($request->data()) === 1);
 });
 
+it('does not send the same offer twice when the button is pressed again', function () {
+    Http::fake([ExpoPushChannel::ENDPOINT => Http::response(['data' => []])]);
+    Customer::factory()->create();
+
+    $this->actingAs(User::factory()->create(['role_id' => Role::where('key', 'general_manager')->value('id')]), 'web');
+    $offer = ['title' => 'العيد', 'body' => 'خصم 20%', 'opens_sale' => true];
+    Livewire::test(ListBroadcasts::class)->callAction('send', $offer);
+    Livewire::test(ListBroadcasts::class)->callAction('send', $offer);
+
+    expect(Broadcast::count())->toBe(1)
+        ->and(Customer::sole()->notifications()->count())->toBe(1);
+});
+
 it('lets the customer turn offers on, and signing out everywhere forgets their devices', function () {
     $customer = Customer::factory()->create(['name' => 'سارة']);
     $customer->pushTokens()->create(['token' => 'ExponentPushToken[a]']);

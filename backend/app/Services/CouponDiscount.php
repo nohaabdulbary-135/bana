@@ -56,8 +56,13 @@ class CouponDiscount
         if ($coupon->per_customer_limit !== null && $uses()->where('customer_id', $customer->id)->count() >= $coupon->per_customer_limit) {
             $this->fail('استخدمت هذا الكوبون من قبل.');
         }
-        if ($coupon->first_order_only && $customer->orders()->where('status', '!=', 'cancelled')->exists()) {
-            $this->fail('هذا الكوبون للطلب الأول فقط.');
+        if ($coupon->first_order_only) {
+            // Locking (current) read too: a plain read inside the transaction sees the snapshot from before
+            // the coupon lock, so a second checkout racing the first would still count as a first order.
+            $earlier = $customer->orders()->where('status', '!=', 'cancelled');
+            if (($lock ? $earlier->lockForUpdate() : $earlier)->exists()) {
+                $this->fail('هذا الكوبون للطلب الأول فقط.');
+            }
         }
 
         $subtotal = 0;

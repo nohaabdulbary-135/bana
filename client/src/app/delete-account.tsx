@@ -13,6 +13,7 @@ import Text from '@/components/Text';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { ApiError, deleteAccount } from '@/lib/api';
 import { auth, useAuth } from '@/lib/auth';
+import { cart } from '@/lib/cart';
 import { colors } from '@/theme/colors';
 
 /**
@@ -41,6 +42,7 @@ export default function DeleteAccountScreen() {
     try {
       await deleteAccount(word.trim());
       setDone(true);
+      cart.clear();
       await auth.clear();
     } catch (e) {
       setError(e instanceof ApiError && e.code === 'open_orders' ? 'openOrders' : 'error');

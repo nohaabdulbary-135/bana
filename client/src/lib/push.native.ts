@@ -36,12 +36,13 @@ export async function unregisterPush(): Promise<void> {
   if (token) await deletePushToken(token).catch(() => undefined);
 }
 
-export function usePushTaps(): void {
+/** `ready`: the screens are mounted. A cold-start tap arrives before them, and navigating then would be lost. */
+export function usePushTaps(ready: boolean): void {
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    if (!response) return;
+    if (!response || !ready) return;
     openNotification(response.notification.request.content.data as AppNotification['data']);
     // Handled once: without this it would open again on the next start.
     Notifications.clearLastNotificationResponse();
-  }, [response]);
+  }, [response, ready]);
 }

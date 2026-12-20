@@ -120,14 +120,20 @@ export default function CheckoutScreen() {
   const total = lines.reduce((sum, l) => sum + lineUnitTotal(l) * l.quantity, 0);
   const estimated = lines.some((l) => l.estimated);
   const coupon = quoted?.lines === lines ? quoted.quote : null;
-  const toPay = total - (coupon?.discount ?? 0);
+  // The cart changed after the code was applied (a price update or a quantity): it must be checked again.
+  const couponStale = quoted !== null && coupon === null;
+  // With a code, the server's figures: they are what the order will charge.
+  const subtotal = coupon ? coupon.subtotal : total;
+  const toPay = subtotal - (coupon?.discount ?? 0);
   const options = load.status === 'ready' ? load.options : null;
   const addresses = load.status === 'ready' ? load.addresses : [];
   const methods = (options?.payment_methods ?? []).filter((m) => m.fulfillment === null || m.fulfillment === fulfillment);
   const chosen = methods.find((m) => m.key === method) ?? methods[0];
   // Pickup only from branches that allow it. The order needs a chosen branch that has everything.
   const offered = branches.filter((b) => fulfillment === 'delivery' || b.allows_pickup);
-  const branch = offered.find((b) => b.id === branchId);
+  const complete = offered.filter((b) => b.missing.length === 0);
+  // When only one branch has everything there is nothing to choose.
+  const branch = offered.find((b) => b.id === branchId) ?? (complete.length === 1 ? complete[0] : undefined);
   const canPlace = !busy && lines.length > 0 && Boolean(chosen) && branch?.missing.length === 0 && (fulfillment === 'pickup' || addressId !== null);
   const nameOf = (variantId: number) => lines.find((l) => l.variant.id === variantId)?.product.name ?? '';
 
@@ -248,7 +254,15 @@ export default function CheckoutScreen() {
       ) : null}
 
       <Section title={t(fulfillment === 'delivery' ? 'checkout.fromBranch' : 'checkout.branch')} delay={150}>
-        <BranchPicker branches={offered} selected={branch?.id ?? null} onSelect={setBranchId} nameOf={nameOf} />
+        {offered.length === 0 ? (
+          <StateView
+            title={t('checkout.noBranch')}
+            hint={t(fulfillment === 'pickup' ? 'checkout.noPickupHint' : 'checkout.noBranchHint')}
+            action={fulfillment === 'pickup' ? { label: t('checkout.useDelivery'), onPress: () => setFulfillment('delivery') } : undefined}
+          />
+        ) : (
+          <BranchPicker branches={offered} selected={branch?.id ?? null} onSelect={setBranchId} nameOf={nameOf} />
+        )}
       </Section>
 
       <Section title={t('checkout.payment')} delay={180}>
@@ -296,12 +310,18 @@ export default function CheckoutScreen() {
       ))}
       <View style={styles.divider} />
       {repriced ? <Text style={styles.small}>{t('checkout.repriced')}</Text> : null}
-      <CouponBox items={() => lines.map(toItem)} applied={coupon} onApply={(quote) => setQuoted(quote ? { lines, quote } : null)} error={couponError} onError={setCouponError} />
+      <CouponBox
+        items={() => lines.map(toItem)}
+        applied={coupon}
+        onApply={(quote) => setQuoted(quote ? { lines, quote } : null)}
+        error={couponError ?? (couponStale ? t('checkout.couponReapply') : null)}
+        onError={setCouponError}
+      />
       {coupon && currency ? (
         <>
           <View style={styles.totalRow}>
             <Text style={styles.small}>{t('checkout.subtotal')}</Text>
-            <Text style={styles.linePrice}>{formatPrice(total, currency)}</Text>
+            <Text style={styles.linePrice}>{formatPrice(subtotal, currency)}</Text>
           </View>
           <View style={styles.totalRow}>
             <Text style={styles.small}>{t('checkout.discount')}</Text>
