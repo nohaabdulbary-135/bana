@@ -384,7 +384,7 @@ export default function LensesScreen() {
             </View>
           ) : null}
           {uploadFailed ? <Text style={styles.warn}>{t('lenses.uploadError')}</Text> : null}
-          <Text style={styles.privacy}>{type?.requires_prescription && rxMode === 'manual' ? t('lenses.rxPrivacy') : ''}</Text>
+          <Text style={styles.privacy}>{type?.requires_prescription && rxMode === 'manual' ? t(photo ? 'lenses.rxSavedWithPhoto' : 'lenses.rxPrivacy') : ''}</Text>
         </StepHeader>
       )}
     </FadeInUp>
@@ -448,8 +448,9 @@ export default function LensesScreen() {
 function PhotoAttach({ photo, onChange, signedIn }: { photo: { uri: string } | null; onChange: (p: { uri: string; name: string; type: string } | null) => void; signedIn: boolean }) {
   const { t } = useTranslation();
   const pick = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-    const asset = res.canceled ? null : res.assets[0];
+    // A refused photo permission or a picker failure just leaves the photo out.
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 }).catch(() => null);
+    const asset = !res || res.canceled ? null : res.assets[0];
     if (asset) onChange({ uri: asset.uri, name: asset.fileName ?? 'prescription.jpg', type: asset.mimeType ?? 'image/jpeg' });
   };
 

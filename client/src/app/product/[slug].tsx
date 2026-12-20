@@ -369,7 +369,7 @@ function Swatch({ variant, faded, selected, onPress }: { variant: Variant; faded
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      accessibilityLabel={t('product.colorA11y', { name: variant.color_name })}
+      accessibilityLabel={t('product.colorA11y', { name: variant.color_name }) + (faded ? `، ${t('stock.soldOut')}` : '')}
       style={styles.swatch}>
       <Animated.View style={[styles.swatchRing, { opacity: on, transform: [{ scale: on.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]} />
       <View style={[styles.swatchDot, { backgroundColor: variant.color_hex }, faded && styles.swatchFaded]} />

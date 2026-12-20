@@ -48,7 +48,7 @@ export default function CouponBox({ items, applied, onApply, error, onError }: {
   return (
     <View style={styles.row}>
       <View style={styles.flex}>
-        <Field label={t('checkout.coupon')} value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={40} error={error ?? undefined} onSubmitEditing={() => code.trim() && apply()} />
+        <Field label={t('checkout.coupon')} value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={40} error={error ?? undefined} onSubmitEditing={() => !busy && code.trim() && apply()} />
       </View>
       <Button variant="secondary" label={t('checkout.couponApply')} onPress={apply} disabled={busy || !code.trim()} style={styles.button} />
     </View>

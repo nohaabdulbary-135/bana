@@ -27,6 +27,9 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class SalesReport
 {
+    /** Line sections add up line prices; the coupon is taken off the whole order, so they sum to more than the totals. */
+    private const BEFORE_COUPON = 'المبيعات قبل خصم الكوبون';
+
     private CarbonImmutable $from;
 
     private CarbonImmutable $to;
@@ -53,6 +56,7 @@ class SalesReport
     public function sections(): array
     {
         $sales = $this->sales($this->from, $this->to);
+        $payments = PaymentMethod::pluck('name', 'key');
         $days = (int) $this->from->diffInDays($this->to) + 1;
         $previous = $this->sales($this->from->subDays($days), $this->from->subSecond());
         $placed = $this->scoped(Order::query())->whereBetween('created_at', $this->utc($this->from, $this->to))->get(['id', 'status', 'branch_id', 'currency_code']);
@@ -66,7 +70,7 @@ class SalesReport
             $this->grouped('الماركات', 'الماركة', $lines, fn (OrderItem $line): string => $line->brand_name ?? '—'),
             $this->grouped('الأقسام', 'القسم', $lines, fn (OrderItem $line): string => Product::KINDS[$line->variant?->product?->kind ?? 'frame']),
             ...$this->lenses($lines),
-            $this->orderGroups('طرق الدفع', 'طريقة الدفع', $sales, fn (Order $order): string => PaymentMethod::where('key', $order->payment_method)->value('name') ?? $order->payment_method),
+            $this->orderGroups('طرق الدفع', 'طريقة الدفع', $sales, fn (Order $order): string => $payments[$order->payment_method] ?? $order->payment_method),
             $this->orderGroups('التوصيل والاستلام', 'الطريقة', $sales, fn (Order $order): string => Order::FULFILLMENTS[$order->fulfillment] ?? $order->fulfillment),
             $this->coupons($sales),
             $this->statuses($placed),
@@ -190,7 +194,7 @@ class SalesReport
 
             return [(string) $sku, $line->product_name, $option, (int) $group->sum('quantity'), (int) $group->sum(fn (OrderItem $l) => $l->unitTotal() * $l->quantity)];
         });
-        $headers = ['رمز الصنف', 'المنتج', 'اللون / الخيار', 'العدد', 'المبيعات'];
+        $headers = ['رمز الصنف', 'المنتج', 'اللون / الخيار', 'العدد', self::BEFORE_COUPON];
 
         return [
             $this->section('الأكثر مبيعًا بالعدد', $headers, $rows->sortByDesc(3), [4]),
@@ -202,7 +206,7 @@ class SalesReport
     {
         $rows = $lines->groupBy($key)->map(fn ($group, $name): array => [(string) $name, (int) $group->sum('quantity'), (int) $group->sum(fn (OrderItem $l) => $l->unitTotal() * $l->quantity)]);
 
-        return $this->section($title, [$label, 'العدد', 'المبيعات'], $rows->sortByDesc(2), [2]);
+        return $this->section($title, [$label, 'العدد', self::BEFORE_COUPON], $rows->sortByDesc(2), [2]);
     }
 
     private function lenses($lines): array
@@ -213,8 +217,8 @@ class SalesReport
             ->groupBy('name')->map(fn ($g, $name): array => [(string) $name, (int) $g->sum('quantity'), (int) $g->sum('total')]);
 
         return [
-            $this->section('أنواع العدسات', ['نوع العدسة', 'العدد', 'المبيعات'], $types->sortByDesc(1), [2]),
-            $this->section('إضافات العدسات', ['الإضافة', 'العدد', 'المبيعات'], $addons->sortByDesc(1), [2]),
+            $this->section('أنواع العدسات', ['نوع العدسة', 'العدد', self::BEFORE_COUPON], $types->sortByDesc(1), [2]),
+            $this->section('إضافات العدسات', ['الإضافة', 'العدد', self::BEFORE_COUPON], $addons->sortByDesc(1), [2]),
         ];
     }
 

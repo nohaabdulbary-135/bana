@@ -25,9 +25,9 @@ class BroadcastSender
         $payload = json_encode(['title' => $broadcast->title, 'body' => $broadcast->body, 'data' => $data], JSON_UNESCAPED_UNICODE);
         $morph = (new Customer)->getMorphClass();
         $now = now();
-        $recipients = 0;
 
-        Customer::query()->whereNull('deleted_at')->select('id')->chunkById(500, function ($customers) use (&$recipients, $payload, $morph, $now): void {
+        // Counts are saved per chunk, so a request cut off halfway still shows how far it got.
+        Customer::query()->whereNull('deleted_at')->select('id')->chunkById(500, function ($customers) use ($broadcast, $payload, $morph, $now): void {
             DB::table('notifications')->insert($customers->map(fn (Customer $customer): array => [
                 'id' => (string) Str::uuid(),
                 'type' => Broadcast::class,
@@ -37,18 +37,15 @@ class BroadcastSender
                 'created_at' => $now,
                 'updated_at' => $now,
             ])->all());
-            $recipients += $customers->count();
+            $broadcast->increment('recipients', $customers->count());
         });
 
-        $devices = 0;
         PushToken::query()
             ->whereIn('customer_id', Customer::query()->whereNull('deleted_at')->where('offers_opt_in', true)->select('id'))
             // Expo takes at most 100 messages in one request.
-            ->chunkById(100, function ($tokens) use (&$devices, $broadcast, $data): void {
+            ->chunkById(100, function ($tokens) use ($broadcast, $data): void {
                 app(ExpoPushChannel::class)->deliver($tokens->pluck('token'), ['title' => $broadcast->title, 'body' => $broadcast->body, 'data' => $data]);
-                $devices += $tokens->count();
+                $broadcast->increment('devices', $tokens->count());
             });
-
-        $broadcast->update(['recipients' => $recipients, 'devices' => $devices]);
     }
 }

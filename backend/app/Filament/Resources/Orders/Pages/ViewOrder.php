@@ -124,9 +124,12 @@ class ViewOrder extends ViewRecord
                     TextEntry::make('product_name')->label('المنتج')->formatStateUsing(fn ($state, $record): string => "{$state} - {$record->color_name} ({$record->sku})"),
                     TextEntry::make('quantity')->label('الكمية'),
                     TextEntry::make('lens_name')->label('العدسة')->placeholder('بدون')->formatStateUsing(fn ($state, $record): string => $state.($record->addons ? ' + '.collect($record->addons)->pluck('name')->implode('، ') : '')),
-                    TextEntry::make('rx_mode')->label('الوصفة')->helperText(fn ($record): ?string => $record->prescriptionRecord ? 'حالتها: '.Prescription::STATUSES[$record->prescriptionRecord->status] : null)->formatStateUsing(fn (string $state): string => match ($state) {
+                    TextEntry::make('rx_mode')->label('الوصفة')->helperText(fn ($record): ?string => $record->prescriptionRecord ? 'حالتها: '.Prescription::STATUSES[$record->prescriptionRecord->status] : null)->formatStateUsing(fn (string $state, OrderItem $record): string => match ($state) {
                         'manual' => 'أدخلها العميل (يراجعها الفني)',
-                        'saved' => 'وصفة محفوظة',
+                        // The power is chosen by the customer and never compared with the prescription, which may be for glasses.
+                        'saved' => $record->variant?->product?->kind === 'contact'
+                            ? 'وصفة محفوظة. قارن قوة العدسة بالوصفة قبل التجهيز'
+                            : 'وصفة محفوظة',
                         'later' => 'ستُرسل لاحقًا',
                         default => 'لا يوجد',
                     }),
