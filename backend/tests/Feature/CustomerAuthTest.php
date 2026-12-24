@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
 
@@ -114,12 +115,13 @@ it('counts wrong codes per phone so a new code does not reset the lock', functio
 it('ignores the fixed development code in production', function () {
     $this->app['env'] = 'production';
 
-    // The only channel is `log`, which delivers nothing, so without the fixed code sending is refused.
+    // The channel is `log`, which delivers nothing, so without the fixed code sending is refused.
     $this->postJson('/api/v1/auth/otp', ['phone' => '0501234567'])->assertStatus(503);
     expect(OtpCode::count())->toBe(0);
 
     // With a real channel a random code is sent instead, so the fixed one does not sign in.
-    config(['bana.otp.channel' => 'sms']);
+    config(['bana.otp.channel' => 'sms', 'services.infobip' => ['base_url' => 'x.api.infobip.com', 'api_key' => 'k', 'sender' => 'BANA']]);
+    Http::fake(['*' => Http::response(['messages' => [['status' => ['groupId' => 1]]]])]);
     $this->postJson('/api/v1/auth/otp', ['phone' => '0501234567'])->assertStatus(202);
     expect(Hash::check('123456', OtpCode::latestFor('+966501234567')->code_hash))->toBeFalse();
     $this->postJson('/api/v1/auth/otp/verify', ['phone' => '0501234567', 'code' => '123456'])->assertUnprocessable();
