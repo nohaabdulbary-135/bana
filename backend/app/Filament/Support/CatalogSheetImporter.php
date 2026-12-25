@@ -9,7 +9,6 @@ use App\Models\ImportRun;
 use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Reader\CSV\Reader as CsvReader;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
@@ -18,12 +17,15 @@ use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 /**
  * Excel/CSV sync with the accounting system (SRS §5): read a sheet, preview what would change, then apply it.
  *
- * Two kinds of sheet, matched to the variant by SKU:
+ * The kinds of sheet, matched to the variant by SKU:
  *  - stock:  sku | branch | quantity
  *  - prices: sku | price | compare_at_price (optional), typed in whole units of the base currency
+ *  - frames, contacts: new products, one row per color (and power) (see NewProductSheet)
  */
 class CatalogSheetImporter
 {
+    use ReadsSheetCells;
+
     /** Header aliases (Arabic or English, case-insensitive) → canonical column. */
     private const ALIASES = [
         'sku' => ['sku', 'كود', 'الكود', 'كود الصنف', 'الصنف'],
@@ -50,9 +52,9 @@ class CatalogSheetImporter
     {
         $plan = ['type' => $type, 'changes' => [], 'failures' => [], 'created' => 0, 'updated' => 0, 'unchanged' => 0];
 
-        // Prices are catalog data: importing them needs the same permission as editing them by hand.
-        if ($type === 'prices' && $user !== null && ! $user->hasPermission('catalog.manage')) {
-            $plan['failures'][] = ['row' => 1, 'reason' => 'لا تملك صلاحية تعديل الأسعار.'];
+        // Products and prices are catalog data: importing them needs the same permission as editing them by hand.
+        if ($type !== 'stock' && $user !== null && ! $user->hasPermission('catalog.manage')) {
+            $plan['failures'][] = ['row' => 1, 'reason' => $type === 'prices' ? 'لا تملك صلاحية تعديل الأسعار.' : 'لا تملك صلاحية إضافة المنتجات.'];
 
             return $plan;
         }
@@ -60,19 +62,22 @@ class CatalogSheetImporter
         $rows = $this->readRows($path, $extension);
 
         $header = array_shift($rows);
-        $columns = $this->mapColumns($header ?? []);
-        $missing = array_diff(self::REQUIRED[$type], array_keys($columns));
+        $adds = NewProductSheet::handles($type);
+        $columns = $this->mapColumns($header ?? [], $adds ? NewProductSheet::titles($type) : self::ALIASES);
+        $missing = array_diff($adds ? NewProductSheet::required($type) : self::REQUIRED[$type], array_keys($columns));
 
         if ($missing !== []) {
-            $names = collect($missing)->map(fn (string $column): string => self::LABELS[$column])->implode('، ');
+            $names = collect($missing)->map(fn (string $column): string => $adds ? NewProductSheet::TITLES[$column][0] : self::LABELS[$column])->implode('، ');
             $plan['failures'][] = ['row' => 1, 'reason' => "أعمدة ناقصة في الملف: {$names}"];
 
             return $plan;
         }
 
-        return $type === 'stock'
-            ? $this->analyzeStock($plan, $rows, $columns, $user?->restrictedBranchId())
-            : $this->analyzePrices($plan, $rows, $columns);
+        return match ($type) {
+            'stock' => $this->analyzeStock($plan, $rows, $columns, $user?->restrictedBranchId()),
+            'prices' => $this->analyzePrices($plan, $rows, $columns),
+            default => app(NewProductSheet::class)->analyze($plan, $rows, $columns),
+        };
     }
 
     /**
@@ -83,7 +88,12 @@ class CatalogSheetImporter
     public function apply(array $plan, string $filename, ?User $user): ImportRun
     {
         return DB::transaction(function () use ($plan, $filename, $user): ImportRun {
-            foreach ($plan['changes'] as $change) {
+            $adds = NewProductSheet::handles($plan['type']);
+            if ($adds) {
+                app(NewProductSheet::class)->apply($plan);
+            }
+
+            foreach ($adds ? [] : $plan['changes'] as $change) {
                 if ($change['action'] === 'unchanged') {
                     continue;
                 }
@@ -120,6 +130,13 @@ class CatalogSheetImporter
         $writer = new XlsxWriter;
         $writer->openToFile($path);
 
+        if (NewProductSheet::handles($type)) {
+            app(NewProductSheet::class)->writeTemplate($type, $writer);
+            $writer->close();
+
+            return;
+        }
+
         $variants = ProductVariant::query()->with('product')->orderBy('product_id')->orderBy('sort_order')->get();
 
         if ($type === 'stock') {
@@ -133,7 +150,7 @@ class CatalogSheetImporter
                 foreach ($branches as $branch) {
                     $writer->addRow(Row::fromValues([
                         $variant->sku, $branch->name, $held["{$variant->id}:{$branch->id}"]->quantity ?? 0,
-                        $variant->product->name, $variant->color_name,
+                        $variant->product->name, $variant->displayName(),
                     ]));
                 }
             }
@@ -144,7 +161,7 @@ class CatalogSheetImporter
             foreach ($variants as $variant) {
                 $writer->addRow(Row::fromValues([
                     $variant->sku, $variant->price / $factor, $variant->compare_at_price === null ? '' : $variant->compare_at_price / $factor,
-                    $variant->product->name, $variant->color_name,
+                    $variant->product->name, $variant->displayName(),
                 ]));
             }
         }
@@ -174,7 +191,7 @@ class CatalogSheetImporter
             $branch = $branches[$this->key($branchName)] ?? null;
 
             $reason = match (true) {
-                $variant === null => "الصنف «{$sku}» غير موجود",
+                $variant === null => "الصنف «{$sku}» غير موجود (المنتجات الجديدة تُضاف من صفحة «المنتجات»)",
                 $branch === null => "الفرع «{$branchName}» غير موجود",
                 $restrictedBranchId !== null && $branch->id !== $restrictedBranchId => "لا يمكنك تعديل مخزون الفرع «{$branchName}»",
                 $quantity === null || $quantity < 0 => 'الكمية يجب أن تكون عددًا صحيحًا من صفر فأكثر',
@@ -222,7 +239,7 @@ class CatalogSheetImporter
             $compare = $hasCompare ? $this->amount($cells[$columns['compare_at_price']] ?? null) : null;
 
             $reason = match (true) {
-                $variant === null => "الصنف «{$sku}» غير موجود",
+                $variant === null => "الصنف «{$sku}» غير موجود (المنتجات الجديدة تُضاف من صفحة «المنتجات»)",
                 $price === null || $price < 0 => 'السعر يجب أن يكون رقمًا من صفر فأكثر',
                 $hasCompare && ($compare === null || $compare <= $price) => 'السعر قبل الخصم يجب أن يكون رقمًا أكبر من السعر',
                 isset($seen[$variant->id]) => 'الصنف مكرر في الملف',
@@ -287,50 +304,21 @@ class CatalogSheetImporter
 
     /**
      * @param  array<int, mixed>  $header
+     * @param  array<string, list<string>>  $titles
      * @return array<string, int>
      */
-    private function mapColumns(array $header): array
+    private function mapColumns(array $header, array $titles): array
     {
         $columns = [];
 
         foreach ($header as $index => $title) {
-            foreach (self::ALIASES as $column => $aliases) {
-                if (! isset($columns[$column]) && in_array($this->key($this->text($title)), array_map($this->key(...), $aliases), true)) {
+            foreach ($titles as $column => $aliases) {
+                if (! isset($columns[$column]) && in_array($this->key(rtrim($this->text($title), ' *')), array_map($this->key(...), $aliases), true)) {
                     $columns[$column] = $index;
                 }
             }
         }
 
         return $columns;
-    }
-
-    private function key(string $value): string
-    {
-        return Str::lower(trim($value));
-    }
-
-    private function text(mixed $value): string
-    {
-        return is_scalar($value) ? trim((string) $value) : '';
-    }
-
-    private function wholeNumber(mixed $value): ?int
-    {
-        $number = $this->amount($value);
-
-        return $number !== null && floor($number) === $number ? (int) $number : null;
-    }
-
-    private function amount(mixed $value): ?float
-    {
-        $text = str_replace(' ', '', $this->text($value));
-
-        // A comma is only accepted between thousands: «12,50» would otherwise import as 1250.
-        if (preg_match('/[,٬]/u', $text) && ! preg_match('/^-?\d{1,3}([,٬]\d{3})+(\.\d+)?$/u', $text)) {
-            return null;
-        }
-        $text = str_replace([',', '٬'], '', $text);
-
-        return is_numeric($text) ? (float) $text : null;
     }
 }

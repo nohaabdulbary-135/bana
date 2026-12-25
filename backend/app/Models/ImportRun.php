@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['user_id', 'type', 'filename', 'created_count', 'updated_count', 'unchanged_count', 'failed_count', 'failures'])]
 class ImportRun extends Model
 {
-    public const TYPES = ['stock' => 'الكميات', 'prices' => 'الأسعار'];
+    public const TYPES = ['stock' => 'تعديل الكميات', 'prices' => 'تعديل الأسعار', 'frames' => 'إضافة إطارات جديدة', 'contacts' => 'إضافة عدسات لاصقة جديدة', 'accessories' => 'إضافة محاليل وملحقات جديدة'];
 
     /**
      * @return BelongsTo<User, $this>
