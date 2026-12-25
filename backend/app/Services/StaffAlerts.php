@@ -7,6 +7,7 @@ use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Prescriptions\PrescriptionResource;
 use App\Models\Conversation;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Prescription;
 use App\Models\Setting;
 use App\Models\User;
@@ -55,9 +56,26 @@ class StaffAlerts
             $this->orderStaff($order),
             fn () => Notification::make()
                 ->title("ألغى العميل الطلب {$order->number}")
-                ->body('الفرع: '.$order->branch->name)
+                ->body('الفرع: '.$order->branch->name.($order->paidAmount() > 0 ? '. دفع العميل '.$order->money($order->paidAmount()).' ويجب إعادته.' : ''))
                 ->icon('heroicon-o-x-circle')
                 ->iconColor('warning')
+                ->actions([$this->open(OrderResource::getUrl('view', ['record' => $order]))]),
+        );
+    }
+
+    public function paymentReceived(Payment $payment): void
+    {
+        $order = $payment->order;
+        // Paid after a cancellation, or twice: someone has to give it back.
+        $extra = $order->status === 'cancelled' || $order->paidAmount() > $order->total();
+
+        $this->send(
+            $this->orderStaff($order),
+            fn () => Notification::make()
+                ->title(($extra ? 'مبلغ يجب إعادته للعميل، الطلب ' : 'دفع العميل للطلب ').$order->number)
+                ->body($order->money($payment->amount).' - '.$payment->methodLabel())
+                ->icon('heroicon-o-credit-card')
+                ->iconColor($extra ? 'danger' : 'success')
                 ->actions([$this->open(OrderResource::getUrl('view', ['record' => $order]))]),
         );
     }

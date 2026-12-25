@@ -11,6 +11,8 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Notifications\OrderStatusNotification;
+use App\Payments\PaymentGatewayFailed;
+use App\Services\OnlinePayments;
 use App\Services\OrderPlacer;
 use App\Services\StaffAlerts;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +34,7 @@ class OrderController extends Controller
                 'name' => $method->name,
                 'fulfillment' => $method->fulfillment,
                 'deposit_percent' => $method->deposit_percent,
+                'online' => $method->provider !== null,
             ]),
             'branches' => Branch::active()->where('allows_pickup', true)->orderBy('sort_order')->get()->map(fn (Branch $branch): array => [
                 'id' => $branch->id,
@@ -74,21 +77,21 @@ class OrderController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $orders = $this->customer($request)->orders()->with(['branch', 'items'])->latest('id')->limit(50)->get();
+        $orders = $this->customer($request)->orders()->with(['branch', 'items', 'payments'])->latest('id')->limit(50)->get();
 
         return response()->json(['data' => OrderResource::collection($orders)->resolve($request)]);
     }
 
     public function show(Request $request, string $number): JsonResponse
     {
-        $order = $this->customer($request)->orders()->with(['branch', 'items'])->where('number', $number)->firstOrFail();
+        $order = $this->customer($request)->orders()->with(['branch', 'items', 'payments'])->where('number', $number)->firstOrFail();
 
         return response()->json(['data' => (new OrderResource($order))->resolve($request)]);
     }
 
     public function store(PlaceOrderRequest $request, OrderPlacer $placer): JsonResponse
     {
-        $order = $placer->place($this->customer($request), $request->validated())->load(['branch', 'items']);
+        $order = $placer->place($this->customer($request), $request->validated())->load(['branch', 'items', 'payments']);
         $this->customer($request)->notify(new OrderStatusNotification($order));
         app(StaffAlerts::class)->orderPlaced($order);
 
@@ -104,7 +107,35 @@ class OrderController extends Controller
         abort_if($cancelled === null, 422, 'لا يمكن إلغاء الطلب بعد تأكيده، تواصل معنا.');
         app(StaffAlerts::class)->orderCancelledByCustomer($cancelled->load('branch'));
 
-        return response()->json(['data' => (new OrderResource($cancelled->load(['branch', 'items'])))->resolve($request)]);
+        return response()->json(['data' => (new OrderResource($cancelled->load(['branch', 'items', 'payments'])))->resolve($request)]);
+    }
+
+    /**
+     * Open an online payment for what the order asks for now. `url` is the provider's page; null means nothing is due.
+     */
+    public function pay(Request $request, string $number, OnlinePayments $payments): JsonResponse
+    {
+        $data = $request->validate(['method' => ['required', 'string'], 'native' => ['boolean']]);
+        $order = $this->customer($request)->orders()->where('number', $number)->firstOrFail();
+        $method = PaymentMethod::active()->whereNotNull('provider')->where('key', $data['method'])->first();
+        abort_if($method === null, 422, 'طريقة الدفع هذه غير متاحة الآن.');
+
+        try {
+            return response()->json(['data' => ['url' => $payments->start($order, $method, $data['native'] ?? false)]]);
+        } catch (PaymentGatewayFailed) {
+            abort(502, 'تعذّر فتح صفحة الدفع، حاول مجددًا.');
+        }
+    }
+
+    /**
+     * After the customer comes back from the payment page: the order with the provider's latest answer.
+     */
+    public function checkPayment(Request $request, string $number, OnlinePayments $payments): JsonResponse
+    {
+        $order = $this->customer($request)->orders()->where('number', $number)->firstOrFail();
+        $payments->check($order);
+
+        return $this->show($request, $number);
     }
 
     private function customer(Request $request): Customer

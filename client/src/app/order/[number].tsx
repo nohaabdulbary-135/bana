@@ -10,6 +10,7 @@ import { CalendarIcon, ShopFrontIcon, TruckIcon } from '@/components/icons';
 import { FadeInUp, Skeleton } from '@/components/motion';
 import { OrderStatusChip, OrderTimeline } from '@/components/OrderStatus';
 import OrderLines from '@/components/OrderSummary';
+import PayCard from '@/components/PayCard';
 import ScreenHeader from '@/components/ScreenHeader';
 import StateView from '@/components/StateView';
 import Text from '@/components/Text';
@@ -25,7 +26,7 @@ const sticky = (Platform.OS === 'web' ? { position: 'sticky', top: 16 } : {}) as
 
 export default function OrderScreen() {
   const { t } = useTranslation();
-  const { number, placed } = useLocalSearchParams<{ number: string; placed?: string }>();
+  const { number, placed, pay, paid } = useLocalSearchParams<{ number: string; placed?: string; pay?: string; paid?: string }>();
   const { status } = useAuth();
   const desktop = useBreakpoint() === 'desktop';
   const [order, setOrder] = useState<Order | null>(null);
@@ -64,11 +65,12 @@ export default function OrderScreen() {
       .finally(() => setCancelling(false));
   };
   const cancel = () => {
+    const refund = order && order.paid_amount > 0 ? t('orders.cancelRefund') : undefined;
     if (Platform.OS === 'web') {
-      if (globalThis.confirm?.(t('orders.cancelConfirm'))) doCancel();
+      if (globalThis.confirm?.([t('orders.cancelConfirm'), refund].filter(Boolean).join('\n'))) doCancel();
       return;
     }
-    Alert.alert(t('orders.cancelConfirm'), undefined, [
+    Alert.alert(t('orders.cancelConfirm'), refund, [
       { text: t('orders.keep'), style: 'cancel' },
       { text: t('orders.cancel'), style: 'destructive', onPress: doCancel },
     ]);
@@ -146,6 +148,8 @@ export default function OrderScreen() {
       </View>
     );
 
+    const payCard = order.status === 'cancelled' ? null : <PayCard order={order} onOrder={setOrder} autoPay={pay} returned={Boolean(paid)} />;
+
     const actions = (
       <>
         {order.can_cancel ? (
@@ -172,11 +176,13 @@ export default function OrderScreen() {
             {details}
             <OrderLines order={order} part="totals" />
           </View>
+          {payCard}
           {actions}
         </FadeInUp>
       </View>
     ) : (
       <View style={styles.gap}>
+        {payCard}
         {statusCard}
         <FadeInUp delay={90} style={styles.card}>
           {details}

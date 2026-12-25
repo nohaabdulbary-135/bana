@@ -103,7 +103,7 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 | مجلد الويب | `/var/www/bana-staging/web` | `/var/www/bana-production/web` |
 | عنوان الـ API | `https://api-staging.banaoptical.com` | `https://api.banaoptical.com` |
 
-**أسرار التطبيق لا توضع في GitHub:** قاعدة البيانات، توكن واتساب، مفتاح Infobip، مفاتيح S3، `APP_KEY`. كلها في `shared/.env` على كل سيرفر، ويديرها شخص مخوّل مباشرة على السيرفر.
+**أسرار التطبيق لا توضع في GitHub:** قاعدة البيانات، توكن واتساب، مفتاح Infobip، مفتاح Tap، مفاتيح S3، `APP_KEY`. كلها في `shared/.env` على كل سيرفر، ويديرها شخص مخوّل مباشرة على السيرفر.
 
 ## 5. تجهيز كل سيرفر (مرة واحدة)
 
@@ -152,6 +152,11 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 - [ ] رمز الدخول برسالة نصية (Infobip)، في `shared/.env`:
   - `BANA_OTP_CHANNEL=sms` و`INFOBIP_BASE_URL` و`INFOBIP_API_KEY` (بصلاحية `sms:message:send` فقط) و`INFOBIP_SENDER` (الاسم المعتمد)، وترك `BANA_OTP_FIXED_CODE` فارغًا، وإلا لا تُرسل رسائل.
   - القالب المسجّل: «رمز الدخول إلى بانا هو #Var1# صالح لمدة 5 دقائق. لا تشاركه مع أحد.» إذا اعتُمد نص مختلف فضعه في `BANA_OTP_SMS_TEXT` مع `:code` مكان الرمز، مطابقًا حرفيًا.
+- [ ] الدفع الإلكتروني (Tap)، في `shared/.env`:
+  - `TAP_SECRET_KEY` (على staging مفتاح `sk_test_` فقط، و`sk_live_` للإنتاج فقط) و`TAP_MERCHANT_ID` (اختياري) و`BANA_WEB_URL` (رابط تطبيق الويب لنفس البيئة، يعود إليه العميل بعد الدفع).
+  - `APP_URL` برابط الـ API العام بـ HTTPS: منه يُبنى رابط العودة ورابط الـ webhook (`/api/v1/payments/tap/webhook`)، ويُرسلان مع كل عملية.
+  - يحتاج Cron (`schedule:run`) لمتابعة الدفعات المعلّقة.
+  - ثم تفعيل الطرق من اللوحة: «طرق الدفع».
 - [ ] النسخ الاحتياطي اليومي (SRS §10)
 - [ ] الأسرار في GitHub Environments (§4)
 

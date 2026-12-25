@@ -24,6 +24,8 @@ class AuditLog extends Model
         'prescription.approved' => 'اعتمد وصفة',
         'prescription.rejected' => 'رفض وصفة',
         'order.prescription_viewed' => 'اطّلع على وصفة في طلب',
+        'order.payment_recorded' => 'سجّل دفعة لطلب',
+        'order.refund_recorded' => 'سجّل استرجاع مبلغ لطلب',
         'customer.deleted' => 'حذف العميل حسابه',
     ];
 

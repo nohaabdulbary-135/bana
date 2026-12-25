@@ -58,11 +58,25 @@ export default function OrderLines({ order, part = 'all' }: { order: Order; part
             <Text style={styles.totalLabel}>{t('orders.total')}</Text>
             <Text style={styles.total}>{formatPrice(order.total, order.currency)}</Text>
           </View>
-          {order.deposit_amount > 0 ? (
+          {order.deposit_amount > order.paid_amount ? (
             <View style={styles.totalRow}>
               <Text style={styles.muted}>{t('orders.deposit')}</Text>
               <Text style={styles.name}>{formatPrice(order.deposit_amount, order.currency)}</Text>
             </View>
+          ) : null}
+          {order.paid_amount > 0 ? (
+            <>
+              <View style={styles.totalRow}>
+                <Text style={styles.muted}>{t('orders.paid')}</Text>
+                <Text style={styles.name}>{formatPrice(order.paid_amount, order.currency)}</Text>
+              </View>
+              {order.status !== 'cancelled' ? (
+                <View style={styles.totalRow}>
+                  <Text style={styles.muted}>{t('orders.remaining')}</Text>
+                  <Text style={styles.name}>{order.remaining_amount > 0 ? formatPrice(order.remaining_amount, order.currency) : t('orders.fullyPaid')}</Text>
+                </View>
+              ) : null}
+            </>
           ) : null}
           {order.is_estimated ? <Text style={styles.muted}>{t('orders.estimated')}</Text> : null}
         </View>

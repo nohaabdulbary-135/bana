@@ -179,7 +179,7 @@ it('moves an order through the staff workflow and frees or consumes stock', func
     $staff = User::factory()->create();
 
     Livewire::actingAs($staff)->test(ViewOrder::class, ['record' => $order->id])
-        ->callAction('to_confirmed')->callAction('to_preparing')->callAction('to_ready')->callAction('to_completed');
+        ->callAction('to_confirmed')->callAction('to_preparing')->callAction('to_ready')->callAction('to_completed', ['received' => 'cash']);
 
     expect($order->refresh()->status)->toBe('completed')
         ->and(StockHold::heldAt($this->variant->id, $this->branch->id))->toBe(0)

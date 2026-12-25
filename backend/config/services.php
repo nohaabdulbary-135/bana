@@ -35,7 +35,6 @@ return [
         ],
     ],
 
-    // Meta WhatsApp Cloud API (SRS §8). Empty token or phone number id: nothing is sent.
     // Login codes by SMS (SRS §8). The base URL is the account's own address, shown in the Infobip portal.
     'infobip' => [
         'base_url' => env('INFOBIP_BASE_URL'),
@@ -43,6 +42,14 @@ return [
         'sender' => env('INFOBIP_SENDER'),
     ],
 
+    // Online payments (SRS §6). Without the secret key, the online methods are hidden from customers.
+    'tap' => [
+        'secret_key' => env('TAP_SECRET_KEY'),
+        'merchant_id' => env('TAP_MERCHANT_ID'),
+        'customer_email' => env('TAP_CUSTOMER_EMAIL'),
+    ],
+
+    // Meta WhatsApp Cloud API (SRS §8). Empty token or phone number id: nothing is sent.
     'whatsapp' => [
         'token' => env('WHATSAPP_TOKEN'),
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),

@@ -33,6 +33,11 @@ class OrderResource extends JsonResource
             'total' => $this->total(),
             'deposit_percent' => $this->deposit_percent,
             'deposit_amount' => $this->deposit_amount,
+            'paid_amount' => $this->paidAmount(),
+            'remaining_amount' => $this->remainingAmount(),
+            'due_now' => $this->dueNow(),
+            // How the latest online attempt ended: paid, pending, failed, or null when there was none.
+            'online_payment' => $this->payments->whereNotNull('provider')->sortByDesc('id')->first()?->status,
             'is_estimated' => $this->is_estimated,
             'notes' => $this->notes,
             'can_cancel' => $this->isCancellableByCustomer(),

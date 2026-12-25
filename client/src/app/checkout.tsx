@@ -9,7 +9,7 @@ import BranchPicker from '@/components/BranchPicker';
 import Button from '@/components/Button';
 import CouponBox from '@/components/CouponBox';
 import Field from '@/components/Field';
-import { KindIcon, MapPinIcon, PlusIcon, ShopFrontIcon, TruckIcon, WalletIcon } from '@/components/icons';
+import { KindIcon, MapPinIcon, PaymentIcon, PlusIcon, ShopFrontIcon, TruckIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, stagger } from '@/components/motion';
 import ScreenHeader from '@/components/ScreenHeader';
 import SelectCard from '@/components/SelectCard';
@@ -20,6 +20,7 @@ import { ApiError, getAddresses, getAvailability, getCheckoutOptions, placeOrder
 import { useAuth } from '@/lib/auth';
 import { cart, lineUnitTotal, useCart, type CartLine } from '@/lib/cart';
 import { formatPrice } from '@/lib/money';
+import { usableHere } from '@/lib/pay';
 import { colors } from '@/theme/colors';
 
 // The web summary column stays in view while the options scroll (react-native-web passes `sticky` through).
@@ -127,7 +128,7 @@ export default function CheckoutScreen() {
   const toPay = subtotal - (coupon?.discount ?? 0);
   const options = load.status === 'ready' ? load.options : null;
   const addresses = load.status === 'ready' ? load.addresses : [];
-  const methods = (options?.payment_methods ?? []).filter((m) => m.fulfillment === null || m.fulfillment === fulfillment);
+  const methods = (options?.payment_methods ?? []).filter((m) => (m.fulfillment === null || m.fulfillment === fulfillment) && usableHere(m));
   const chosen = methods.find((m) => m.key === method) ?? methods[0];
   // Pickup only from branches that allow it. The order needs a chosen branch that has everything.
   const offered = branches.filter((b) => fulfillment === 'delivery' || b.allows_pickup);
@@ -152,7 +153,7 @@ export default function CheckoutScreen() {
         items: lines.map(toItem),
       });
       cart.clear();
-      router.replace({ pathname: '/order/[number]', params: { number: order.number, placed: '1' } });
+      router.replace({ pathname: '/order/[number]', params: { number: order.number, placed: '1', ...(chosen.online && order.due_now > 0 ? { pay: chosen.key } : {}) } });
     } catch (e) {
       const field = e instanceof ApiError && e.status === 422 ? Object.keys(e.errors).find((k) => k.startsWith('items')) : undefined;
       const line = lines[Number(field?.split('.')[1] ?? NaN)];
@@ -269,7 +270,7 @@ export default function CheckoutScreen() {
         <View style={[styles.cards, desktop && styles.cardsRow]}>
           {methods.map((m, i) => (
             <FadeInUp key={m.key} delay={stagger(i, 50)} style={desktop ? styles.half : undefined}>
-              <SelectCard compact selected={m.key === chosen?.key} onPress={() => setMethod(m.key)} icon={<WalletIcon size={26} />}>
+              <SelectCard compact selected={m.key === chosen?.key} onPress={() => setMethod(m.key)} icon={<PaymentIcon method={m.key} size={26} />}>
                 <Text style={styles.cardTitle}>{m.name}</Text>
                 {m.deposit_percent > 0 ? <Text style={styles.tag}>{t('checkout.deposit', { percent: m.deposit_percent })}</Text> : null}
               </SelectCard>
@@ -334,7 +335,7 @@ export default function CheckoutScreen() {
         <Text style={styles.total}>{totalValue}</Text>
       </View>
       {estimated ? <Text style={styles.small}>{t('checkout.estimatedNote')}</Text> : null}
-      <Text style={styles.small}>{t('checkout.paymentNote')}</Text>
+      <Text style={styles.small}>{t(!chosen?.online ? 'checkout.paymentNote' : estimated ? 'checkout.paymentLater' : 'checkout.paymentOnline')}</Text>
     </View>
   );
 
@@ -343,7 +344,7 @@ export default function CheckoutScreen() {
       <Text style={styles.error}>{error}</Text>
     </FadeInUp>
   ) : null;
-  const confirm = <Button label={busy ? t('checkout.placing') : t('checkout.place')} onPress={submit} disabled={!canPlace} style={desktop ? undefined : styles.flex} />;
+  const confirm = <Button label={busy ? t('checkout.placing') : t(chosen?.online && !estimated ? 'checkout.placeAndPay' : 'checkout.place')} onPress={submit} disabled={!canPlace} style={desktop ? undefined : styles.flex} />;
 
   if (desktop) {
     return (

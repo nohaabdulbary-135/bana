@@ -74,6 +74,48 @@ class Order extends Model
     }
 
     /**
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /** What the customer has paid so far, less what was given back. */
+    public function paidAmount(): int
+    {
+        $settled = $this->payments->where('status', 'paid');
+
+        return (int) $settled->where('type', 'payment')->sum('amount') - (int) $settled->where('type', 'refund')->sum('amount');
+    }
+
+    /**
+     * What the customer can pay online now: the deposit first, then the rest. An estimated price waits until staff
+     * confirm the order.
+     */
+    public function dueNow(): int
+    {
+        if ($this->is_estimated && $this->status === 'pending') {
+            return 0;
+        }
+
+        $deposit = $this->deposit_amount - $this->paidAmount();
+
+        return $deposit > 0 ? min($deposit, $this->remainingAmount()) : $this->remainingAmount();
+    }
+
+    public function money(int $amount): string
+    {
+        return number_format($amount / 10 ** $this->currency_decimals, $this->currency_decimals).' '.$this->currency_code;
+    }
+
+    /** A cancelled order asks for nothing more. */
+    public function remainingAmount(): int
+    {
+        return $this->status === 'cancelled' ? 0 : max($this->total() - $this->paidAmount(), 0);
+    }
+
+    /**
      * @return HasMany<StockHold, $this>
      */
     public function holds(): HasMany

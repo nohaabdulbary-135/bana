@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 // Needs the server cron running `php artisan schedule:run` every minute (docs/DEPLOYMENT.md).
 Schedule::command('bana:remind-pending-orders')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('bana:check-payments')->everyFiveMinutes()->withoutOverlapping();
