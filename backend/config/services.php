@@ -36,6 +36,13 @@ return [
     ],
 
     // Meta WhatsApp Cloud API (SRS §8). Empty token or phone number id: nothing is sent.
+    // Login codes by SMS (SRS §8). The base URL is the account's own address, shown in the Infobip portal.
+    'infobip' => [
+        'base_url' => env('INFOBIP_BASE_URL'),
+        'api_key' => env('INFOBIP_API_KEY'),
+        'sender' => env('INFOBIP_SENDER'),
+    ],
+
     'whatsapp' => [
         'token' => env('WHATSAPP_TOKEN'),
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),

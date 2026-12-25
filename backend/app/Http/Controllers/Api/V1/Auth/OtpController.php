@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Exceptions\OtpDeliveryFailed;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SendOtpRequest;
 use App\Http\Requests\VerifyOtpRequest;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -27,9 +29,13 @@ class OtpController extends Controller
         // A fixed code in production would let anyone sign in to any number, so it is ignored there whatever the env says.
         $fixedCode = app()->isProduction() ? null : config('bana.otp.fixed_code');
 
-        // `log` delivers nothing: without a fixed code nobody could ever receive a code, so refuse instead of pretending.
-        if (blank($fixedCode) && config('bana.otp.channel') === 'log') {
+        // Without a working channel or a fixed code nobody could ever receive a code, so refuse instead of pretending.
+        if (blank($fixedCode) && ! OtpNotification::canDeliver()) {
             return response()->json(['message' => 'خدمة رمز التحقق غير مفعّلة حاليًا.'], 503);
+        }
+
+        if (blank($fixedCode) && ! Str::startsWith($phone, array_map(fn (string $code): string => '+'.$code, config('bana.otp.sms_countries')))) {
+            throw ValidationException::withMessages(['phone' => 'لا يمكن إرسال رمز التحقق إلى هذا الرقم.']);
         }
 
         $exists = Customer::where('phone', $phone)->exists();
@@ -55,13 +61,23 @@ class OtpController extends Controller
 
         $code = filled($fixedCode) ? (string) $fixedCode : str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
-        OtpCode::create([
+        $otp = OtpCode::create([
             'phone' => $phone,
             'code_hash' => Hash::make($code),
             'expires_at' => now()->addMinutes(OtpCode::VALID_MINUTES),
         ]);
 
-        Notification::route('otp', $phone)->notify(new OtpNotification($code));
+        // The fixed code is already known to the tester, so no paid message is sent for it.
+        if (blank($fixedCode)) {
+            try {
+                Notification::route('otp', $phone)->notify(new OtpNotification($code));
+            } catch (OtpDeliveryFailed) {
+                // Nothing reached the phone: forget the code so the customer can retry at once, without the resend wait.
+                $otp->delete();
+
+                return response()->json(['message' => 'تعذّر إرسال رمز التحقق، حاول مجددًا.', 'code' => 'delivery_failed'], 502);
+            }
+        }
 
         return response()->json(['data' => ['expires_in' => OtpCode::VALID_MINUTES * 60, 'resend_in' => OtpCode::RESEND_SECONDS]], 202);
     }
