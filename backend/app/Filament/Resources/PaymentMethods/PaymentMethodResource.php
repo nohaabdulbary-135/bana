@@ -6,6 +6,7 @@ use App\Filament\Resources\PaymentMethods\Pages\EditPaymentMethod;
 use App\Filament\Resources\PaymentMethods\Pages\ListPaymentMethods;
 use App\Filament\Support\RequiresPermission;
 use App\Models\PaymentMethod;
+use App\Payments\Gateways;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -18,7 +19,7 @@ use Filament\Tables\Table;
 use UnitEnum;
 
 /**
- * Switch payment methods on or off and set the deposit share. Online gateways join this list as adapters (SRS §6).
+ * Switch payment methods on or off and set the deposit share. An online method reaches customers only once its provider's keys are set.
  */
 class PaymentMethodResource extends Resource
 {
@@ -41,7 +42,7 @@ class PaymentMethodResource extends Resource
         return $schema->components([
             Section::make('طريقة الدفع')->columns(2)->schema([
                 TextInput::make('name')->label('الاسم الظاهر للعميل')->required()->maxLength(255),
-                TextInput::make('deposit_percent')->label('نسبة العربون %')->helperText('0 = يُدفع كامل المبلغ عند الاستلام.')->numeric()->minValue(0)->maxValue(100)->required(),
+                TextInput::make('deposit_percent')->label('نسبة العربون %')->helperText('0 = بلا عربون. الدفع الإلكتروني يأخذ المبلغ كاملًا عند الطلب.')->numeric()->minValue(0)->maxValue(100)->required(),
                 TextInput::make('sort_order')->label('الترتيب')->numeric()->minValue(0)->required(),
                 Toggle::make('is_active')->label('مفعّلة'),
             ]),
@@ -60,6 +61,12 @@ class PaymentMethodResource extends Resource
                     default => 'الاثنين',
                 }),
                 TextColumn::make('deposit_percent')->label('العربون')->suffix('%'),
+                TextColumn::make('provider')->label('الدفع')->badge()
+                    ->state(fn (PaymentMethod $record): string => match (true) {
+                        $record->provider === null => 'يستلمه الموظف',
+                        in_array($record->provider, Gateways::configured(), true) => 'إلكتروني',
+                        default => 'إلكتروني، ينتظر مفاتيح البوابة',
+                    }),
                 ToggleColumn::make('is_active')->label('مفعّلة'),
             ])
             ->recordActions([EditAction::make()]);

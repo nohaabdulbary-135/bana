@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PageController;
 use App\Http\Controllers\Api\V1\PrescriptionController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Controllers\PaymentCallbackController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
@@ -27,6 +28,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/otp', [OtpController::class, 'send'])->name('otp.send');
         Route::post('/otp/verify', [OtpController::class, 'verify'])->name('otp.verify');
     });
+
+    // Called by the payment provider's server; see PaymentCallbackController.
+    Route::post('/payments/{provider}/webhook', [PaymentCallbackController::class, 'webhook'])->whereIn('provider', ['tap'])->middleware('throttle:120,1,payment-webhook')->name('payments.webhook');
 
     Route::middleware('auth:customer')->group(function () {
         Route::get('/me', [MeController::class, 'show'])->name('me.show');
@@ -66,6 +70,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
         Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
         Route::get('/orders/{number}', [OrderController::class, 'show'])->name('orders.show');
+        // Named counters: without a name, every throttled route shares one count per customer, and a busy checkout
+        // would block the payment.
+        Route::post('/orders/{number}/pay', [OrderController::class, 'pay'])->middleware('throttle:10,1,pay')->name('orders.pay');
+        Route::post('/orders/{number}/pay/check', [OrderController::class, 'checkPayment'])->middleware('throttle:30,1,pay-check')->name('orders.pay.check');
         Route::post('/orders/{number}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     });
 });

@@ -89,7 +89,7 @@ export type Customer = { id: number; phone: string; name: string | null; offers_
 export type Address = { id: number; label: string | null; city: string; district: string | null; street: string; notes: string | null; is_default: boolean };
 export type AddressInput = { label?: string; city: string; district?: string; street: string; notes?: string; is_default?: boolean };
 
-export type PaymentMethod = { key: string; name: string; fulfillment: 'delivery' | 'pickup' | null; deposit_percent: number };
+export type PaymentMethod = { key: string; name: string; fulfillment: 'delivery' | 'pickup' | null; deposit_percent: number; online: boolean };
 export type PickupBranch = { id: number; name: string; city: string | null; address: string | null; working_hours: string | null };
 export type CheckoutOptions = { payment_methods: PaymentMethod[]; branches: PickupBranch[] };
 /** A branch at checkout; `missing` lists the cart's variant ids it cannot cover. */
@@ -114,7 +114,9 @@ export type Order = {
   number: string; status: string; status_label: string; fulfillment: 'delivery' | 'pickup';
   branch: { name: string; city: string | null; address: string | null };
   address: { label: string | null; city: string; district: string | null; street: string } | null;
-  payment_method: string; currency: Currency; subtotal: number; coupon_code: string | null; discount_amount: number; total: number; deposit_percent: number; deposit_amount: number;
+  payment_method: string; currency: Currency; subtotal: number; coupon_code: string | null; discount_amount: number; total: number; deposit_percent: number; deposit_amount: number; paid_amount: number; remaining_amount: number;
+  /** What can be paid online now, and how the latest online attempt ended. */
+  due_now: number; online_payment: 'paid' | 'pending' | 'failed' | null;
   is_estimated: boolean; notes: string | null; can_cancel: boolean; created_at: string; items: OrderLine[];
 };
 
@@ -255,6 +257,10 @@ export const quoteCart = (items: OrderItemInput[]) =>
 export const placeOrder = (input: OrderInput) => request<{ data: Order }>('/orders', { method: 'POST', body: JSON.stringify(input) }).then((r) => r.data);
 export const getOrders = () => request<{ data: Order[] }>('/orders').then((r) => r.data);
 export const getOrder = (number: string) => request<{ data: Order }>(`/orders/${encodeURIComponent(number)}`).then((r) => r.data);
+/** `url` is the payment provider's page; null when nothing is due. */
+export const startPayment = (number: string, method: string, native: boolean) =>
+  request<{ data: { url: string | null } }>(`/orders/${encodeURIComponent(number)}/pay`, { method: 'POST', body: JSON.stringify({ method, native }) }).then((r) => r.data);
+export const checkPayment = (number: string) => request<{ data: Order }>(`/orders/${encodeURIComponent(number)}/pay/check`, { method: 'POST' }).then((r) => r.data);
 export const cancelOrder = (number: string) => request<{ data: Order }>(`/orders/${encodeURIComponent(number)}/cancel`, { method: 'POST' }).then((r) => r.data);
 
 export const getPrescriptions = () => request<{ data: Prescription[] }>('/me/prescriptions').then((r) => r.data);

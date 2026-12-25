@@ -16,6 +16,9 @@ return [
     // The app stores UTC; reports cut days and months in the business's own timezone.
     'timezone' => env('BANA_TIMEZONE', 'Asia/Riyadh'),
 
+    // The customer web app: where a customer returns after paying online.
+    'web_url' => env('BANA_WEB_URL', 'http://localhost:8081'),
+
     'currency' => [
         'code' => env('BANA_CURRENCY', 'SAR'),
         'decimals' => (int) env('BANA_CURRENCY_DECIMALS', 2),

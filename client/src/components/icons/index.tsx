@@ -457,6 +457,26 @@ export const WalletIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const CardIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x={3} y={5.500} width={18} height={13} rx={2.500} />
+    <Path d="M3 9.800h18" />
+    <Path d="M6.500 14.800h4" stroke={teal} strokeWidth={2.2} />
+  </Icon>
+);
+
+/** Pay in parts: a circle cut in quarters, the first one teal. */
+export const InstallmentsIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M12 12V4a8 8 0 0 1 8 8z" fill={teal} stroke="none" />
+    <Circle cx={12} cy={12} r={8.500} />
+    <Path d="M12 3.500v17M3.500 12h17" />
+  </Icon>
+);
+
+export const PaymentIcon = ({ method, ...p }: IconProps & { method: string }) =>
+  method === 'mada' || method === 'card' ? <CardIcon {...p} /> : method === 'tamara' || method === 'tabby' ? <InstallmentsIcon {...p} /> : <WalletIcon {...p} />;
+
 /** Order date: calendar with a teal day. */
 export const CalendarIcon = (p: IconProps) => (
   <Icon {...p}>

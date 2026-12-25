@@ -16,6 +16,7 @@
     "expo-router": "~58.0.34",
     "expo-secure-store": "~58.0.4",
     "expo-status-bar": "~58.0.5",
+    "expo-web-browser": "~58.1.0",
     "i18next": "^27.2.11",
     "lottie-react-native": "~7.5.0",
     "react": "19.3.0",
@@ -41,5 +42,9 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2"
+  }
 }
