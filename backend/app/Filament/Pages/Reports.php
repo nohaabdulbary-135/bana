@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Support\ReportExporter;
 use App\Models\Branch;
 use App\Services\SalesReport;
+use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
@@ -17,6 +18,8 @@ use UnitEnum;
  */
 class Reports extends Page
 {
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar';
+
     protected static string|UnitEnum|null $navigationGroup = 'المبيعات';
 
     protected static ?string $navigationLabel = 'التقارير';

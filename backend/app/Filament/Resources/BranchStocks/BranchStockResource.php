@@ -9,6 +9,7 @@ use App\Filament\Resources\BranchStocks\Schemas\BranchStockForm;
 use App\Filament\Resources\BranchStocks\Tables\BranchStocksTable;
 use App\Filament\Support\RequiresPermission;
 use App\Models\BranchStock;
+use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -28,6 +29,8 @@ class BranchStockResource extends Resource
     protected static ?string $pluralModelLabel = 'المخزون';
 
     protected static ?string $navigationLabel = 'المخزون';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-archive-box';
 
     protected static string|UnitEnum|null $navigationGroup = 'الكتالوج';
 

@@ -9,6 +9,7 @@ use App\Filament\Support\RequiresPermission;
 use App\Models\Brand;
 use App\Models\Discount;
 use App\Models\Product;
+use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -36,6 +37,8 @@ class DiscountResource extends Resource
     protected static ?string $modelLabel = 'تخفيض';
 
     protected static ?string $pluralModelLabel = 'التخفيضات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-receipt-percent';
 
     protected static string|UnitEnum|null $navigationGroup = 'المبيعات';
 

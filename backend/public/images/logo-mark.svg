@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440">
+  <!-- bana mark (option 01): a "B" whose lower bowl is the left lens of a pair of glasses.
+       Redrawn from the brand sketch; replace with the original artwork when available. -->
+  <g fill="none" stroke="#1F3A6B" stroke-linejoin="round">
+    <!-- B: stem and upper bowl -->
+    <path d="M70 30 V410" stroke-width="44"/>
+    <path d="M70 52 H228 A72 72 0 0 1 228 196 H70" stroke-width="44"/>
+    <!-- browline across both lenses (tangent to the right lens), with the hinge tab -->
+    <path d="M92 222 H604 V244" stroke-width="30" stroke-linecap="square"/>
+    <!-- bridge -->
+    <path d="M346 270 Q368 250 392 270" stroke-width="22" stroke-linecap="round"/>
+    <!-- right lens -->
+    <circle cx="490" cy="314" r="88" stroke-width="30"/>
+  </g>
+  <!-- left lens = lower bowl of the B -->
+  <path d="M92 222 H266 A62 62 0 0 1 328 284 V294 A96 96 0 0 1 232 390 H92 Z"
+        fill="#4BC3C6" stroke="#1F3A6B" stroke-width="40" stroke-linejoin="round"/>
+  <!-- lens highlight -->
+  <path d="M524 344 A52 52 0 0 1 472 368" fill="none" stroke="#4BC3C6" stroke-width="16" stroke-linecap="round"/>
+</svg>

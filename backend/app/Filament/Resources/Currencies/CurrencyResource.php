@@ -9,6 +9,7 @@ use App\Filament\Resources\Currencies\Schemas\CurrencyForm;
 use App\Filament\Resources\Currencies\Tables\CurrenciesTable;
 use App\Filament\Support\RequiresPermission;
 use App\Models\Currency;
+use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -25,6 +26,8 @@ class CurrencyResource extends Resource
     protected static ?string $modelLabel = 'عملة';
 
     protected static ?string $pluralModelLabel = 'العملات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
 
     protected static string|UnitEnum|null $navigationGroup = 'الإعدادات';
 

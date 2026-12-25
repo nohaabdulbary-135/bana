@@ -9,6 +9,7 @@ use App\Filament\Resources\LensAddons\Schemas\LensAddonForm;
 use App\Filament\Resources\LensAddons\Tables\LensAddonsTable;
 use App\Filament\Support\RequiresPermission;
 use App\Models\LensAddon;
+use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -22,9 +23,11 @@ class LensAddonResource extends Resource
 
     protected static string $permission = 'catalog.manage';
 
-    protected static ?string $modelLabel = 'إضافة عدسة';
+    protected static ?string $modelLabel = 'خيار إضافي للعدسة';
 
-    protected static ?string $pluralModelLabel = 'إضافات العدسات';
+    protected static ?string $pluralModelLabel = 'خيارات إضافية للعدسة';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-sparkles';
 
     protected static string|UnitEnum|null $navigationGroup = 'العدسات';
 

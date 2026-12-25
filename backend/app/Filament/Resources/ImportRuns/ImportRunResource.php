@@ -5,6 +5,7 @@ namespace App\Filament\Resources\ImportRuns;
 use App\Filament\Resources\ImportRuns\Pages\ListImportRuns;
 use App\Filament\Support\RequiresPermission;
 use App\Models\ImportRun;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
@@ -28,6 +29,8 @@ class ImportRunResource extends Resource
     protected static ?string $pluralModelLabel = 'سجل الاستيراد';
 
     protected static ?string $navigationLabel = 'سجل الاستيراد';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
     protected static string|UnitEnum|null $navigationGroup = 'الكتالوج';
 

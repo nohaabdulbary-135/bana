@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * The home offer. Staff choose its text, image, button and where a tap leads, with optional dates.
+ * A home offer; all the live ones take turns at the top of the home. Staff choose its text, image, button and where a tap leads, with optional dates.
  */
 #[Fillable(['eyebrow', 'title', 'button_label', 'image_path', 'target_type', 'target_value', 'is_active', 'starts_at', 'ends_at', 'sort_order'])]
 class Banner extends Model
@@ -32,6 +32,17 @@ class Banner extends Model
             ->where(fn (Builder $q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
             ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))
             ->orderBy('sort_order')->orderByDesc('id');
+    }
+
+    /** Why a customer does or does not see it now, for the dashboard. */
+    public function status(): string
+    {
+        return match (true) {
+            ! $this->is_active => 'متوقف',
+            $this->starts_at?->isFuture() ?? false => 'مجدول',
+            $this->ends_at?->isPast() ?? false => 'منتهٍ',
+            default => 'يظهر الآن',
+        };
     }
 
     /**

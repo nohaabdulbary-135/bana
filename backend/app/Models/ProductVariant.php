@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\ProductVariantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -36,6 +37,18 @@ class ProductVariant extends Model
 
             return false;
         });
+    }
+
+    /**
+     * Colors on sale that no active branch holds any unit of (includes those whose stock was never entered).
+     *
+     * @param  Builder<ProductVariant>  $query
+     */
+    public function scopeSoldOut(Builder $query): void
+    {
+        $query->where('is_active', true)
+            ->whereHas('product', fn (Builder $product) => $product->active())
+            ->whereDoesntHave('stocks', fn (Builder $stock) => $stock->where('quantity', '>', 0)->whereHas('branch', fn (Builder $branch) => $branch->active()));
     }
 
     /** A lens that corrects sight (not a plain or colored one with no power): selling it needs a prescription. */

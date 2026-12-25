@@ -13,6 +13,7 @@ class LensTypesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->description('العدسة التي تُركّب في النظارة. يختار العميل نوعًا واحدًا، وسعره حسب قوة النظر. العدسات اللاصقة تُضاف من صفحة «المنتجات».')
             ->defaultSort('sort_order')
             ->reorderable('sort_order')
             ->columns([

@@ -9,6 +9,7 @@ use App\Filament\Resources\Brands\Schemas\BrandForm;
 use App\Filament\Resources\Brands\Tables\BrandsTable;
 use App\Filament\Support\RequiresPermission;
 use App\Models\Brand;
+use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -25,6 +26,8 @@ class BrandResource extends Resource
     protected static ?string $modelLabel = 'ماركة';
 
     protected static ?string $pluralModelLabel = 'الماركات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-bookmark';
 
     protected static string|UnitEnum|null $navigationGroup = 'الكتالوج';
 

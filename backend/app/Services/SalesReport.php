@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Resources\PublicFileUrl;
 use App\Models\Branch;
 use App\Models\BranchStock;
 use App\Models\Currency;
@@ -85,6 +86,35 @@ class SalesReport
     {
         return $this->scoped(Order::query())->where('status', 'completed')->where('currency_code', '!=', $this->currency['code'])
             ->whereBetween('completed_at', $this->utc($this->from, $this->to))->count();
+    }
+
+    /**
+     * Sales of each day of the period.
+     *
+     * @return list<array{date: string, orders: int, total: int}>
+     */
+    public function daily(): array
+    {
+        $rows = $this->overTime($this->sales($this->from, $this->to), 1)['rows'];
+
+        return array_map(fn (array $row): array => ['date' => $row[0], 'orders' => $row[1], 'total' => $row[2]], $rows);
+    }
+
+    /**
+     * The products sold most by count, their colors and powers together.
+     *
+     * @return list<array{name: string, quantity: int, image_url: string|null}>
+     */
+    public function topProducts(int $limit): array
+    {
+        return $this->sales($this->from, $this->to)->flatMap(fn (Order $order) => $order->items)
+            ->groupBy(fn (OrderItem $line): string => $line->variant ? "id-{$line->variant->product_id}" : "name-{$line->product_name}")
+            ->map(fn ($lines): array => [
+                'name' => $lines->last()->product_name,
+                'quantity' => (int) $lines->sum('quantity'),
+                'image_url' => PublicFileUrl::for($lines->pluck('variant.image_path')->filter()->first()),
+            ])
+            ->sortByDesc('quantity')->take($limit)->values()->all();
     }
 
     public function money(int $amount): string
@@ -218,7 +248,7 @@ class SalesReport
 
         return [
             $this->section('أنواع العدسات', ['نوع العدسة', 'العدد', self::BEFORE_COUPON], $types->sortByDesc(1), [2]),
-            $this->section('إضافات العدسات', ['الإضافة', 'العدد', self::BEFORE_COUPON], $addons->sortByDesc(1), [2]),
+            $this->section('خيارات إضافية للعدسة', ['الخيار', 'العدد', self::BEFORE_COUPON], $addons->sortByDesc(1), [2]),
         ];
     }
 

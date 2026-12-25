@@ -1,6 +1,6 @@
 <?php
 
-use App\Filament\Widgets\CatalogOverview;
+use App\Filament\Widgets\NeedsAttention;
 use App\Models\Branch;
 use App\Models\BranchStock;
 use App\Models\Product;
@@ -39,22 +39,17 @@ it('can create an account with another role and refuses bad input', function () 
     expect(User::where('email', 'new@example.com')->exists())->toBeFalse();
 });
 
-it('shows the catalog overview only to staff who manage the catalog', function () {
-    $this->actingAs(User::factory()->create());
-    expect(CatalogOverview::canView())->toBeTrue();
-
-    $this->actingAs(User::factory()->withRole('branch_staff')->create());
-    expect(CatalogOverview::canView())->toBeFalse();
-});
-
 it('counts colors that no active branch holds', function () {
     $this->actingAs(User::factory()->create());
     $product = Product::factory()->create();
     $held = ProductVariant::factory()->for($product)->create();
     ProductVariant::factory()->for($product)->create();
+    // Not on sale: a hidden product's color is nothing to act on.
+    ProductVariant::factory()->for(Product::factory()->create(['is_active' => false]))->create();
     BranchStock::factory()->for($held, 'variant')->for(Branch::factory())->create(['quantity' => 3]);
 
-    Livewire::test(CatalogOverview::class)->assertOk()->assertSee('ألوان بلا كمية');
+    expect(ProductVariant::soldOut()->count())->toBe(1);
+    Livewire::test(NeedsAttention::class)->assertSee('ألوان نفدت من كل الفروع');
 
-    $this->get('/admin')->assertOk()->assertSee('نظرة عامة')->assertDontSee('github.com/filamentphp');
+    $this->get('/admin')->assertOk()->assertDontSee('github.com/filamentphp');
 });

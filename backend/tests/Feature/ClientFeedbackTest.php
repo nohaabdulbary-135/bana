@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Resources\Banners\Pages\CreateBanner;
+use App\Filament\Resources\Banners\Pages\ListBanners;
 use App\Models\Banner;
 use App\Models\Conversation;
 use App\Models\Customer;
@@ -26,7 +27,7 @@ function product(array $variant = []): Product
 // --- banner
 
 it('shows no banner when none is live so the app falls back to its general text', function () {
-    $this->getJson('/api/v1/home')->assertOk()->assertJsonPath('data.banner', null);
+    $this->getJson('/api/v1/home')->assertOk()->assertJsonPath('data.banner', null)->assertJsonPath('data.banners', []);
 
     Banner::create(['title' => 'منتهي', 'ends_at' => now()->subDay()]);
     Banner::create(['title' => 'لم يبدأ', 'starts_at' => now()->addDay()]);
@@ -45,6 +46,22 @@ it('serves the first live banner with its target', function () {
 
     Banner::query()->update(['target_type' => 'none']);
     $this->getJson('/api/v1/home')->assertJsonPath('data.banner.target', null);
+});
+
+it('serves every live banner in the order staff set, and shows staff why the others are hidden', function () {
+    $second = Banner::create(['title' => 'ثانٍ', 'sort_order' => 2]);
+    $first = Banner::create(['title' => 'أول', 'sort_order' => 1]);
+    $off = Banner::create(['title' => 'معطّل', 'is_active' => false]);
+    $later = Banner::create(['title' => 'لم يبدأ', 'starts_at' => now()->addDay()]);
+    $ended = Banner::create(['title' => 'منتهي', 'ends_at' => now()->subDay()]);
+
+    $home = $this->getJson('/api/v1/home')->assertOk();
+    expect($home->json('data.banners.*.id'))->toBe([$first->id, $second->id])->and($home->json('data.banner.id'))->toBe($first->id)
+        ->and($first->fresh()->status())->toBe('يظهر الآن')->and($off->fresh()->status())->toBe('متوقف')->and($later->fresh()->status())->toBe('مجدول')->and($ended->fresh()->status())->toBe('منتهٍ');
+
+    Livewire::actingAs(User::factory()->create(), 'web')->test(ListBanners::class)
+        ->call('reorderTable', [$second->id, $first->id])->assertSee('منتهٍ');
+    expect($this->getJson('/api/v1/home')->json('data.banners.*.id'))->toBe([$second->id, $first->id]);
 });
 
 it('lets catalog staff create a banner from the panel and nobody else', function () {

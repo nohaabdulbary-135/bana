@@ -5,9 +5,11 @@ namespace App\Filament\Resources\Conversations;
 use App\Filament\Resources\Conversations\Pages\ListConversations;
 use App\Filament\Resources\Conversations\Pages\ViewConversation;
 use App\Models\Conversation;
+use BackedEnum;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
@@ -23,6 +25,8 @@ class ConversationResource extends Resource
     protected static ?string $modelLabel = 'محادثة';
 
     protected static ?string $pluralModelLabel = 'المحادثات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-chat-bubble-left-right';
 
     protected static string|UnitEnum|null $navigationGroup = 'المبيعات';
 
@@ -59,6 +63,7 @@ class ConversationResource extends Resource
                 TextColumn::make('assignee.name')->label('المسندة إلى')->placeholder('غير مسندة'),
                 TextColumn::make('last_message_at')->label('آخر رسالة')->since()->sortable(),
             ])
+            ->filters([Filter::make('unread')->label('فيها رسائل جديدة')->toggle()->query(fn (Builder $query) => $query->unread())])
             ->recordActions([ViewAction::make()->label('فتح')]);
     }
 

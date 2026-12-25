@@ -7,6 +7,7 @@ use App\Filament\Resources\PaymentMethods\Pages\ListPaymentMethods;
 use App\Filament\Support\RequiresPermission;
 use App\Models\PaymentMethod;
 use App\Payments\Gateways;
+use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -32,6 +33,8 @@ class PaymentMethodResource extends Resource
     protected static ?string $modelLabel = 'طريقة دفع';
 
     protected static ?string $pluralModelLabel = 'طرق الدفع';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';
 
     protected static string|UnitEnum|null $navigationGroup = 'الإعدادات';
 

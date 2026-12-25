@@ -9,6 +9,7 @@ use App\Filament\Resources\Branches\Schemas\BranchForm;
 use App\Filament\Resources\Branches\Tables\BranchesTable;
 use App\Filament\Support\RequiresPermission;
 use App\Models\Branch;
+use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -25,6 +26,8 @@ class BranchResource extends Resource
     protected static ?string $modelLabel = 'فرع';
 
     protected static ?string $pluralModelLabel = 'الفروع';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
 
     protected static string|UnitEnum|null $navigationGroup = 'الإعدادات';
 

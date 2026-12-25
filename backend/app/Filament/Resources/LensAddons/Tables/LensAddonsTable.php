@@ -17,6 +17,7 @@ class LensAddonsTable
         $factor = 10 ** Currency::base()['decimals'];
 
         return $table
+            ->description('ما يُضاف فوق العدسة: طبقات الحماية والسماكة واللون وصناعة العدسة. سعر كل خيار يُضاف إلى سعر نوع العدسة.')
             ->defaultSort('sort_order')
             ->reorderable('sort_order')
             ->columns([

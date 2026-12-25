@@ -10,6 +10,7 @@ use App\Models\Banner;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
@@ -28,7 +29,7 @@ use Filament\Tables\Table;
 use UnitEnum;
 
 /**
- * The offer at the top of the app home. With no live offer the app shows a general text about bana.
+ * The offers at the top of the app home, shown in turn. With no live offer the app shows a general text about bana.
  */
 class BannerResource extends Resource
 {
@@ -41,6 +42,8 @@ class BannerResource extends Resource
     protected static ?string $modelLabel = 'عرض';
 
     protected static ?string $pluralModelLabel = 'العروض';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-photo';
 
     protected static string|UnitEnum|null $navigationGroup = 'الكتالوج';
 
@@ -69,7 +72,7 @@ class BannerResource extends Resource
             ]),
             Section::make('الظهور')->columns(2)->schema([
                 Toggle::make('is_active')->label('مفعّل')->default(true),
-                TextInput::make('sort_order')->label('الترتيب')->helperText('يظهر العرض الأول بحسب الترتيب.')->numeric()->minValue(0)->default(0)->required(),
+                TextInput::make('sort_order')->label('الترتيب')->helperText('كل العروض الفعّالة تظهر بالتناوب. الأصغر رقمًا يظهر أولًا، ويمكنك ترتيبها بالسحب من الجدول.')->numeric()->minValue(0)->default(0)->required(),
                 DateTimePicker::make('starts_at')->label('يبدأ في')->helperText('اختياري.'),
                 DateTimePicker::make('ends_at')->label('ينتهي في')->helperText('اختياري. بعده يختفي العرض تلقائيًا.')->afterOrEqual('starts_at'),
             ]),
@@ -79,11 +82,15 @@ class BannerResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->description('كل عرض فعّال يظهر للعميل في الصفحة الرئيسية، وتتبدّل العروض تلقائيًا كل بضع ثوانٍ (حتى 10 عروض).')
             ->defaultSort('sort_order')
+            ->reorderable('sort_order')
             ->columns([
                 ImageColumn::make('image_path')->label('الصورة')->disk('public'),
                 TextColumn::make('title')->label('العرض')->searchable(),
                 TextColumn::make('target_type')->label('الوجهة')->formatStateUsing(fn (string $state): string => Banner::TARGETS[$state] ?? $state),
+                TextColumn::make('status')->label('الحالة')->badge()->state(fn (Banner $record): string => $record->status())
+                    ->color(fn (string $state): string => $state === 'يظهر الآن' ? 'success' : 'gray'),
                 TextColumn::make('ends_at')->label('ينتهي')->dateTime()->placeholder('بلا نهاية'),
                 ToggleColumn::make('is_active')->label('مفعّل'),
             ])
