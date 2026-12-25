@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Broadcasts;
 use App\Filament\Resources\Broadcasts\Pages\ListBroadcasts;
 use App\Filament\Support\RequiresPermission;
 use App\Models\Broadcast;
+use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -21,6 +22,8 @@ class BroadcastResource extends Resource
     protected static ?string $modelLabel = 'إشعار عرض';
 
     protected static ?string $pluralModelLabel = 'إشعارات العروض';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-megaphone';
 
     protected static string|UnitEnum|null $navigationGroup = 'المبيعات';
 

@@ -17,7 +17,7 @@ import ProductCard from '@/components/ProductCard';
 import ShelfTile from '@/components/ShelfTile';
 import ViewAllLink from '@/components/ViewAllLink';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { getHome, type Home } from '@/lib/api';
+import { getHome, type Home, type HomeBanner } from '@/lib/api';
 import { colors } from '@/theme/colors';
 
 // `delay` = what's left of the brand intro when the data arrived, so data sections enter right after it.
@@ -29,6 +29,8 @@ const quickActions = [
   { key: 'uploadPrescription', Anim: ScanPrescription, open: () => router.push({ pathname: '/prescriptions', params: { new: '1' } }) },
   { key: 'trackOrder', Anim: TruckDrive, open: () => router.navigate('/orders') },
 ] as const;
+
+const NO_BANNERS: HomeBanner[] = [];
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -117,7 +119,7 @@ export default function HomeScreen() {
                   <Skeleton style={[styles.heroSkeleton, desktop && styles.heroSkeletonWide]} />
                 </FadeInUp>
               ) : (
-                <HeroBanner banner={state.status === 'ready' ? state.home.banner : null} wide={desktop} delay={base + 280} style={desktop ? styles.heroDesktop : styles.heroPhone} />
+                <HeroBanner banners={state.status === 'ready' ? (state.home.banners ?? NO_BANNERS) : NO_BANNERS} wide={desktop} delay={base + 280} style={desktop ? styles.heroDesktop : styles.heroPhone} />
               )}
 
               <View style={[styles.quick, desktop && styles.quickDesktop]}>

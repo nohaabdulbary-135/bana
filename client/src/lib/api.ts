@@ -42,8 +42,8 @@ export type Product = {
 };
 /** Where a tap on the home offer leads; `null` target = display only. */
 export type BannerTarget = { type: 'sale' | 'category' | 'brand' | 'product' | 'store'; value: string | null };
-export type HomeBanner = { eyebrow: string | null; title: string; button_label: string | null; image_url: string | null; target: BannerTarget | null };
-export type Home = { currency: Currency; banner: HomeBanner | null; brands: Brand[]; categories: Category[]; kinds: ProductKind[]; new_arrivals: Product[] };
+export type HomeBanner = { id: number; eyebrow: string | null; title: string; button_label: string | null; image_url: string | null; target: BannerTarget | null };
+export type Home = { currency: Currency; /** Missing only while the server is still on the version before several offers. */ banners?: HomeBanner[]; brands: Brand[]; categories: Category[]; kinds: ProductKind[]; new_arrivals: Product[] };
 
 export type FrameShape = 'rectangle' | 'square' | 'round' | 'oval' | 'cat-eye' | 'browline' | 'aviator' | 'geometric';
 export const FRAME_SHAPES: FrameShape[] = ['rectangle', 'square', 'round', 'oval', 'cat-eye', 'browline', 'aviator', 'geometric'];

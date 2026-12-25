@@ -41,6 +41,7 @@ export default {
     searchPlaceholder: 'ابحث عن إطار أو ماركة أو عدسة',
     heroEyebrow: 'bana للبصريات',
     heroTitle: 'إطارات وعدسات بعناية أخصائيي البصريات، وتصلك أينما كنت',
+    offerOf: 'العرض {{number}} من {{count}}',
     heroCta: 'تصفّح الإطارات',
     uploadPrescription: 'ارفع وصفتك',
     trackOrder: 'تابع طلبك',

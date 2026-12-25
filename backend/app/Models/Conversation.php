@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -29,6 +30,16 @@ class Conversation extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    /**
+     * With a customer message that staff have not opened yet.
+     *
+     * @param  Builder<Conversation>  $query
+     */
+    public function scopeUnread(Builder $query): void
+    {
+        $query->whereHas('messages', fn (Builder $message) => $message->where('sender', 'customer')->whereNull('read_at'));
     }
 
     /**

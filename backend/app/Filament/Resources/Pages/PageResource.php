@@ -6,6 +6,7 @@ use App\Filament\Resources\Pages\Pages\EditPage;
 use App\Filament\Resources\Pages\Pages\ListPages;
 use App\Filament\Support\RequiresPermission;
 use App\Models\Page;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Textarea;
@@ -31,6 +32,8 @@ class PageResource extends Resource
     protected static ?string $modelLabel = 'صفحة';
 
     protected static ?string $pluralModelLabel = 'الصفحات والسياسات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-duplicate';
 
     protected static string|UnitEnum|null $navigationGroup = 'الإعدادات';
 

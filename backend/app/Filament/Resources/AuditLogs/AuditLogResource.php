@@ -5,6 +5,7 @@ namespace App\Filament\Resources\AuditLogs;
 use App\Filament\Resources\AuditLogs\Pages\ListAuditLogs;
 use App\Filament\Support\RequiresPermission;
 use App\Models\AuditLog;
+use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -25,6 +26,8 @@ class AuditLogResource extends Resource
     protected static ?string $modelLabel = 'سجل';
 
     protected static ?string $pluralModelLabel = 'سجل التدقيق';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-clipboard-document-list';
 
     protected static string|UnitEnum|null $navigationGroup = 'الإعدادات';
 

@@ -6,6 +6,7 @@ use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Filament\Support\RequiresPermission;
 use App\Models\Order;
+use BackedEnum;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
@@ -28,6 +29,8 @@ class OrderResource extends Resource
     protected static ?string $modelLabel = 'طلب';
 
     protected static ?string $pluralModelLabel = 'الطلبات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-shopping-bag';
 
     protected static string|UnitEnum|null $navigationGroup = 'المبيعات';
 

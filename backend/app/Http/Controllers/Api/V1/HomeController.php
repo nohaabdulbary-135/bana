@@ -23,6 +23,8 @@ class HomeController extends Controller
 {
     private const NEW_ARRIVALS_LIMIT = 20;
 
+    private const BANNERS_LIMIT = 10;
+
     public function __invoke(Request $request): JsonResponse
     {
         $activeProducts = fn (Builder $query) => $query->listable()->where('kind', 'frame');
@@ -35,9 +37,14 @@ class HomeController extends Controller
             ->limit(self::NEW_ARRIVALS_LIMIT)
             ->get();
 
+        $banners = Banner::live()->limit(self::BANNERS_LIMIT)->get()->map($this->banner(...))->all();
+
         return response()->json(['data' => [
             'currency' => Currency::base(),
-            'banner' => $this->banner(),
+            // Every live offer in order; the app shows them in turn, or its general text about bana when there are none.
+            'banners' => $banners,
+            // For app versions that show a single offer.
+            'banner' => $banners[0] ?? null,
             'brands' => BrandResource::collection(Brand::active()->orderBy('sort_order')->get())->resolve($request),
             // Only categories that currently have something to show.
             'categories' => CategoryResource::collection(
@@ -58,15 +65,12 @@ class HomeController extends Controller
     }
 
     /**
-     * The live offer, or null so the app shows its general text about bana.
-     *
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    private function banner(): ?array
+    private function banner(Banner $banner): array
     {
-        $banner = Banner::live()->first();
-
-        return $banner === null ? null : [
+        return [
+            'id' => $banner->id,
             'eyebrow' => $banner->eyebrow,
             'title' => $banner->title,
             'button_label' => $banner->button_label,

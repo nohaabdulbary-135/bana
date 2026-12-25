@@ -1,0 +1,93 @@
+/* bana look for the Filament panel. Loaded by AdminPanelProvider; colors come from docs/design/DESIGN.md. */
+@font-face { font-family: Rubik; font-weight: 400; font-display: swap; src: url('../fonts/rubik/rubik-400.woff') format('woff'); }
+@font-face { font-family: Rubik; font-weight: 500; font-display: swap; src: url('../fonts/rubik/rubik-500.woff') format('woff'); }
+@font-face { font-family: Rubik; font-weight: 600; font-display: swap; src: url('../fonts/rubik/rubik-600.woff') format('woff'); }
+@font-face { font-family: Rubik; font-weight: 700; font-display: swap; src: url('../fonts/rubik/rubik-700.woff') format('woff'); }
+
+:root {
+  --bn-navy: #1F3A6B; --bn-teal: #4BC3C6; --bn-head: #1F3A6B; --bn-text: #1A2233; --bn-muted: #5B6B85;
+  --bn-card: #FFFFFF; --bn-soft: #F5F8FB; --bn-line: #E3E8F0; --bn-bar: #C9D3E3;
+  --bn-warn: #B45309; --bn-warn-bg: #FEF6EA;
+}
+.dark {
+  --bn-head: #E6ECF6; --bn-text: #E6ECF6; --bn-muted: #A3B1C8;
+  --bn-card: #18181B; --bn-soft: #27272A; --bn-line: #34343A; --bn-bar: #475877;
+  --bn-warn: #FBBF24; --bn-warn-bg: #3A2A0E;
+}
+
+/* Every page */
+html:not(.dark) .fi-body { background: var(--bn-soft); }
+html:not(.dark) .fi-sidebar { background: #FFFFFF; border-inline-end: 1px solid var(--bn-line); }
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: rgba(75, 195, 198, .16); }
+.fi-section, .fi-ta-ctn { border-radius: 16px; }
+.bn-brand { display: inline-flex; align-items: center; gap: .6rem; color: var(--bn-head); font-weight: 700; font-size: 1.15rem; }
+.bn-brand svg { height: 2rem; width: auto; }
+
+/* Sign in: the app's navy card as the backdrop */
+.fi-simple-layout { background: var(--bn-navy); position: relative; overflow: hidden; }
+.fi-simple-layout::before { content: ''; position: absolute; width: 34rem; height: 34rem; border-radius: 50%; background: var(--bn-teal); opacity: .18; top: -12rem; inset-inline-start: -10rem; }
+.fi-simple-main-ctn { position: relative; }
+.fi-simple-main { border-radius: 20px; }
+.fi-simple-main .bn-brand { font-size: 1.6rem; }
+.fi-simple-main .bn-brand svg { height: 3.25rem; }
+
+/* Home */
+.bn-hero { position: relative; overflow: hidden; background: var(--bn-navy); color: #fff; border-radius: 20px; padding: 1.75rem; display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center; justify-content: space-between; }
+.bn-hero::before { content: ''; position: absolute; width: 16rem; height: 16rem; border-radius: 50%; background: var(--bn-teal); opacity: .18; top: -7rem; inset-inline-start: -4rem; }
+.bn-hero > * { position: relative; }
+.bn-hero h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.6; }
+.bn-hero p { color: #D5DEEC; }
+.bn-btns { display: flex; flex-wrap: wrap; gap: .6rem; }
+.bn-btn { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.25rem; border-radius: 12px; font-weight: 500; transition: transform .15s; }
+.bn-btn:hover { transform: translateY(-1px); }
+.bn-btn-main { background: var(--bn-teal); color: var(--bn-navy); }
+.bn-btn-line { border: 1px solid #8FA3C4; color: #fff; }
+
+.bn-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); }
+.bn-card { display: block; background: var(--bn-card); color: var(--bn-text); border: 1px solid var(--bn-line); border-radius: 16px; padding: 1.15rem; }
+a.bn-card { transition: transform .15s, border-color .15s; }
+a.bn-card:hover { transform: translateY(-2px); border-color: var(--bn-teal); }
+.bn-btn:focus-visible, a.bn-card:focus-visible, .bn-list a:focus-visible { outline: 2px solid var(--bn-teal); outline-offset: 2px; }
+.bn-icon { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 12px; background: var(--bn-soft); color: var(--bn-head); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.bn-icon svg { width: 1.5rem; height: 1.5rem; }
+/* Frames are photographed on a clear background: always on a light tile. */
+.bn-icon:has(img) { background: #F5F8FB; }
+.bn-icon img { width: 100%; height: 100%; object-fit: contain; }
+.bn-num { font-size: 1.9rem; font-weight: 700; color: var(--bn-head); line-height: 1.4; margin-top: .5rem; }
+.bn-warn .bn-num, .bn-warn .bn-icon { color: var(--bn-warn); }
+.bn-warn .bn-icon { background: var(--bn-warn-bg); }
+.bn-muted { color: var(--bn-muted); font-size: .85rem; }
+.bn-title { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-bottom: 1rem; }
+.bn-title h2 { font-size: 1.05rem; font-weight: 600; color: var(--bn-head); }
+.bn-title a { color: var(--bn-head); font-size: .85rem; text-decoration: underline; }
+.bn-fill { height: 100%; }
+
+.bn-bars { display: flex; gap: .6rem; height: 11rem; }
+.bn-bars > div { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; }
+.bn-bars i { display: block; min-height: 4px; border-radius: 8px; background: var(--bn-bar); transform-origin: bottom; }
+.bn-bars .bn-best i { background: var(--bn-teal); }
+.bn-bars span { font-size: .75rem; color: var(--bn-muted); margin-top: .4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.bn-list > * { display: flex; align-items: center; gap: .85rem; padding: .7rem 0; border-top: 1px solid var(--bn-line); }
+.bn-list > *:first-child { border-top: 0; padding-top: 0; }
+.bn-list .bn-grow { flex: 1; min-width: 0; }
+.bn-chip { font-size: .75rem; font-weight: 500; border-radius: 8px; padding: .2rem .6rem; background: var(--bn-soft); color: var(--bn-text); white-space: nowrap; }
+.bn-chip-pending { background: var(--bn-warn-bg); color: var(--bn-warn); }
+.bn-chip-completed { background: rgba(75, 195, 198, .2); }
+.bn-quick { display: flex; align-items: center; gap: .85rem; font-weight: 500; }
+
+@media (max-width: 40rem) {
+  .bn-hero { padding: 1.25rem; }
+  .bn-hero h1 { font-size: 1.25rem; }
+  .bn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .bn-bars { gap: .3rem; }
+  .bn-bars span { font-size: .68rem; }
+  .bn-quick { flex-direction: column; align-items: flex-start; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bn-in { animation: bn-in .45s cubic-bezier(.2, .7, .3, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+  .bn-bars i { animation: bn-grow .6s cubic-bezier(.2, .7, .3, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+}
+@keyframes bn-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes bn-grow { from { transform: scaleY(0); } }

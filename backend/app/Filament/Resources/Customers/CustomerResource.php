@@ -7,6 +7,7 @@ use App\Filament\Resources\Customers\Pages\ViewCustomer;
 use App\Filament\Resources\Customers\Tables\CustomersTable;
 use App\Filament\Support\RequiresPermission;
 use App\Models\Customer;
+use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,8 @@ class CustomerResource extends Resource
     protected static ?string $modelLabel = 'عميل';
 
     protected static ?string $pluralModelLabel = 'العملاء';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-users';
 
     protected static string|UnitEnum|null $navigationGroup = 'العملاء';
 

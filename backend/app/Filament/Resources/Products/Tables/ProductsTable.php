@@ -12,6 +12,7 @@ use Filament\Actions\EditAction;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -64,6 +65,8 @@ class ProductsTable
                 SelectFilter::make('brand')->label('الماركة')->relationship('brand', 'name'),
                 SelectFilter::make('categories')->label('الفئة')->relationship('categories', 'name'),
                 TernaryFilter::make('is_active')->label('مفعّل'),
+                Filter::make('sold_out')->label('لون نفد من كل الفروع')->toggle()
+                    ->query(fn (Builder $query) => $query->whereHas('variants', fn (Builder $variant) => $variant->soldOut())),
             ])
             ->recordActions([
                 EditAction::make(),

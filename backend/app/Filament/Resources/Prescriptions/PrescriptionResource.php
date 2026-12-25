@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Prescriptions;
 use App\Filament\Resources\Prescriptions\Pages\ListPrescriptions;
 use App\Filament\Resources\Prescriptions\Pages\ViewPrescription;
 use App\Models\Prescription;
+use BackedEnum;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
@@ -24,6 +25,8 @@ class PrescriptionResource extends Resource
     protected static ?string $modelLabel = 'وصفة';
 
     protected static ?string $pluralModelLabel = 'الوصفات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-document-text';
 
     protected static string|UnitEnum|null $navigationGroup = 'المبيعات';
 

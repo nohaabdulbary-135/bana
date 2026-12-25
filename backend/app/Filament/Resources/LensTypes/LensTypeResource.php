@@ -9,6 +9,7 @@ use App\Filament\Resources\LensTypes\Schemas\LensTypeForm;
 use App\Filament\Resources\LensTypes\Tables\LensTypesTable;
 use App\Filament\Support\RequiresPermission;
 use App\Models\LensType;
+use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -25,6 +26,8 @@ class LensTypeResource extends Resource
     protected static ?string $modelLabel = 'نوع عدسة';
 
     protected static ?string $pluralModelLabel = 'أنواع العدسات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-eye';
 
     protected static string|UnitEnum|null $navigationGroup = 'العدسات';
 

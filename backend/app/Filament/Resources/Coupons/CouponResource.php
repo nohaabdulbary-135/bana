@@ -11,6 +11,7 @@ use App\Models\Coupon;
 use App\Models\Currency;
 use App\Models\Customer;
 use App\Models\Product;
+use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
@@ -38,6 +39,8 @@ class CouponResource extends Resource
     protected static ?string $modelLabel = 'كوبون';
 
     protected static ?string $pluralModelLabel = 'الكوبونات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-ticket';
 
     protected static string|UnitEnum|null $navigationGroup = 'المبيعات';
 
