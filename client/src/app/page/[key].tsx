@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GlassesLoader } from '@/components/animations/BanaLottie';
-import { DocumentIcon, ReturnIcon, ShieldIcon, type IconProps } from '@/components/icons';
+import { DocumentIcon, InfoIcon, ReturnIcon, ShieldIcon, type IconProps } from '@/components/icons';
 import { FadeInUp, stagger } from '@/components/motion';
 import ScreenHeader from '@/components/ScreenHeader';
 import StateView from '@/components/StateView';
@@ -15,12 +15,12 @@ import { getPage, type PageKey, type PolicyPage } from '@/lib/api';
 import { formatDate } from '@/lib/date';
 import { colors } from '@/theme/colors';
 
-const ICONS: Record<PageKey, (p: IconProps) => React.JSX.Element> = { privacy: ShieldIcon, terms: DocumentIcon, returns: ReturnIcon };
-const isPageKey = (key?: string): key is PageKey => key === 'privacy' || key === 'terms' || key === 'returns';
+const ICONS: Record<PageKey, (p: IconProps) => React.JSX.Element> = { about: InfoIcon, privacy: ShieldIcon, terms: DocumentIcon, returns: ReturnIcon };
+const isPageKey = (key?: string): key is PageKey => key !== undefined && Object.hasOwn(ICONS, key);
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; page: PolicyPage };
 
-/** A policy page (privacy, terms, returns). The text is written by staff in the dashboard. */
+/** About us, or a policy page (privacy, terms, returns). The text is written by staff in the dashboard. */
 export default function PolicyPageScreen() {
   const { t } = useTranslation();
   const desktop = useBreakpoint() === 'desktop';

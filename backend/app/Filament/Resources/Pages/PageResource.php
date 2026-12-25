@@ -18,7 +18,7 @@ use Filament\Tables\Table;
 use UnitEnum;
 
 /**
- * Privacy, terms and returns. Only the text is edited here; the pages themselves are fixed.
+ * About us, privacy, terms and returns. Only the text is edited here; the pages themselves are fixed.
  */
 class PageResource extends Resource
 {

@@ -77,7 +77,7 @@ it('prices the lens and add-ons on the server and keeps the prescription private
     LensPrice::factory()->for($type)->create(['price' => 500000]);
     $addon = LensAddon::factory()->create(['group' => 'coating', 'price' => 100000]);
 
-    $rx = ['mode' => 'manual', 'prescription' => ['right' => ['sph' => -1.5, 'cyl' => -0.5, 'axis' => 90], 'left' => ['sph' => -1.0, 'cyl' => 0], 'pd' => 62]];
+    $rx = ['mode' => 'manual', 'consent' => true, 'prescription' => ['right' => ['sph' => -1.5, 'cyl' => -0.5, 'axis' => 90], 'left' => ['sph' => -1.0, 'cyl' => 0], 'pd' => 62]];
     $response = $this->postJson('/api/v1/orders', pickupPayload($this->variant, $this->branch, ['lens' => ['type_id' => $type->id, 'addon_ids' => [$addon->id], 'rx' => $rx]]))
         ->assertCreated()
         ->assertJsonPath('data.subtotal', 1600000)
@@ -203,7 +203,7 @@ it('limits branch staff to their own branch orders', function () {
 it('shows checkout prescription values only to prescription reviewers and audits each reveal', function () {
     $type = LensType::factory()->create();
     LensPrice::factory()->for($type)->create(['price' => 500000]);
-    $rx = ['mode' => 'manual', 'prescription' => ['right' => ['sph' => -2.75, 'cyl' => -0.5, 'axis' => 90], 'left' => ['sph' => -1.25], 'pd' => 62]];
+    $rx = ['mode' => 'manual', 'consent' => true, 'prescription' => ['right' => ['sph' => -2.75, 'cyl' => -0.5, 'axis' => 90], 'left' => ['sph' => -1.25], 'pd' => 62]];
     $this->postJson('/api/v1/orders', pickupPayload($this->variant, $this->branch, ['lens' => ['type_id' => $type->id, 'rx' => $rx]]))->assertCreated();
     $order = Order::first();
 
@@ -243,4 +243,20 @@ it('rejects a status change made on a stale order', function () {
     expect(app(OrderPlacer::class)->transition($pending, 'cancelled', fn (Order $fresh): bool => $fresh->isCancellableByCustomer()))->toBeNull()
         ->and($pending->fresh()->status)->toBe('confirmed')
         ->and($pending->holds()->whereNull('released_at')->count())->toBe(1);
+});
+
+it('needs agreement to keep typed prescription values, but not when the optician follows up', function () {
+    $type = LensType::factory()->create();
+    LensPrice::factory()->for($type)->create(['price' => 500000]);
+    $order = fn (array $rx) => $this->postJson('/api/v1/orders', pickupPayload($this->variant, $this->branch, ['lens' => ['type_id' => $type->id, 'rx' => $rx]]));
+    $manual = ['mode' => 'manual', 'prescription' => ['right' => ['sph' => -1.5], 'left' => ['sph' => -1], 'pd' => 62]];
+
+    $order($manual)->assertUnprocessable()->assertJsonValidationErrors('items.0.lens.rx.consent');
+    expect(Order::count())->toBe(0);
+
+    $order([...$manual, 'consent' => true])->assertCreated();
+    expect(OrderItem::latest('id')->first()->rx_consented_at)->not->toBeNull();
+
+    $order(['mode' => 'later'])->assertCreated();
+    expect(OrderItem::latest('id')->first()->rx_consented_at)->toBeNull();
 });

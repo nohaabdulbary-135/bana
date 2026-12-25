@@ -88,6 +88,7 @@ class ViewPrescription extends ViewRecord
                 TextEntry::make('assignee.name')->label('المسندة إلى')->placeholder('غير مسندة'),
                 TextEntry::make('customer.name')->label('العميل')->placeholder('-'),
                 TextEntry::make('created_at')->label('وصلت')->dateTime(),
+                TextEntry::make('consented_at')->label('موافقة العميل على الحفظ')->dateTime()->placeholder('قبل طلب الموافقة'),
                 TextEntry::make('image_path')->label('صورة الوصفة')->placeholder('لا توجد صورة')
                     ->formatStateUsing(fn (): string => 'فتح الصورة')
                     ->url(fn (Prescription $record): ?string => $record->image_path ? route('prescriptions.image', $record) : null, shouldOpenInNewTab: true),

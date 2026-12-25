@@ -45,6 +45,7 @@ class PrescriptionController extends Controller
             'values' => $values,
             'image_path' => $request->file('image')?->store('prescriptions', 'local'),
             'status' => 'pending',
+            'consented_at' => now(),
         ]);
         app(StaffAlerts::class)->prescriptionSubmitted($prescription);
 

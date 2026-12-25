@@ -94,7 +94,7 @@ it('alerts reviewers of all prescriptions about a new one', function () {
     $staff = User::factory()->withRole('branch_staff')->create(['branch_id' => Branch::factory()->create()->id]);
 
     $this->actingAs($this->customer, 'customer')->postJson('/api/v1/me/prescriptions', [
-        'right' => ['sph' => -1.25, 'cyl' => 0, 'axis' => 0], 'left' => ['sph' => -1, 'cyl' => 0, 'axis' => 0],
+        'consent' => true, 'right' => ['sph' => -1.25, 'cyl' => 0, 'axis' => 0], 'left' => ['sph' => -1, 'cyl' => 0, 'axis' => 0],
     ])->assertCreated();
 
     expect(bell($manager))->toBe(['وصفة جديدة بانتظار المراجعة'])

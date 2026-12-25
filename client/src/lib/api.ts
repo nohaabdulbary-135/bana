@@ -100,7 +100,7 @@ export type OrderItemInput = {
   /** Contact lenses: the eye a box is for, and the prescription a corrective power needs. */
   eye?: 'right' | 'left';
   prescription_id?: number;
-  lens?: { type_id: number; addon_ids: number[]; rx?: { mode: 'later' } | { mode: 'manual'; prescription: unknown } | { mode: 'saved'; prescription_id: number } };
+  lens?: { type_id: number; addon_ids: number[]; rx?: { mode: 'later' } | { mode: 'manual'; prescription: unknown; consent: true } | { mode: 'saved'; prescription_id: number } };
 };
 export type OrderInput = { fulfillment: 'delivery' | 'pickup'; address_id?: number; branch_id?: number; payment_method: string; notes?: string; coupon?: string; items: OrderItemInput[] };
 export type CouponQuote = { coupon: string; subtotal: number; discount: number };
@@ -125,7 +125,8 @@ export type Prescription = {
   values: { right: Record<string, number | null>; left: Record<string, number | null>; pd: number | null } | null;
   has_image: boolean; review_notes: string | null; created_at: string;
 };
-export type PrescriptionInput = { label?: string; right?: Record<string, number | null>; left?: Record<string, number | null>; pd?: number; image?: { uri: string; name: string; type: string } };
+/** `consent`: the customer ticked the agreement to keep it; the server refuses to save without it. */
+export type PrescriptionInput = { consent: true; label?: string; right?: Record<string, number | null>; left?: Record<string, number | null>; pd?: number; image?: { uri: string; name: string; type: string } };
 
 export class ApiError extends Error {
   status: number;
@@ -192,7 +193,7 @@ export const updateMe = (name: string) => request<{ data: Customer }>('/me', { m
 export const setOffersOptIn = (offers_opt_in: boolean) => request<{ data: Customer }>('/me', { method: 'PATCH', body: JSON.stringify({ offers_opt_in }) }).then((r) => r.data);
 export const savePushToken = (token: string, platform: string) => request<void>('/me/push-token', { method: 'POST', body: JSON.stringify({ token, platform }) });
 export const deletePushToken = (token: string) => request<void>('/me/push-token', { method: 'DELETE', body: JSON.stringify({ token }) });
-export type PageKey = 'privacy' | 'terms' | 'returns';
+export type PageKey = 'about' | 'privacy' | 'terms' | 'returns';
 export type PageBlock = { type: 'heading' | 'paragraph'; text: string };
 export type PolicyPage = { key: PageKey; title: string; blocks: PageBlock[]; updated_at: string | null };
 export const getPage = (key: string) => request<{ data: PolicyPage }>(`/pages/${encodeURIComponent(key)}`).then((r) => r.data);
@@ -269,6 +270,7 @@ export const deletePrescription = (id: number) => request<void>(`/me/prescriptio
 /** Multipart upload: the photo goes straight to the private disk on the server and is never cached by the app. */
 export async function createPrescription(input: PrescriptionInput): Promise<Prescription> {
   const form = new FormData();
+  form.append('consent', input.consent ? '1' : '0');
   if (input.label) form.append('label', input.label);
   if (input.right && input.left) {
     for (const [eye, values] of [['right', input.right], ['left', input.left]] as const) {

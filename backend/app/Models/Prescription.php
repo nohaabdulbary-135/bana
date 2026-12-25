@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * A customer's saved prescription: typed values and/or a photo, reviewed by an assigned doctor or technician.
  * The values are medical data: encrypted, hidden from serialization, never logged.
  */
-#[Fillable(['customer_id', 'label', 'values', 'image_path', 'status', 'assigned_to'])]
+#[Fillable(['customer_id', 'label', 'values', 'image_path', 'status', 'assigned_to', 'consented_at'])]
 class Prescription extends Model
 {
     /** @use HasFactory<PrescriptionFactory> */
@@ -52,6 +52,6 @@ class Prescription extends Model
      */
     protected function casts(): array
     {
-        return ['values' => 'encrypted:array'];
+        return ['values' => 'encrypted:array', 'consented_at' => 'datetime'];
     }
 }

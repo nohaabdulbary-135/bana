@@ -25,6 +25,8 @@ class PrescriptionRequest extends FormRequest
             'label' => ['nullable', 'string', 'max:100'],
             'image' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'pd' => ['nullable', 'numeric', 'between:40,80'],
+            // The customer's explicit agreement to us keeping medical data; its time is stored with the prescription.
+            'consent' => ['accepted'],
         ];
 
         foreach (['right', 'left'] as $eye) {
@@ -36,6 +38,14 @@ class PrescriptionRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['consent.accepted' => 'وافق على حفظ بيانات وصفتك أولًا.'];
     }
 
     /**

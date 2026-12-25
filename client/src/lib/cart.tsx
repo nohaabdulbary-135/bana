@@ -23,8 +23,8 @@ export type CartLine = {
     typeName: string;
     icon: LensIcon | null;
     addons: { id: number; name: string }[];
-    /** 'manual' keeps the prescription here, in memory only; 'later' = the optician follows up. */
-    rx: { mode: 'manual'; prescription: Prescription } | { mode: 'later' } | { mode: 'saved'; prescriptionId: number; label: string } | null;
+    /** 'manual' keeps the prescription here, in memory only, once the customer agreed to it being stored with the order; 'later' = the optician follows up. */
+    rx: { mode: 'manual'; prescription: Prescription; consent: true } | { mode: 'later' } | { mode: 'saved'; prescriptionId: number; label: string } | null;
   } | null;
   framePrice: number;
   lensPrice: number;

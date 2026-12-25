@@ -9,6 +9,7 @@ import { BlinkEmpty, CartSuccess, ScanPrescription } from '@/components/animatio
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import ChatHelp from '@/components/ChatHelp';
+import ConsentCheck from '@/components/ConsentCheck';
 import Field from '@/components/Field';
 import { CameraIcon, CheckIcon, ClockIcon, CloseIcon, EyeIcon, InfoIcon, PencilIcon, PlusIcon, PrescriptionIcon, RulerIcon, TrashIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, Skeleton, stagger } from '@/components/motion';
@@ -23,11 +24,11 @@ import { colors } from '@/theme/colors';
 type Eye = { sph: number; cyl: number; axis: string; add: number };
 type Side = 'right' | 'left';
 type Picked = { uri: string; name: string; type: string };
-type Form = { label: string; right: Eye; left: Eye; pd: string; image: Picked | null };
+type Form = { label: string; right: Eye; left: Eye; pd: string; image: Picked | null; consent: boolean };
 type Errors = Partial<Record<'rightAxis' | 'leftAxis' | 'pd', true>>;
 
 const emptyEye: Eye = { sph: 0, cyl: 0, axis: '', add: 0 };
-const emptyForm: Form = { label: '', right: emptyEye, left: emptyEye, pd: '', image: null };
+const emptyForm: Form = { label: '', right: emptyEye, left: emptyEye, pd: '', image: null, consent: false };
 const LIST_MAX = 960;
 const FORM_MAX = 640;
 
@@ -125,12 +126,17 @@ export default function PrescriptionsScreen() {
       setShowErrors(true);
       return setError('prescriptions.errors.fix');
     }
+    if (!form.consent) {
+      setShowErrors(true);
+      return setError(null);
+    }
     setBusy(true);
     setError(null);
     try {
       const eye = (e: Eye) => ({ sph: e.sph, cyl: e.cyl, axis: e.cyl !== 0 ? Number(e.axis) : null, add: e.add !== 0 ? e.add : null });
       const pd = form.pd.trim() === '' ? undefined : Number(form.pd.replace(',', '.'));
       await createPrescription({
+        consent: true,
         label: form.label.trim() || undefined,
         ...(hasValues(form) ? { right: eye(form.right), left: eye(form.left), ...(pd !== undefined ? { pd } : {}) } : {}),
         image: form.image ?? undefined,
@@ -187,6 +193,7 @@ export default function PrescriptionsScreen() {
                 form={form}
                 setForm={setForm}
                 errors={showErrors ? validate(form) : {}}
+                consentMissing={showErrors && !form.consent}
                 desktop={desktop}
                 pick={pick}
                 busy={busy}
@@ -299,6 +306,7 @@ function FormCard({
   form,
   setForm,
   errors,
+  consentMissing,
   desktop,
   pick,
   busy,
@@ -309,6 +317,7 @@ function FormCard({
   form: Form;
   setForm: (f: (cur: Form | null) => Form | null) => void;
   errors: Errors;
+  consentMissing: boolean;
   desktop: boolean;
   pick: () => void;
   busy: boolean;
@@ -423,6 +432,10 @@ function FormCard({
 
       <FadeInUp delay={160}>
         <Field label={t('prescriptions.label')} placeholder={t('prescriptions.labelPlaceholder')} value={form.label} onChangeText={(label) => patch({ label })} maxLength={100} />
+      </FadeInUp>
+
+      <FadeInUp delay={200}>
+        <ConsentCheck checked={form.consent} onChange={(consent) => patch({ consent })} error={consentMissing} />
       </FadeInUp>
 
       {error ? (
