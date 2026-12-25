@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['order_id', 'product_variant_id', 'product_name', 'brand_name', 'sku', 'color_name', 'quantity', 'frame_price', 'lens_name', 'lens_price', 'addons', 'addons_price', 'is_estimated', 'rx_mode', 'prescription', 'prescription_id'])]
+#[Fillable(['order_id', 'product_variant_id', 'product_name', 'brand_name', 'sku', 'color_name', 'quantity', 'frame_price', 'lens_name', 'lens_price', 'addons', 'addons_price', 'is_estimated', 'rx_mode', 'prescription', 'prescription_id', 'rx_consented_at'])]
 class OrderItem extends Model
 {
     /** The prescription is medical data: never serialized by accident. */
@@ -46,6 +46,6 @@ class OrderItem extends Model
      */
     protected function casts(): array
     {
-        return ['addons' => 'array', 'is_estimated' => 'boolean', 'prescription' => 'encrypted:array'];
+        return ['addons' => 'array', 'is_estimated' => 'boolean', 'prescription' => 'encrypted:array', 'rx_consented_at' => 'datetime'];
     }
 }

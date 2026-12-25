@@ -37,7 +37,7 @@ function testActivity(): Customer
         'fulfillment' => 'pickup', 'branch_id' => $branch->id, 'payment_method' => 'pay_at_branch',
         'items' => [['variant_id' => $variant->id, 'quantity' => 1]],
     ])->assertCreated();
-    test()->postJson('/api/v1/me/prescriptions', ['image' => UploadedFile::fake()->image('rx.jpg')])->assertCreated();
+    test()->postJson('/api/v1/me/prescriptions', ['consent' => true, 'image' => UploadedFile::fake()->image('rx.jpg')])->assertCreated();
     test()->postJson('/api/v1/me/chat/messages', ['body' => 'مرحبا'])->assertCreated();
 
     return $customer;

@@ -14,6 +14,7 @@ import {
   ChevronForwardIcon,
   DocumentIcon,
   DoctorIcon,
+  InfoIcon,
   KeyIcon,
   MapPinIcon,
   OrdersIcon,
@@ -49,13 +50,14 @@ const menu: { key: MenuKey; Icon: ComponentType<IconProps>; open: () => void }[]
 ];
 
 const policies = [
+  { key: 'about', Icon: InfoIcon },
   { key: 'privacy', Icon: ShieldIcon },
   { key: 'terms', Icon: DocumentIcon },
   { key: 'returns', Icon: ReturnIcon },
 ] as const;
 const openPolicy = (key: (typeof policies)[number]['key']) => router.push({ pathname: '/page/[key]', params: { key } });
 
-/** Policy links: a row list on phone (signed in), compact links elsewhere. Required by the app stores. */
+/** About us and policy links: a row list on phone (signed in), compact links elsewhere. Required by the app stores. */
 function PolicyLinks({ variant, delay = 0 }: { variant: 'list' | 'links'; delay?: number }) {
   const { t } = useTranslation();
   if (variant === 'links') {
@@ -284,6 +286,16 @@ function LoginForm({ intent, desktop, onSwitch, onBack }: { intent: AuthIntent; 
             style={styles.ltrInput}
             error={error}
           />
+          <View style={styles.agree}>
+            <Text style={styles.small}>{t('account.agree.before')}</Text>
+            <PressableScale onPress={() => openPolicy('terms')} accessibilityRole="link">
+              <Text style={styles.agreeLink}>{t('account.pages.terms')}</Text>
+            </PressableScale>
+            <Text style={styles.small}>{t('account.agree.and')}</Text>
+            <PressableScale onPress={() => openPolicy('privacy')} accessibilityRole="link">
+              <Text style={styles.agreeLink}>{t('account.pages.privacy')}</Text>
+            </PressableScale>
+          </View>
           <Button label={t('account.sendCode')} onPress={send} disabled={busy || phone.trim().length < 8} />
           <PressableScale style={styles.link} onPress={() => onSwitch(intent === 'register' ? 'login' : 'register')} accessibilityRole="button">
             <Text style={styles.linkText}>{t(intent === 'register' ? 'account.haveAccount' : 'account.noAccount')}</Text>
@@ -507,6 +519,8 @@ const styles = StyleSheet.create({
   links: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   link: { paddingVertical: 8, alignSelf: 'center' },
   linkText: { fontSize: 14, fontWeight: '500', color: colors.navy, textDecorationLine: 'underline' },
+  agree: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 4 },
+  agreeLink: { fontSize: 13, fontWeight: '500', color: colors.navy, textDecorationLine: 'underline', paddingVertical: 6 },
   linkOff: { color: colors.muted, textDecorationLine: 'none' },
   // Signed in
   profile: { gap: 12, padding: 16, borderRadius: 20, backgroundColor: colors.surface },

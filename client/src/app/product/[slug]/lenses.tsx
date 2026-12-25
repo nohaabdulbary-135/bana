@@ -11,6 +11,7 @@ import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import ChatHelp from '@/components/ChatHelp';
 import Chip from '@/components/Chip';
+import ConsentCheck from '@/components/ConsentCheck';
 import { BackIcon, CameraIcon, CheckIcon, CloseIcon, FrameIcon, InfoIcon, LensTypeIcon, PencilIcon, PhoneIcon, SavedRxIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import Stepper from '@/components/Stepper';
@@ -68,6 +69,7 @@ export default function LensesScreen() {
   const [rxMode, setRxMode] = useState<RxMode>('manual');
   // The prescription lives in component state only: never persisted, never logged.
   const [rx, setRx] = useState<RxInput>({ right: emptyEye, left: emptyEye, pd: '' });
+  const [consent, setConsent] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [savedId, setSavedId] = useState<{ id: number; label: string } | null>(null);
   const [addonIds, setAddonIds] = useState<number[]>([]);
@@ -163,7 +165,7 @@ export default function LensesScreen() {
   const isFrom = type?.requires_prescription ? (ready ? ready.lens_price === null : rxMode === 'later' || rxMode === 'saved' || outOfRange) : false;
   const total = framePrice + (type ? lensPrice : 0) + addonsPrice;
 
-  const canNext = step === 'type' ? Boolean(type) && requiredPicked : step === 'rx' ? rxMode === 'later' || (rxMode === 'saved' ? savedId !== null : Object.keys(errors).length === 0) : true;
+  const canNext = step === 'type' ? Boolean(type) && requiredPicked : step === 'rx' ? rxMode === 'later' || (rxMode === 'saved' ? savedId !== null : Object.keys(errors).length === 0 && consent) : true;
   const go = (delta: number) => {
     const target = Math.max(0, Math.min(steps.length - 1, steps.indexOf(step) + delta));
     setDir(delta);
@@ -192,7 +194,8 @@ export default function LensesScreen() {
   };
 
   const addToCart = async () => {
-    if (!type || !variant || !ready) return;
+    // Typed values cannot reach this step without the agreement (see canNext).
+    if (!type || !variant || !ready || (manualRx && !consent)) return;
     // With a photo, the values and the photo are saved as one prescription and the order points to it.
     let uploaded: { id: number } | null = null;
     if (manualRx && photo) {
@@ -200,7 +203,7 @@ export default function LensesScreen() {
       setUploadFailed(false);
       try {
         const { right, left, pd } = toPrescription(rx, withAdd);
-        uploaded = await createPrescription({ right, left, pd, image: photo });
+        uploaded = await createPrescription({ consent: true, right, left, pd, image: photo });
       } catch {
         setUploadFailed(true);
         return;
@@ -216,7 +219,7 @@ export default function LensesScreen() {
         typeName: type.name,
         icon: type.icon,
         addons: selectedAddons.map((a) => ({ id: a.id, name: a.name })),
-        rx: !type.requires_prescription ? null : uploaded ? { mode: 'saved', prescriptionId: uploaded.id, label: t('lenses.photoAttached') } : rxMode === 'later' ? { mode: 'later' } : rxMode === 'saved' && savedId ? { mode: 'saved', prescriptionId: savedId.id, label: savedId.label } : { mode: 'manual', prescription: toPrescription(rx, withAdd) },
+        rx: !type.requires_prescription ? null : uploaded ? { mode: 'saved', prescriptionId: uploaded.id, label: t('lenses.photoAttached') } : rxMode === 'later' ? { mode: 'later' } : rxMode === 'saved' && savedId ? { mode: 'saved', prescriptionId: savedId.id, label: savedId.label } : { mode: 'manual', prescription: toPrescription(rx, withAdd), consent: true },
       },
       framePrice,
       lensPrice: ready.lens_price ?? ready.price_from,
@@ -318,6 +321,9 @@ export default function LensesScreen() {
               <RxForm rx={rx} setRx={setRx} withAdd={withAdd} errors={showErrors ? errors : {}} />
               {outOfRange ? <Text style={styles.warn}>{t('lenses.outOfRange')}</Text> : null}
               <PhotoAttach photo={photo} onChange={setPhoto} signedIn={authStatus === 'signedIn'} />
+              <View style={styles.consent}>
+                <ConsentCheck checked={consent} onChange={setConsent} error={showErrors} />
+              </View>
             </FadeInUp>
           ) : rxMode === 'saved' ? (
             <FadeInUp key="saved" style={styles.note}>
@@ -811,6 +817,7 @@ const styles = StyleSheet.create({
   noteText: { fontSize: 13, lineHeight: 22, color: colors.foreground },
   warn: { fontSize: 13, color: colors.warn },
   privacy: { fontSize: 12, color: colors.muted },
+  consent: { marginTop: 14 },
   quoteRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   summary: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 10 },
   summaryHead: { flexDirection: 'row', gap: 12, alignItems: 'center' },

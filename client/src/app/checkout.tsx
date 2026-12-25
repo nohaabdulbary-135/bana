@@ -27,7 +27,7 @@ import { colors } from '@/theme/colors';
 const sticky = (Platform.OS === 'web' ? { position: 'sticky', top: 16 } : {}) as ViewStyle;
 
 const rxPayload = (rx: NonNullable<NonNullable<CartLine['lens']>['rx']>): NonNullable<NonNullable<OrderItemInput['lens']>['rx']> =>
-  rx.mode === 'later' ? { mode: 'later' } : rx.mode === 'saved' ? { mode: 'saved', prescription_id: rx.prescriptionId } : { mode: 'manual', prescription: rx.prescription };
+  rx.mode === 'later' ? { mode: 'later' } : rx.mode === 'saved' ? { mode: 'saved', prescription_id: rx.prescriptionId } : { mode: 'manual', prescription: rx.prescription, consent: rx.consent };
 
 /** Only ids and choices are sent: the server prices everything again. */
 const toItem = (line: CartLine): OrderItemInput => ({

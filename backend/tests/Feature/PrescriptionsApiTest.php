@@ -11,6 +11,7 @@ use App\Models\Prescription;
 use App\Models\ProductVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -21,7 +22,7 @@ beforeEach(function () {
     $this->actingAs($this->customer, 'customer');
 });
 
-$values = ['label' => 'وصفتي', 'right' => ['sph' => -1.5, 'cyl' => -0.5, 'axis' => 90], 'left' => ['sph' => -1.0], 'pd' => 62];
+$values = ['consent' => true, 'label' => 'وصفتي', 'right' => ['sph' => -1.5, 'cyl' => -0.5, 'axis' => 90], 'left' => ['sph' => -1.0], 'pd' => 62];
 
 it('saves typed values encrypted and hides them from other customers', function () use ($values) {
     $this->postJson('/api/v1/me/prescriptions', $values)->assertCreated()
@@ -37,7 +38,7 @@ it('saves typed values encrypted and hides them from other customers', function 
 });
 
 it('saves a photo on the private disk and serves it only to its owner', function () {
-    $this->post('/api/v1/me/prescriptions', ['image' => UploadedFile::fake()->image('rx.jpg')], ['Accept' => 'application/json'])
+    $this->post('/api/v1/me/prescriptions', ['consent' => true, 'image' => UploadedFile::fake()->image('rx.jpg')], ['Accept' => 'application/json'])
         ->assertCreated()->assertJsonPath('data.has_image', true)->assertJsonPath('data.values', null);
 
     $prescription = Prescription::first();
@@ -50,13 +51,13 @@ it('saves a photo on the private disk and serves it only to its owner', function
 });
 
 it('requires values or a photo and validates both', function () use ($values) {
-    $this->postJson('/api/v1/me/prescriptions', ['label' => 'x'])->assertUnprocessable()->assertJsonValidationErrors('image');
+    $this->postJson('/api/v1/me/prescriptions', ['consent' => true, 'label' => 'x'])->assertUnprocessable()->assertJsonValidationErrors('image');
     $this->postJson('/api/v1/me/prescriptions', [...$values, 'right' => ['sph' => 30]])->assertUnprocessable();
-    $this->post('/api/v1/me/prescriptions', ['image' => UploadedFile::fake()->create('rx.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertUnprocessable();
+    $this->post('/api/v1/me/prescriptions', ['consent' => true, 'image' => UploadedFile::fake()->create('rx.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])->assertUnprocessable();
 });
 
 it('deletes a prescription with its photo', function () {
-    $this->post('/api/v1/me/prescriptions', ['image' => UploadedFile::fake()->image('rx.jpg')], ['Accept' => 'application/json']);
+    $this->post('/api/v1/me/prescriptions', ['consent' => true, 'image' => UploadedFile::fake()->image('rx.jpg')], ['Accept' => 'application/json']);
     $prescription = Prescription::first();
 
     $this->deleteJson("/api/v1/me/prescriptions/{$prescription->id}")->assertNoContent();
@@ -88,4 +89,15 @@ it('orders with a saved prescription: freezes its values, links it and refuses r
     $this->actingAs(Customer::factory()->create(), 'customer');
     $this->postJson('/api/v1/orders', $payload($saved))->assertUnprocessable();
     expect(Order::count())->toBe(1);
+});
+
+it('keeps nothing medical without the customer\'s agreement, and records when they agreed', function () use ($values) {
+    foreach ([[], ['consent' => false]] as $answer) {
+        $this->postJson('/api/v1/me/prescriptions', [...Arr::except($values, 'consent'), ...$answer])->assertUnprocessable()->assertJsonValidationErrors('consent');
+    }
+    expect(Prescription::count())->toBe(0);
+
+    // A photo upload sends form text, not a JSON boolean.
+    $this->post('/api/v1/me/prescriptions', ['consent' => '1', 'image' => UploadedFile::fake()->image('rx.jpg')], ['Accept' => 'application/json'])->assertCreated();
+    expect(Prescription::first()->consented_at)->not->toBeNull();
 });

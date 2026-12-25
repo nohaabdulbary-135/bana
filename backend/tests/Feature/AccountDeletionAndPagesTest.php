@@ -41,6 +41,7 @@ it('serves a policy page as blocks, and an empty one with no blocks', function (
         ['type' => 'paragraph', 'text' => 'سطر ثانٍ'],
     ]);
 
+    $this->getJson('/api/v1/pages/about')->assertOk()->assertJsonPath('data.title', 'من نحن');
     $this->getJson('/api/v1/pages/unknown')->assertNotFound();
 });
 

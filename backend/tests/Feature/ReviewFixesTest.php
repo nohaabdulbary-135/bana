@@ -54,7 +54,7 @@ it('does not accept an empty prescription for a lens that needs one', function (
 });
 
 it('rejects a prescription with both eyes empty instead of failing', function () {
-    $this->postJson('/api/v1/me/prescriptions', ['right' => '', 'left' => ''])->assertUnprocessable();
+    $this->postJson('/api/v1/me/prescriptions', ['consent' => true, 'right' => '', 'left' => ''])->assertUnprocessable();
 });
 
 it('refuses a product whose brand was switched off', function () {

@@ -273,6 +273,7 @@ class OrderPlacer
             'rx_mode' => $mode,
             'prescription' => $values,
             'prescription_id' => $prescriptionId,
+            'rx_consented_at' => $mode === 'manual' ? now() : null,
         ];
     }
 

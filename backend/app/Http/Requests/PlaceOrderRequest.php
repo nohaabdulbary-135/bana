@@ -46,6 +46,8 @@ class PlaceOrderRequest extends FormRequest
             'items.*.lens.rx' => ['nullable', 'array'],
             'items.*.lens.rx.mode' => ['required_with:items.*.lens.rx', Rule::in(['manual', 'later', 'saved'])],
             'items.*.lens.rx.prescription' => ['required_if:items.*.lens.rx.mode,manual', 'nullable', 'array:right,left,pd'],
+            // Typed values are stored with the order, so they need the same agreement as a saved prescription.
+            'items.*.lens.rx.consent' => ['accepted_if:items.*.lens.rx.mode,manual'],
             'items.*.lens.rx.prescription_id' => ['required_if:items.*.lens.rx.mode,saved', 'nullable', 'integer'],
             'items.*.lens.rx.prescription.pd' => ['nullable', 'numeric', 'between:40,80'],
         ];
@@ -60,6 +62,14 @@ class PlaceOrderRequest extends FormRequest
         }
 
         return $rules;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ['items.*.lens.rx.consent.accepted_if' => 'وافق على حفظ بيانات وصفتك أولًا.'];
     }
 
     /**
