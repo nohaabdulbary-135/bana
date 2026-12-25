@@ -22,6 +22,8 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
  */
 trait ImportsSheets
 {
+    private const SHEET_NAMES = ['stock' => 'الكميات', 'prices' => 'الأسعار', 'frames' => 'إطارات', 'contacts' => 'عدسات لاصقة', 'accessories' => 'محاليل وملحقات'];
+
     /**
      * Download an .xlsx to fill in and upload back.
      *
@@ -34,9 +36,11 @@ trait ImportsSheets
             ->label($label)
             ->color('gray')
             ->modalWidth('md')
+            ->modalDescription('ينزل على جهازك ملف Excel تعبّيه، ثم ترفعه من الزر المجاور.')
+            ->modalSubmitActionLabel('تنزيل الملف')
             // With one kind there is nothing to choose: the button downloads straight away.
             ->schema(count($types) === 1 ? [] : [
-                Select::make('type')->label(NewProductSheet::handles($types[0]) ? 'ماذا تريد أن تضيف؟' : 'ماذا تريد أن تعدّل؟')->options(Arr::only(ImportRun::TYPES, $types))->default($types[0])->selectablePlaceholder(false)->required(),
+                Select::make('type')->label(NewProductSheet::handles($types[0]) ? 'نوع المنتجات' : 'نوع الملف')->options(Arr::only(self::SHEET_NAMES, $types))->default($types[0])->selectablePlaceholder(false)->required(),
             ])
             ->action(function (array $data) use ($types) {
                 $type = $data['type'] ?? $types[0];
@@ -67,7 +71,7 @@ trait ImportsSheets
                     ->schema([
                         count($types) === 1 ? Hidden::make('type')->default($types[0]) : Select::make('type')
                             ->label(NewProductSheet::handles($types[0]) ? 'ماذا تريد أن تضيف؟' : 'ماذا تريد أن تعدّل؟')
-                            ->options(Arr::only(ImportRun::TYPES, $types))
+                            ->options(Arr::only(self::SHEET_NAMES, $types))
                             ->default($types[0])
                             ->selectablePlaceholder(false)
                             ->helperText(NewProductSheet::handles($types[0]) ? null : 'الكميات: الأعمدة sku والفرع والكمية. الأسعار: الأعمدة sku والسعر والسعر قبل الخصم (اختياري). الأسعار بوحدات العملة الأساسية الكاملة.')

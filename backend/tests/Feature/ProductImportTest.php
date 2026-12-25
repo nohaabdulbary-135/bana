@@ -208,6 +208,8 @@ it('says clearly which import adds products and which one edits them', function 
 
     Livewire::test(ListProducts::class)->assertActionHasLabel('importExcel', 'إضافة منتجات جديدة من Excel')
         ->mountAction('importExcel')->assertMountedActionModalSee(['ولا يعدّل الموجود', 'إضافة المنتجات']);
+    Livewire::test(ListProducts::class)->mountAction('downloadTemplate')->assertMountedActionModalSee(['تنزيل الملف', 'محاليل وملحقات'])->assertMountedActionModalDontSee('إرسال')
+        ->setActionData(['type' => 'contacts'])->callMountedAction()->assertFileDownloaded('bana-contacts.xlsx');
     Livewire::test(ListBranchStocks::class)->assertActionHasLabel('importExcel', 'تعديل الكميات أو الأسعار من Excel')
         ->mountAction('importExcel')->assertMountedActionModalSee(['ولا يضيف منتجات', 'حفظ التعديلات']);
 });
