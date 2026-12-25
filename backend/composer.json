@@ -87,11 +87,6 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
-        },
-        "audit": {
-            "ignore": {
-                "PKSA-fzw3-cjhk-3239": "False positive on openspout 4.33.1, which backports the fix (tested with crafted XLSX and ODS files). Remove once the advisory excludes 4.33.1 or Filament allows openspout 5.16.1+."
-            }
         }
     },
     "minimum-stability": "stable",
