@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Products\Tables;
 use App\Filament\Resources\Products\Schemas\ProductForm;
 use App\Models\Currency;
 use App\Models\Product;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -15,6 +16,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 class ProductsTable
 {
@@ -68,8 +70,22 @@ class ProductsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    self::visibility('show', 'إظهار للعملاء', 'heroicon-o-eye', true),
+                    self::visibility('hide', 'إخفاء عن العملاء', 'heroicon-o-eye-slash', false),
                     DeleteBulkAction::make()->authorizeIndividualRecords(fn (Product $record): bool => ! $record->hasOrderHistory()),
                 ]),
             ]);
+    }
+
+    /** Imported products arrive hidden, so many are switched on (or off) together. */
+    private static function visibility(string $name, string $label, string $icon, bool $active): BulkAction
+    {
+        return BulkAction::make($name)
+            ->label($label)
+            ->icon($icon)
+            ->requiresConfirmation()
+            ->action(fn (Collection $records) => Product::query()->whereKey($records->modelKeys())->update(['is_active' => $active]))
+            ->successNotificationTitle('تم الحفظ')
+            ->deselectRecordsAfterCompletion();
     }
 }

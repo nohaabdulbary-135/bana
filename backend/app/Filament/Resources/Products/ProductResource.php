@@ -22,9 +22,9 @@ class ProductResource extends Resource
 
     protected static string $permission = 'catalog.manage';
 
-    protected static ?string $modelLabel = 'إطار';
+    protected static ?string $modelLabel = 'منتج';
 
-    protected static ?string $pluralModelLabel = 'الإطارات';
+    protected static ?string $pluralModelLabel = 'المنتجات';
 
     protected static string|UnitEnum|null $navigationGroup = 'الكتالوج';
 
