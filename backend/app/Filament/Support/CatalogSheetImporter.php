@@ -93,17 +93,18 @@ class CatalogSheetImporter
                 app(NewProductSheet::class)->apply($plan);
             }
 
-            foreach ($adds ? [] : $plan['changes'] as $change) {
-                if ($change['action'] === 'unchanged') {
-                    continue;
-                }
-
-                if ($plan['type'] === 'stock') {
-                    BranchStock::updateOrCreate(
-                        ['product_variant_id' => $change['variant_id'], 'branch_id' => $change['branch_id']],
-                        ['quantity' => $change['to']],
+            $changes = array_filter($plan['changes'], fn (array $change): bool => $change['action'] !== 'unchanged');
+            if ($plan['type'] === 'stock') {
+                // In groups: a full stock file is tens of thousands of rows.
+                foreach (array_chunk($changes, 500) as $group) {
+                    BranchStock::upsert(
+                        array_map(fn (array $change): array => ['product_variant_id' => $change['variant_id'], 'branch_id' => $change['branch_id'], 'quantity' => $change['to']], $group),
+                        ['product_variant_id', 'branch_id'],
+                        ['quantity'],
                     );
-                } else {
+                }
+            } elseif (! $adds) {
+                foreach ($changes as $change) {
                     ProductVariant::whereKey($change['variant_id'])->update($change['values']);
                 }
             }
@@ -179,7 +180,11 @@ class CatalogSheetImporter
     {
         $variants = ProductVariant::query()->get(['id', 'sku'])->keyBy(fn (ProductVariant $variant): string => $this->key($variant->sku));
         $branches = Branch::query()->get(['id', 'name'])->keyBy(fn (Branch $branch): string => $this->key($branch->name));
-        $current = BranchStock::query()->get()->keyBy(fn (BranchStock $stock): string => "{$stock->product_variant_id}:{$stock->branch_id}");
+        // Plain numbers, not models: every color in every branch can be hundreds of thousands of rows.
+        $current = [];
+        foreach (BranchStock::query()->toBase()->select('product_variant_id', 'branch_id', 'quantity')->cursor() as $stock) {
+            $current["{$stock->product_variant_id}:{$stock->branch_id}"] = (int) $stock->quantity;
+        }
         $seen = [];
 
         foreach ($rows as ['number' => $number, 'cells' => $cells]) {
@@ -207,7 +212,7 @@ class CatalogSheetImporter
 
             $key = "{$variant->id}:{$branch->id}";
             $seen[$key] = true;
-            $from = $current[$key]->quantity ?? null;
+            $from = $current[$key] ?? null;
             $action = $from === null ? 'create' : ($from === $quantity ? 'unchanged' : 'update');
             $plan[$action === 'create' ? 'created' : ($action === 'update' ? 'updated' : 'unchanged')]++;
             $plan['changes'][] = [

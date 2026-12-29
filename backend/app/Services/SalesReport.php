@@ -11,11 +11,13 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PaymentMethod;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Models\StockHold;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\JoinClause;
 
 /**
  * The sales report of the panel: one list of sections, shown on the page and written to Excel.
@@ -148,7 +150,12 @@ class SalesReport
             ->where('status', 'completed')
             ->where('currency_code', $this->currency['code'])
             ->whereBetween('completed_at', $this->utc($from, $to))
-            ->with(['items.variant.product'])
+            // Only what the report adds up: a year is thousands of orders, and the prescriptions stay out of it.
+            ->with([
+                'items:id,order_id,product_variant_id,product_name,brand_name,sku,color_name,quantity,frame_price,lens_name,lens_price,addons,addons_price',
+                'items.variant:id,product_id,sku,color_name,sph,cyl,axis,add_power,image_path',
+                'items.variant.product:id,kind',
+            ])
             ->get();
     }
 
@@ -196,10 +203,11 @@ class SalesReport
 
     private function branches($sales, $placed): array
     {
+        [$salesBy, $placedBy] = [$sales->groupBy('branch_id'), $placed->groupBy('branch_id')];
         $rows = Branch::query()->when($this->branchId, fn (Builder $q) => $q->whereKey($this->branchId))->get()
-            ->map(function (Branch $branch) use ($sales, $placed): array {
-                $orders = $sales->where('branch_id', $branch->id);
-                $all = $placed->where('branch_id', $branch->id);
+            ->map(function (Branch $branch) use ($salesBy, $placedBy): array {
+                $orders = $salesBy->get($branch->id, collect());
+                $all = $placedBy->get($branch->id, collect());
                 $total = (int) $orders->sum(fn (Order $o): int => $o->total());
 
                 return [
@@ -306,27 +314,28 @@ class SalesReport
     {
         $safety = Setting::safetyStock();
         $low = Setting::lowStock();
-        $held = StockHold::query()->whereNull('released_at')->selectRaw('product_variant_id, branch_id, sum(quantity) as total')
-            ->groupBy('product_variant_id', 'branch_id')->get()->keyBy(fn (StockHold $h) => $h->product_variant_id.'-'.$h->branch_id);
+        $held = StockHold::query()->whereNull('released_at')->selectRaw('product_variant_id, branch_id, sum(quantity) as total')->groupBy('product_variant_id', 'branch_id');
 
-        $rows = BranchStock::query()
-            ->when($this->branchId, fn (Builder $q) => $q->where('branch_id', $this->branchId))
-            ->whereHas('branch', fn (Builder $q) => $q->where('is_active', true))
-            ->whereHas('variant', fn (Builder $q) => $q->where('is_active', true)->whereHas('product', fn (Builder $p) => $p->where('is_active', true)))
-            ->with(['branch', 'variant.product'])
-            ->get()
-            ->map(function (BranchStock $stock) use ($safety, $low, $held): ?array {
-                $available = max($stock->quantity - (int) ($held[$stock->product_variant_id.'-'.$stock->branch_id]->total ?? 0) - $safety, 0);
-                $variant = $stock->variant;
+        // Every color in every branch can be hundreds of thousands of rows: the database picks the low ones.
+        $stocks = BranchStock::query()->toBase()
+            ->join('branches', 'branches.id', '=', 'branch_stock.branch_id')
+            ->join('product_variants', 'product_variants.id', '=', 'branch_stock.product_variant_id')
+            ->join('products', 'products.id', '=', 'product_variants.product_id')
+            ->leftJoinSub($held, 'held', fn (JoinClause $join) => $join->on('held.product_variant_id', '=', 'branch_stock.product_variant_id')->on('held.branch_id', '=', 'branch_stock.branch_id'))
+            ->where('branches.is_active', true)->where('product_variants.is_active', true)->where('products.is_active', true)
+            ->when($this->branchId, fn ($q) => $q->where('branch_stock.branch_id', $this->branchId))
+            ->whereRaw('branch_stock.quantity <= coalesce(held.total, 0) + ?', [$safety + $low])
+            ->orderBy('branch_stock.id')
+            ->select('branches.name as branch', 'branch_stock.product_variant_id', 'branch_stock.quantity')->selectRaw('coalesce(held.total, 0) as held');
+        $variants = ProductVariant::query()->with('product:id,name')->where('is_active', true)->get(['id', 'product_id', 'sku', 'color_name', 'sph', 'cyl', 'axis', 'add_power'])
+            ->mapWithKeys(fn (ProductVariant $variant): array => [$variant->id => [$variant->sku, $variant->product?->name, $variant->displayName()]]);
 
-                return $available > $low ? null : [
-                    $stock->branch->name, $variant->sku, $variant->product->name,
-                    collect([$variant->color_name, $variant->powerLabel()])->filter()->implode(' · '),
-                    $available, $available === 0 ? 'نفد' : 'قارب على النفاد',
-                ];
-            })
-            ->filter()
-            ->sortBy(4);
+        $rows = [];
+        foreach ($stocks->cursor() as $stock) {
+            $available = max((int) $stock->quantity - (int) $stock->held - $safety, 0);
+            $rows[] = [$stock->branch, ...$variants[$stock->product_variant_id], $available, $available === 0 ? 'نفد' : 'قارب على النفاد'];
+        }
+        usort($rows, fn (array $a, array $b): int => $a[4] <=> $b[4]);
 
         return $this->section('المخزون: نفد أو قارب على النفاد (الآن)', ['الفرع', 'رمز الصنف', 'المنتج', 'اللون / الخيار', 'المتاح', 'الحالة'], $rows);
     }
