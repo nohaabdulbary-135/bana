@@ -103,7 +103,7 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 | مجلد الويب | `/var/www/bana-staging/web` | `/var/www/bana-production/web` |
 | عنوان الـ API | `https://api-staging.banaoptical.com` | `https://api.banaoptical.com` |
 
-**أسرار التطبيق لا توضع في GitHub:** قاعدة البيانات، توكن واتساب، مفتاح Infobip، مفتاح Tap، مفاتيح S3، `APP_KEY`. كلها في `shared/.env` على كل سيرفر، ويديرها شخص مخوّل مباشرة على السيرفر.
+**أسرار التطبيق لا توضع في GitHub:** قاعدة البيانات، توكن واتساب، مفاتيح شركة الرسائل (تقنيات أو Infobip)، مفتاح Tap، مفاتيح S3، `APP_KEY`. كلها في `shared/.env` على كل سيرفر، ويديرها شخص مخوّل مباشرة على السيرفر.
 
 ## 5. تجهيز كل سيرفر (مرة واحدة)
 
@@ -149,9 +149,10 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 - [ ] واتساب: `WHATSAPP_TOKEN` و`WHATSAPP_PHONE_NUMBER_ID`، واعتماد قالبين (فئة Utility، لغة العربية) في WhatsApp Manager:
   - `bana_new_order`: «طلب جديد رقم {{1}} بانتظار تأكيد التوفر في {{2}}. افتح لوحة التحكم للمتابعة.»
   - `bana_pending_orders`: «لديك طلبات معلقة بانتظار التأكيد، عددها {{1}}: {{2}}. افتح لوحة التحكم للمتابعة.»
-- [ ] رمز الدخول برسالة نصية (Infobip)، في `shared/.env`:
-  - `BANA_OTP_CHANNEL=sms` و`INFOBIP_BASE_URL` و`INFOBIP_API_KEY` (بصلاحية `sms:message:send` فقط) و`INFOBIP_SENDER` (الاسم المعتمد)، وترك `BANA_OTP_FIXED_CODE` فارغًا، وإلا لا تُرسل رسائل.
-  - القالب المسجّل: «رمز الدخول إلى بانا هو #Var1# صالح لمدة 5 دقائق. لا تشاركه مع أحد.» إذا اعتُمد نص مختلف فضعه في `BANA_OTP_SMS_TEXT` مع `:code` مكان الرمز، مطابقًا حرفيًا.
+- [ ] رمز الدخول برسالة نصية، في `shared/.env`: `BANA_OTP_CHANNEL=sms`، وترك `BANA_OTP_FIXED_CODE` فارغًا، وإلا لا تُرسل رسائل. ثم `BANA_OTP_SMS_PROVIDER`:
+  - `taqnyat` (الافتراضي): `TAQNYAT_TOKEN` (من portal.taqnyat.sa ← المطورون ← التطبيقات) و`TAQNYAT_SENDER` (الاسم المعتمد، حساس لحالة الأحرف). بعد اعتماد القالب ضع اسمه في `TAQNYAT_TEMPLATE` واسم متغيره في `TAQNYAT_TEMPLATE_VARIABLE`. واسمح بعنوان IP السيرفر فقط من إعدادات الأمان في بوابتهم.
+  - `infobip`: `INFOBIP_BASE_URL` و`INFOBIP_API_KEY` (بصلاحية `sms:message:send` فقط) و`INFOBIP_SENDER`.
+  - القالب المقترح: «رمز الدخول إلى شركة بانا للنظارات: {{Var1}} صالح 5 دقائق. لا تشاركه.» إذا اعتُمد نص مختلف فضعه في `BANA_OTP_SMS_TEXT` مع `:code` مكان الرمز، مطابقًا حرفيًا.
 - [ ] الدفع الإلكتروني (Tap)، في `shared/.env`:
   - `TAP_SECRET_KEY` (على staging مفتاح `sk_test_` فقط، و`sk_live_` للإنتاج فقط) و`TAP_MERCHANT_ID` (اختياري) و`BANA_WEB_URL` (رابط تطبيق الويب لنفس البيئة، يعود إليه العميل بعد الدفع).
   - `APP_URL` برابط الـ API العام بـ HTTPS: منه يُبنى رابط العودة ورابط الـ webhook (`/api/v1/payments/tap/webhook`)، ويُرسلان مع كل عملية.

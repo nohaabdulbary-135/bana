@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Notifications\Channels\InfobipSmsChannel;
+use App\Notifications\Channels\TaqnyatSmsChannel;
 use Illuminate\Notifications\Notification;
 
 /**
@@ -16,8 +17,19 @@ class OtpNotification extends Notification
     public static function canDeliver(): bool
     {
         return match (config('bana.otp.channel')) {
-            'sms' => InfobipSmsChannel::isConfigured(),
+            'sms' => self::smsChannel()::isConfigured(),
             default => false,
+        };
+    }
+
+    /**
+     * @return class-string<InfobipSmsChannel|TaqnyatSmsChannel>
+     */
+    private static function smsChannel(): string
+    {
+        return match (config('bana.otp.sms_provider')) {
+            'taqnyat' => TaqnyatSmsChannel::class,
+            'infobip' => InfobipSmsChannel::class,
         };
     }
 
@@ -27,7 +39,7 @@ class OtpNotification extends Notification
     public function via(object $notifiable): array
     {
         return match (config('bana.otp.channel')) {
-            'sms' => [InfobipSmsChannel::class],
+            'sms' => [self::smsChannel()],
             default => [],
         };
     }

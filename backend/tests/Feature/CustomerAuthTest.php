@@ -120,7 +120,7 @@ it('ignores the fixed development code in production', function () {
     expect(OtpCode::count())->toBe(0);
 
     // With a real channel a random code is sent instead, so the fixed one does not sign in.
-    config(['bana.otp.channel' => 'sms', 'services.infobip' => ['base_url' => 'x.api.infobip.com', 'api_key' => 'k', 'sender' => 'BANA']]);
+    config(['bana.otp.channel' => 'sms', 'bana.otp.sms_provider' => 'infobip', 'services.infobip' => ['base_url' => 'x.api.infobip.com', 'api_key' => 'k', 'sender' => 'BANA']]);
     Http::fake(['*' => Http::response(['messages' => [['status' => ['groupId' => 1]]]])]);
     $this->postJson('/api/v1/auth/otp', ['phone' => '0501234567'])->assertStatus(202);
     expect(Hash::check('123456', OtpCode::latestFor('+966501234567')->code_hash))->toBeFalse();

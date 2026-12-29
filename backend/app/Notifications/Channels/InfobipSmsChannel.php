@@ -6,7 +6,6 @@ use App\Exceptions\OtpDeliveryFailed;
 use App\Models\OtpCode;
 use App\Notifications\OtpNotification;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -45,23 +44,13 @@ class InfobipSmsChannel
                     ]],
                 ]);
         } catch (Throwable $e) {
-            $this->fail(['exception' => $e::class]);
+            OtpDeliveryFailed::log(['exception' => $e::class]);
         }
 
         $status = $response->json('messages.0.status');
 
         if ($response->failed() || in_array($status['groupId'] ?? null, self::FAILED_GROUPS, true)) {
-            $this->fail(['http' => $response->status(), 'status' => $status['name'] ?? null]);
+            OtpDeliveryFailed::log(['http' => $response->status(), 'status' => $status['name'] ?? null]);
         }
-    }
-
-    /**
-     * @param  array<string, int|string|null>  $context
-     */
-    private function fail(array $context): never
-    {
-        Log::error('Login code SMS failed.', $context);
-
-        throw new OtpDeliveryFailed('Login code SMS failed.');
     }
 }
