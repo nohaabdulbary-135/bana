@@ -20,7 +20,7 @@ class Page extends Model
     public function blocks(): array
     {
         $blocks = [];
-        foreach (preg_split('/\R{2,}/', trim((string) $this->body)) ?: [] as $chunk) {
+        foreach (preg_split('/\R{2,}/u', trim((string) $this->body)) ?: [] as $chunk) {
             $chunk = trim($chunk);
             if ($chunk === '') {
                 continue;
