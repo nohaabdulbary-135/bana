@@ -42,6 +42,15 @@ return [
         'sender' => env('INFOBIP_SENDER'),
     ],
 
+    // Login codes by SMS. The sender name is case sensitive. `template` is the approved template's name in the
+    // Taqnyat portal; empty sends the whole text instead.
+    'taqnyat' => [
+        'token' => env('TAQNYAT_TOKEN'),
+        'sender' => env('TAQNYAT_SENDER'),
+        'template' => env('TAQNYAT_TEMPLATE'),
+        'template_variable' => env('TAQNYAT_TEMPLATE_VARIABLE', 'Var1'),
+    ],
+
     // Online payments (SRS §6). Without the secret key, the online methods are hidden from customers.
     'tap' => [
         'secret_key' => env('TAP_SECRET_KEY'),

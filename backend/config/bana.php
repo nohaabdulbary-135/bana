@@ -42,11 +42,11 @@ return [
     | Login codes (OTP)
     |--------------------------------------------------------------------------
     |
-    | channel: how codes are delivered (see App\Notifications\OtpNotification). `sms` sends through Infobip
-    | (config/services.php); `log` delivers nothing, so it works only together with a fixed code.
+    | channel: how codes are delivered (see App\Notifications\OtpNotification). `sms` sends through
+    | sms_provider, `taqnyat` or `infobip` (config/services.php); `log` delivers nothing, so it works only together with a fixed code.
     | fixed_code: development and staging only. Every login code is then this value and nothing is sent.
     | Leave it empty in production.
-    | sms_text: must match, word for word, the template registered with the Saudi regulator (CST) through Infobip,
+    | sms_text: must match, word for word, the template registered with the Saudi regulator (CST) through the provider,
     | otherwise the operators block it. `:code` is the only variable. Up to 70 characters is billed as one message.
     | sms_countries: country codes a code may be texted to, comma separated. Keeps bots from running up the bill
     | with numbers in expensive countries.
@@ -55,7 +55,8 @@ return [
 
     'otp' => [
         'channel' => env('BANA_OTP_CHANNEL', 'log'),
-        'sms_text' => env('BANA_OTP_SMS_TEXT', 'رمز الدخول إلى بانا هو :code صالح لمدة 5 دقائق. لا تشاركه مع أحد.'),
+        'sms_provider' => env('BANA_OTP_SMS_PROVIDER', 'taqnyat'),
+        'sms_text' => env('BANA_OTP_SMS_TEXT', 'رمز الدخول إلى شركة بانا للنظارات: :code صالح 5 دقائق. لا تشاركه.'),
         'sms_countries' => array_values(array_filter(array_map('trim', explode(',', (string) env('BANA_OTP_SMS_COUNTRIES', '966'))))),
         'fixed_code' => env('BANA_OTP_FIXED_CODE', env('APP_ENV') === 'local' ? '123456' : null),
     ],

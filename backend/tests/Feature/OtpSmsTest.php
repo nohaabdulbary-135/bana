@@ -13,6 +13,7 @@ beforeEach(function () {
     Http::preventStrayRequests();
     config([
         'bana.otp.channel' => 'sms',
+        'bana.otp.sms_provider' => 'infobip',
         'bana.otp.fixed_code' => null,
         'bana.otp.sms_countries' => ['966'],
         'services.infobip' => ['base_url' => 'abc123.api.infobip.com', 'api_key' => 'test-key', 'sender' => 'BANA'],
