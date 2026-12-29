@@ -1,6 +1,9 @@
-import LottieView from 'lottie-react-native';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
+
+import { HeartIcon } from '@/components/icons';
+
+import LottieView, { usePlayerReady } from './LottiePlayer';
 
 // Our own Lottie JSON (generated, brand colors only). `loopFrom` keeps a one-time intro, then loops the rest.
 const animations = {
@@ -81,7 +84,7 @@ type Props = {
 
 export function BanaLottie({ source, size = 120, loop, autoPlay = true, speed = 1, accessibilityLabel }: Props) {
   const animation = animations[source];
-  const ref = useRef<LottieView>(null);
+  const ref = useRef<ComponentRef<typeof LottieView>>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
@@ -133,6 +136,7 @@ export const BrandMarkIntro = (props: ShortcutProps) => <BanaLottie source="bran
  * off = frame 0 (outline), toggled on = play once and hold, already on at mount = jump to the filled frame.
  */
 export function HeartPop({ active, size = 28 }: { active: boolean; size?: number }) {
+  const ready = usePlayerReady();
   const mounted = useRef(false);
   const [mode, setMode] = useState<'off' | 'play' | 'on'>(active ? 'on' : 'off');
 
@@ -144,6 +148,7 @@ export function HeartPop({ active, size = 28 }: { active: boolean; size?: number
     setMode(active ? 'play' : 'off');
   }, [active]);
 
+  if (!ready) return <HeartIcon size={size} />;
   return (
     <BanaLottie key={mode} source="heartPop" size={size} autoPlay={mode !== 'off'} speed={mode === 'on' ? 100 : 1} />
   );
@@ -160,6 +165,7 @@ const tabAnimations: Record<string, Name> = { index: 'tabHome', store: 'tabStore
  */
 export function TabLottie({ route, focused, size = 28, fallback }: { route: string; focused: boolean; size?: number; fallback: ReactNode }) {
   const [plays, setPlays] = useState(0);
+  const ready = usePlayerReady();
 
   useEffect(() => {
     if (!focused) return;
@@ -168,7 +174,7 @@ export function TabLottie({ route, focused, size = 28, fallback }: { route: stri
   }, [focused]);
 
   const source = tabAnimations[route];
-  if (!source) return fallback;
+  if (!source || !ready) return fallback;
   return (
     <View style={{ opacity: focused ? 1 : 0.55 }}>
       <BanaLottie key={plays} source={source} size={size} autoPlay={plays > 0 && focused} />

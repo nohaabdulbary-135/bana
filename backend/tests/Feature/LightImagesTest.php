@@ -35,11 +35,11 @@ it('keeps a large and a small light copy, with the transparent background', func
 
     [$width, $height, $type] = getimagesize($disk->path($path));
     expect([$width, $height, $type])->toBe([1200, 600, IMAGETYPE_WEBP]);
-    expect(array_slice(getimagesize($disk->path(LightImages::small($path))), 0, 2))->toBe([480, 240]);
+    expect(array_slice(getimagesize($disk->path(LightImages::small($path))), 0, 2))->toBe([600, 300]);
 
     $small = imagecreatefromwebp($disk->path(LightImages::small($path)));
     expect(imagecolorsforindex($small, imagecolorat($small, 2, 2))['alpha'])->toBe(127)
-        ->and(imagecolorsforindex($small, imagecolorat($small, 240, 120))['alpha'])->toBe(0);
+        ->and(imagecolorsforindex($small, imagecolorat($small, 300, 150))['alpha'])->toBe(0);
 });
 
 it('never enlarges a small photo', function () {

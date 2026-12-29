@@ -6,6 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <meta name="theme-color" content="#FFFFFF" />
     <title>%WEB_TITLE%</title>
+    <!-- Brand font for the web, one light file per weight (names as in src/components/Text.tsx). Started here, not by the app's code. -->
+    <link rel="preload" href="/fonts/rubik-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/rubik-500.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/rubik-600.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/rubik-700.woff2" as="font" type="font/woff2" crossorigin />
+    <style id="bana-fonts">
+      @font-face { font-family: Rubik_400Regular; font-display: swap; src: url('/fonts/rubik-400.woff2') format('woff2'); }
+      @font-face { font-family: Rubik_500Medium; font-display: swap; src: url('/fonts/rubik-500.woff2') format('woff2'); }
+      @font-face { font-family: Rubik_600SemiBold; font-display: swap; src: url('/fonts/rubik-600.woff2') format('woff2'); }
+      @font-face { font-family: Rubik_700Bold; font-display: swap; src: url('/fonts/rubik-700.woff2') format('woff2'); }
+    </style>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       /* These styles make the body full-height */

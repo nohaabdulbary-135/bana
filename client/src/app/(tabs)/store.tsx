@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,7 +14,8 @@ import ProductCard from '@/components/ProductCard';
 import ShelfTile from '@/components/ShelfTile';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { FRAME_SHAPES, getCatalogMeta, getProducts, type Home, type ProductKind, type Product, type ProductSort } from '@/lib/api';
+import { FRAME_SHAPES, getCatalogMeta, getProducts, knownHome, type Home, type ProductKind, type Product, type ProductSort } from '@/lib/api';
+import { recall, remember } from '@/lib/memory';
 import { colors } from '@/theme/colors';
 
 const PER_PAGE = 12;
@@ -34,12 +35,12 @@ export default function StoreScreen() {
   const desktop = breakpoint === 'desktop';
   const params = useLocalSearchParams<{ category?: string; type?: string; brand?: string; sale?: string; kind?: string }>();
 
-  const [meta, setMeta] = useState<Home | null>(null);
+  const [meta, setMeta] = useState<Home | null>(() => knownHome() ?? null);
   const [kind, setKind] = useState<ProductKind>(toKind(params.kind));
   const [filters, setFilters] = useState<Filters>({ category: firstParam(params.category), type: firstParam(params.type), brand: firstParam(params.brand), shape: null, sale: params.sale === '1', sort: 'new' });
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
-  const [list, setList] = useState<List | null>(null);
+  const [loaded, setList] = useState<List | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [metaFailed, setMetaFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -77,6 +78,12 @@ export default function StoreScreen() {
   }, [attempt]);
 
   const key = JSON.stringify([kind, filters, q]);
+  // A list seen before shows at once, and is refreshed behind it.
+  const list = loaded?.key === key ? loaded : (recall<List>(`list:${key}`) ?? null);
+  const shownKey = useRef(key);
+  useEffect(() => {
+    shownKey.current = key;
+  }, [key]);
   const fetchPage = useCallback(
     (page: number) =>
       getProducts({ kind, category: filters.category ?? undefined, type: filters.type ?? undefined, brand: filters.brand ?? undefined, shape: filters.shape ?? undefined, on_sale: filters.sale ? '1' : undefined, q, sort: filters.sort, page, per_page: PER_PAGE }),
@@ -87,14 +94,18 @@ export default function StoreScreen() {
     // Responses can come back out of order when filters change quickly; a superseded request never writes.
     let current = true;
     fetchPage(1)
-      .then((res) => current && setList({ key, items: res.data, page: res.meta.current_page, lastPage: res.meta.last_page, total: res.meta.total }))
+      .then((res) => {
+        const first = remember<List>(`list:${key}`, { key, items: res.data, page: res.meta.current_page, lastPage: res.meta.last_page, total: res.meta.total });
+        // Keep the further pages the customer may have opened meanwhile.
+        if (current) setList((l) => (l?.key === key && l.page > 1 ? l : first));
+      })
       .catch(() => current && setFailedKey(key));
     return () => {
       current = false;
     };
   }, [fetchPage, key, attempt]);
 
-  const status = metaFailed || failedKey === key ? 'error' : list?.key === key && meta ? 'ready' : 'loading';
+  const status = list && meta ? 'ready' : metaFailed || failedKey === key ? 'error' : 'loading';
   const items = status === 'ready' && list ? list.items : [];
   const hasMore = status === 'ready' && !!list && list.page < list.lastPage;
   const loadMore = () => {
@@ -102,12 +113,12 @@ export default function StoreScreen() {
     setLoadingMore(true);
     fetchPage(list.page + 1)
       .then((res) =>
-        // Ignore the page if the filters changed while it loaded.
-        setList((l) =>
-          l && l.key === key
-            ? { ...l, items: [...l.items, ...res.data.filter((p) => !l.items.some((x) => x.id === p.id))], page: res.meta.current_page, lastPage: res.meta.last_page }
-            : l,
-        ),
+        setList((l) => {
+          // Ignore the page if the filters changed while it loaded.
+          if (shownKey.current !== key) return l;
+          const seen = l?.key === key ? l : list;
+          return { ...seen, items: [...seen.items, ...res.data.filter((p) => !seen.items.some((x) => x.id === p.id))], page: res.meta.current_page, lastPage: res.meta.last_page };
+        }),
       )
       .catch(() => {})
       .finally(() => setLoadingMore(false));

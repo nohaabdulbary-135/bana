@@ -17,7 +17,7 @@ import QuantityStepper from '@/components/QuantityStepper';
 import ShelfBuy, { type ShelfBar } from '@/components/ShelfBuy';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { ApiError, getCatalogMeta, getLenses, getProduct, quoteLens, type Currency, type ProductDetail, type Variant } from '@/lib/api';
+import { ApiError, getCatalogMeta, getLenses, getProduct, knownHome, knownProduct, quoteLens, type Currency, type ProductDetail, type Variant } from '@/lib/api';
 import { cart } from '@/lib/cart';
 import { formatPrice } from '@/lib/money';
 import { colors } from '@/theme/colors';
@@ -30,12 +30,19 @@ type State =
   | { status: 'notFound' }
   | { status: 'ready'; product: ProductDetail; currency: Currency };
 
+/** The option chosen when the page opens: the first one in stock. */
+const firstChoice = (product?: ProductDetail) => (product?.variants.find((v) => v.in_stock !== false) ?? product?.variants[0])?.id ?? null;
+
 export default function ProductScreen() {
   const { t } = useTranslation();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const desktop = useBreakpoint() === 'desktop';
-  const [state, setState] = useState<State>({ status: 'loading' });
-  const [variantId, setVariantId] = useState<number | null>(null);
+  // A product opened before shows at once, and is refreshed quietly.
+  const [state, setState] = useState<State>(() => {
+    const [product, home] = [knownProduct(slug), knownHome()];
+    return product && home ? { status: 'ready', product, currency: home.currency } : { status: 'loading' };
+  });
+  const [variantId, setVariantId] = useState<number | null>(() => firstChoice(knownProduct(slug)));
   const [adding, setAdding] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
@@ -50,9 +57,13 @@ export default function ProductScreen() {
       .then(([product, meta]) => {
         if (!current) return;
         setState({ status: 'ready', product, currency: meta.currency });
-        setVariantId((product.variants.find((v) => v.in_stock !== false) ?? product.variants[0])?.id ?? null);
+        // The customer may already have picked a color.
+        setVariantId((id) => (product.variants.some((v) => v.id === id) ? id : firstChoice(product)));
       })
-      .catch((e: unknown) => current && setState({ status: e instanceof ApiError && e.status === 404 ? 'notFound' : 'error' }));
+      .catch((e: unknown) => {
+        const gone = e instanceof ApiError && e.status === 404;
+        if (current) setState((cur) => (gone ? { status: 'notFound' } : cur.status === 'ready' ? cur : { status: 'error' }));
+      });
     return () => {
       current = false;
     };

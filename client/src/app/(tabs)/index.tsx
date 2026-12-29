@@ -17,7 +17,7 @@ import ProductCard from '@/components/ProductCard';
 import ShelfTile from '@/components/ShelfTile';
 import ViewAllLink from '@/components/ViewAllLink';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { getHome, type Home, type HomeBanner } from '@/lib/api';
+import { getHome, knownHome, type Home, type HomeBanner } from '@/lib/api';
 import { colors } from '@/theme/colors';
 
 // `delay` = what's left of the brand intro when the data arrived, so data sections enter right after it.
@@ -36,11 +36,15 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const breakpoint = useBreakpoint();
   const desktop = breakpoint === 'desktop';
-  const [state, setState] = useState<State>({ status: 'loading' });
   const [category, setCategory] = useState<string | null>(null);
   const [glasses, setGlasses] = useState<string | null>(null);
   // Entrances wait for the brand intro; data-driven sections only wait for whatever is left of it.
   const [base] = useState(introDelay);
+  // Open with the last known home, then refresh it quietly.
+  const [state, setState] = useState<State>(() => {
+    const home = knownHome();
+    return home ? { status: 'ready', home, delay: base } : { status: 'loading' };
+  });
   const introEndsAt = useRef(0);
   useEffect(() => {
     introEndsAt.current = Date.now() + base;
@@ -48,8 +52,8 @@ export default function HomeScreen() {
 
   const fetchHome = useCallback(() => {
     getHome()
-      .then((home) => setState({ status: 'ready', home, delay: Math.max(0, introEndsAt.current - Date.now()) }))
-      .catch(() => setState({ status: 'error' }));
+      .then((home) => setState((cur) => ({ status: 'ready', home, delay: cur.status === 'ready' ? cur.delay : Math.max(0, introEndsAt.current - Date.now()) })))
+      .catch(() => setState((cur) => (cur.status === 'ready' ? cur : { status: 'error' })));
   }, []);
 
   useEffect(fetchHome, [fetchHome]);

@@ -47,7 +47,7 @@ npm ci                     # تثبيت الاعتماديات (أول مرة)
 npx expo start             # تشغيل خادم التطوير
 npm run typecheck          # فحص الأنواع — إلزامي قبل إعلان انتهاء أي مهمة
 npm run lint               # ESLint (eslint-config-expo) — إلزامي أيضًا
-npx expo export -p web     # بناء نسخة الويب في dist/
+npm run build:web          # بناء نسخة الويب في dist/ (مع تلميحات التحميل المبكر)
 npx expo install <pkg>     # إضافة حزمة — لا تستخدم npm install مباشرة
 npx expo-doctor            # تشخيص توافق الاعتماديات
 ```
