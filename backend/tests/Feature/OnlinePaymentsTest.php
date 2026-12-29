@@ -111,13 +111,59 @@ it('returns to the app, and never to an address from the request', function () {
     $this->get('/payments/other/return/web')->assertNotFound();
 });
 
-it('does not accept a different amount or currency', function (array $answer) {
+it('does not count a different amount or currency, keeps it for staff and never gives up on it', function (array $answer) {
+    $staff = User::factory()->create();
     $order = ($this->order)();
     ($this->pay)($order);
     $this->tap = [...$this->tap, 'status' => 'CAPTURED', ...$answer];
 
-    $this->postJson("/api/v1/orders/{$order->number}/pay/check")->assertOk()->assertJsonPath('data.paid_amount', 0);
-})->with([[['amount' => 5.0]], [['currency' => 'USD']]]);
+    $this->postJson("/api/v1/orders/{$order->number}/pay/check")->assertOk()
+        ->assertJsonPath('data.paid_amount', 0)->assertJsonPath('data.online_payment', 'pending');
+    $this->postJson('/api/v1/payments/tap/webhook', ['id' => 'chg_1'])->assertNoContent();
+
+    $this->travel(25)->hours();
+    $this->artisan('bana:check-payments');
+
+    expect($order->payments()->sole()->status)->toBe('review')
+        ->and($staff->notifications()->count())->toBe(2)
+        ->and($staff->notifications->pluck('data.title')->implode(' '))->toContain('دفعة لا تطابق المطلوب');
+})->with([[['amount' => 500.49]], [['currency' => 'USD']]]);
+
+it('reopens the same page when the customer taps pay again, instead of a second charge', function () {
+    $order = ($this->order)();
+
+    ($this->pay)($order)->assertJsonPath('data.url', 'https://pay.tap.test/x');
+    ($this->pay)($order)->assertJsonPath('data.url', 'https://pay.tap.test/x');
+    expect($this->charges)->toBe(1)->and($order->payments()->count())->toBe(1);
+
+    // Another method, or the same one much later, is a new attempt.
+    ($this->pay)($order, 'card');
+    $this->travel(11)->minutes();
+    ($this->pay)($order);
+    expect($this->charges)->toBe(3);
+});
+
+it('never takes payments with a test key on the live server', function () {
+    app()->detectEnvironment(fn () => 'production');
+
+    $keys = $this->actingAs($this->customer, 'customer')->getJson('/api/v1/checkout/options')->json('data.payment_methods');
+    expect(collect($keys)->where('online', true))->toBeEmpty();
+
+    config(['services.tap.secret_key' => 'sk_live_fake']);
+    $keys = $this->actingAs($this->customer, 'customer')->getJson('/api/v1/checkout/options')->json('data.payment_methods');
+    expect(collect($keys)->where('online', true))->toHaveCount(5);
+});
+
+it('warns staff before moving on an online order that is not paid', function () {
+    $online = ($this->order)();
+    $atBranch = ($this->order)('pay_at_branch');
+    $staff = User::factory()->create();
+
+    Livewire::actingAs($staff, 'web')->test(ViewOrder::class, ['record' => $online->id])
+        ->mountAction('to_confirmed')->assertMountedActionModalSee('لم يدفع بعد');
+    Livewire::actingAs($staff, 'web')->test(ViewOrder::class, ['record' => $atBranch->id])
+        ->mountAction('to_confirmed')->assertMountedActionModalDontSee('لم يدفع بعد');
+});
 
 it('lets the customer try again after a failed payment', function () {
     $order = ($this->order)();

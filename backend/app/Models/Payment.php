@@ -9,12 +9,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * An amount received for an order, or given back. Rows are never edited: a mistake is corrected with a refund row.
  */
-#[Fillable(['order_id', 'type', 'amount', 'method', 'status', 'provider', 'provider_reference', 'user_id', 'note', 'paid_at'])]
+#[Fillable(['order_id', 'type', 'amount', 'method', 'status', 'provider', 'provider_reference', 'provider_url', 'user_id', 'note', 'paid_at'])]
 class Payment extends Model
 {
     public const TYPES = ['payment' => 'دفعة', 'refund' => 'استرجاع'];
 
-    public const STATUSES = ['paid' => 'مدفوع', 'pending' => 'لم يكتمل بعد', 'failed' => 'لم تنجح'];
+    /** `review`: the provider took a different amount or currency than asked; staff settle it by hand. */
+    public const STATUSES = ['paid' => 'مدفوع', 'pending' => 'لم يكتمل بعد', 'failed' => 'لم تنجح', 'review' => 'يحتاج مراجعة: المبلغ لا يطابق المطلوب'];
 
     /** Ways staff receive money themselves. An online payment stores its payment_methods key instead. */
     public const MANUAL_METHODS = [

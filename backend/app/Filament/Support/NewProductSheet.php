@@ -303,7 +303,8 @@ class NewProductSheet
                 $order[$key] = (int) $products[$key]->variants()->max('sort_order');
             }
 
-            $products[$key]->variants()->create([...$change['variant'], 'sort_order' => ++$order[$key]]);
+            // A new color of a product customers already see waits, like a new product, until staff switch it on.
+            $products[$key]->variants()->create([...$change['variant'], 'sort_order' => ++$order[$key], 'is_active' => $data['id'] === null]);
         }
     }
 
@@ -503,9 +504,11 @@ class NewProductSheet
     private function notes(array $products, array $newBrands, array $unknownColors): array
     {
         $new = collect($products)->whereNull('id')->count();
+        $grown = collect($products)->whereNotNull('id')->count();
 
         return array_values(array_filter([
             $new > 0 ? "المنتجات الجديدة: {$new}. تُضاف مخفية عن العملاء حتى تفعّلها." : null,
+            $grown > 0 ? "منتجات موجودة تُضاف لها ألوان: {$grown}. الألوان الجديدة مخفية حتى تفعّلها من صفحة المنتج." : null,
             $newBrands !== [] ? 'ماركات جديدة ستُضاف (تأكد من كتابتها): '.implode('، ', $newBrands) : null,
             $unknownColors !== [] ? 'ألوان بلا درجة معروفة، ستظهر رمادية حتى تحددها من صفحة المنتج: '.implode('، ', $unknownColors) : null,
         ]));
