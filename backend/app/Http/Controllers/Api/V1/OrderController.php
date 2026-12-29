@@ -10,6 +10,7 @@ use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\PaymentMethod;
+use App\Models\Setting;
 use App\Notifications\OrderStatusNotification;
 use App\Payments\PaymentGatewayFailed;
 use App\Services\OnlinePayments;
@@ -24,7 +25,7 @@ use Illuminate\Http\Request;
 class OrderController extends Controller
 {
     /**
-     * Payment methods and pickup branches the checkout can offer right now.
+     * Payment methods, delivery rules and pickup branches the checkout can offer right now.
      */
     public function options(): JsonResponse
     {
@@ -36,6 +37,7 @@ class OrderController extends Controller
                 'deposit_percent' => $method->deposit_percent,
                 'online' => $method->provider !== null,
             ]),
+            'delivery' => ['fee' => Setting::deliveryFee(), 'free_from' => Setting::deliveryFreeFrom(), 'cities' => Setting::deliveryCities()],
             'branches' => Branch::active()->where('allows_pickup', true)->orderBy('sort_order')->get()->map(fn (Branch $branch): array => [
                 'id' => $branch->id,
                 'name' => $branch->name,

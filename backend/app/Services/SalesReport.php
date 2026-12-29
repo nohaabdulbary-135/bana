@@ -164,14 +164,15 @@ class SalesReport
             $orders->count(),
             $orders->count() ? intdiv((int) $orders->sum(fn (Order $o): int => $o->total()), $orders->count()) : 0,
             (int) $orders->sum(fn (Order $order) => $order->items->sum('quantity')),
+            (int) $orders->sum('delivery_fee'),
         ];
         [$now, $before] = [$figures($sales), $figures($previous)];
         $change = fn (int $a, int $b): string => $b === 0 ? '—' : sprintf('%+d%%', (int) round(($a - $b) / $b * 100));
 
         // Amounts are formatted here: this table mixes money and counts.
         $rows = [];
-        foreach (['إجمالي المبيعات', 'عدد الطلبات', 'متوسط قيمة الطلب', 'القطع المباعة'] as $i => $label) {
-            $show = in_array($i, [0, 2], true) ? $this->money(...) : fn (int $n): int => $n;
+        foreach (['إجمالي المبيعات', 'عدد الطلبات', 'متوسط قيمة الطلب', 'القطع المباعة', 'رسوم التوصيل (ضمن الإجمالي)'] as $i => $label) {
+            $show = in_array($i, [0, 2, 4], true) ? $this->money(...) : fn (int $n): int => $n;
             $rows[] = [$label, $show($now[$i]), $show($before[$i]), $change($now[$i], $before[$i])];
         }
 

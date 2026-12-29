@@ -191,6 +191,8 @@ class ViewOrder extends ViewRecord
                 TextEntry::make('coupon_code')->label('الكوبون')->visible(fn (Order $record): bool => filled($record->coupon_code)),
                 TextEntry::make('discount_amount')->label('الخصم')->visible(fn (Order $record): bool => $record->discount_amount > 0)
                     ->formatStateUsing(fn (int $state, Order $record): string => self::money($state, $record)),
+                TextEntry::make('delivery_fee')->label('رسوم التوصيل')->visible(fn (Order $record): bool => $record->fulfillment === 'delivery')
+                    ->formatStateUsing(fn (int $state, Order $record): string => $state > 0 ? self::money($state, $record) : 'مجاني'),
                 TextEntry::make('subtotal')->label('الإجمالي')->formatStateUsing(fn (Order $record): string => self::money($record->total(), $record)),
                 TextEntry::make('deposit_amount')->label('العربون')->formatStateUsing(fn (int $state, Order $record): string => self::money($state, $record)),
                 TextEntry::make('paid')->label('المدفوع')->state(fn (Order $record): string => self::money($record->paidAmount(), $record)),

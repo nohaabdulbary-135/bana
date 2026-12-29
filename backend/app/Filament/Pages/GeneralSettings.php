@@ -2,9 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\Currency;
 use App\Models\Setting;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -17,7 +19,7 @@ use Filament\Schemas\Schema;
 use UnitEnum;
 
 /**
- * Business values that hold for the whole company: the safety stock (SRS §5) and order alerts.
+ * Business values that hold for the whole company: the safety stock (SRS §5), delivery and order alerts.
  */
 class GeneralSettings extends Page
 {
@@ -45,17 +47,25 @@ class GeneralSettings extends Page
 
     public function mount(): void
     {
+        $factor = 10 ** Currency::base()['decimals'];
+        $freeFrom = Setting::deliveryFreeFrom();
+
         $this->form->fill([
             'safety_stock' => Setting::safetyStock(),
             'low_stock' => Setting::lowStock(),
             'email_alerts' => Setting::emailAlerts(),
             'whatsapp_alerts' => Setting::whatsAppAlerts(),
             'pending_hours' => Setting::pendingReminderHours(),
+            'delivery_fee' => Setting::deliveryFee() / $factor,
+            'delivery_free_from' => $freeFrom === null ? null : $freeFrom / $factor,
+            'delivery_cities' => Setting::deliveryCities(),
         ]);
     }
 
     public function form(Schema $schema): Schema
     {
+        $currency = Currency::base()['code'];
+
         return $schema
             ->statePath('data')
             ->components([
@@ -76,6 +86,32 @@ class GeneralSettings extends Page
                             ->minValue(0)
                             ->maxValue(1000)
                             ->required(),
+                    ]),
+                Section::make('التوصيل')
+                    ->description('تنطبق على كل الفروع، وتظهر للعميل قبل تأكيد الطلب وتدخل في الإجمالي. الاستلام من الفرع بلا رسوم.')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('delivery_fee')
+                            ->label('رسوم التوصيل')
+                            ->helperText('0 يعني أن التوصيل مجاني دائمًا.')
+                            ->numeric()
+                            ->minValue(0)
+                            ->maxValue(100_000)
+                            ->suffix($currency)
+                            ->required(),
+                        TextInput::make('delivery_free_from')
+                            ->label('التوصيل مجاني من')
+                            ->helperText('قيمة المنتجات بعد خصم الكوبون. اتركه فارغًا إن كانت الرسوم على كل الطلبات.')
+                            ->numeric()
+                            ->minValue(0.01)
+                            ->maxValue(10_000_000)
+                            ->suffix($currency),
+                        TagsInput::make('delivery_cities')
+                            ->label('مدن التوصيل')
+                            ->helperText('اكتب المدينة ثم اضغط Enter. لا يُقبل طلب توصيل لغيرها. اتركها فارغة للتوصيل إلى كل المدن.')
+                            ->placeholder('مدينة جديدة')
+                            ->nestedRecursiveRules(['string', 'max:100'])
+                            ->columnSpanFull(),
                     ]),
                 Section::make('تنبيهات الطلبات')
                     ->description('تنبيه الجرس في اللوحة يعمل دائمًا. هنا تختار ما يُرسل معه لموظفي الطلبات عند طلب جديد وعند تأخر تأكيد طلب.')
@@ -112,6 +148,10 @@ class GeneralSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $factor = 10 ** Currency::base()['decimals'];
+        Setting::put(Setting::DELIVERY_FEE, (int) round($data['delivery_fee'] * $factor));
+        Setting::put(Setting::DELIVERY_FREE_FROM, filled($data['delivery_free_from']) ? (int) round($data['delivery_free_from'] * $factor) : null);
+        Setting::put(Setting::DELIVERY_CITIES, array_values(array_filter(array_map(trim(...), $data['delivery_cities'] ?? []))));
         Setting::put(Setting::SAFETY_STOCK, (int) $data['safety_stock']);
         Setting::put(Setting::LOW_STOCK, (int) $data['low_stock']);
         Setting::put(Setting::EMAIL_ALERTS, (bool) $data['email_alerts']);

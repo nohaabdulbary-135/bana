@@ -32,6 +32,7 @@ class OrderPlacer
             if ($data['fulfillment'] === 'delivery') {
                 $record = $customer->addresses()->find($data['address_id']);
                 $record ?? throw ValidationException::withMessages(['address_id' => 'العنوان غير موجود.']);
+                Delivery::reaches($record->city) || throw ValidationException::withMessages(['address_id' => 'لا نوصل إلى هذه المدينة حاليًا.']);
                 $address = $record->only(['label', 'city', 'district', 'street', 'notes']);
             }
 
@@ -41,7 +42,13 @@ class OrderPlacer
             $method = PaymentMethod::where('key', $data['payment_method'])->firstOrFail();
             $subtotal = $this->subtotal($lines);
             $discount = filled($data['coupon'] ?? null) ? app(CouponDiscount::class)->for($data['coupon'], $customer, $lines, lock: true) : null;
-            $total = $subtotal - ($discount['amount'] ?? 0);
+            $items = $subtotal - ($discount['amount'] ?? 0);
+            $fee = $data['fulfillment'] === 'delivery' ? Delivery::feeFor($items) : 0;
+            // Never charge a fee the customer did not see: it changed since, or their app is too old to show it.
+            if ($fee > (int) ($data['delivery_fee'] ?? 0)) {
+                throw ValidationException::withMessages(['delivery_fee' => 'تغيّرت رسوم التوصيل. راجع الإجمالي ثم أكّد الطلب.']);
+            }
+            $total = $items + $fee;
 
             $order = Order::create([
                 'number' => 'TMP-'.Str::random(12),
@@ -58,6 +65,7 @@ class OrderPlacer
                 'coupon_id' => $discount['coupon']->id ?? null,
                 'coupon_code' => $discount['coupon']->code ?? null,
                 'discount_amount' => $discount['amount'] ?? 0,
+                'delivery_fee' => $fee,
                 'deposit_amount' => intdiv($total * $method->deposit_percent, 100),
                 'is_estimated' => collect($lines)->contains('is_estimated', true),
                 'notes' => $data['notes'] ?? null,
