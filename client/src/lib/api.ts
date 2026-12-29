@@ -1,4 +1,6 @@
 import { Platform } from 'react-native';
+
+import { recall, recallLastVisit, remember, saveForNextVisit } from './memory';
 // Typed client for the bana API (backend/routes/api.php, v1).
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -212,8 +214,14 @@ export const updateAddress = (id: number, input: AddressInput) => request<{ data
 export const deleteAddress = (id: number) => request<void>(`/me/addresses/${id}`, { method: 'DELETE' });
 
 export async function getHome(): Promise<Home> {
-  return (await request<{ data: Home }>('/home')).data;
+  const home = remember('home', (await request<{ data: Home }>('/home')).data);
+  saveForNextVisit('home', home);
+  return home;
 }
+
+/** The last home answer, if any: this visit's, or the previous one's on the web. */
+export const knownHome = () => recall<Home>('home') ?? recallLastVisit<Home>('home');
+export const knownProduct = (slug: string) => recall<ProductDetail>(`product:${slug}`);
 
 let homeCache: Promise<Home> | null = null;
 /** Home payload shared by screens that only need the currency, brands and categories; dropped on failure so a retry refetches. */
@@ -234,7 +242,7 @@ export function getProducts(query: ProductQuery): Promise<Page<Product>> {
 }
 
 export async function getProduct(slug: string): Promise<ProductDetail> {
-  return (await request<{ data: ProductDetail }>(`/products/${encodeURIComponent(slug)}`)).data;
+  return remember(`product:${slug}`, (await request<{ data: ProductDetail }>(`/products/${encodeURIComponent(slug)}`)).data);
 }
 
 let lensesCache: Promise<Lenses> | null = null;

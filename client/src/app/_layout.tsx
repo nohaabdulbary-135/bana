@@ -1,18 +1,12 @@
 import '@/i18n';
 
-import {
-  Rubik_400Regular,
-  Rubik_500Medium,
-  Rubik_600SemiBold,
-  Rubik_700Bold,
-  useFonts,
-} from '@expo-google-fonts/rubik';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { auth } from '@/lib/auth';
+import { useBrandFont } from '@/lib/fonts';
 import { usePushTaps } from '@/lib/push';
 
 // Native RTL comes from the expo-localization plugin (forcesRTL in app.json); web needs the page direction.
@@ -22,14 +16,7 @@ if (Platform.OS === 'web') {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    Rubik_400Regular,
-    Rubik_500Medium,
-    Rubik_600SemiBold,
-    Rubik_700Bold,
-  });
-
-  const ready = fontsLoaded || !!fontError;
+  const ready = useBrandFont();
   usePushTaps(ready);
 
   useEffect(() => {
@@ -46,7 +33,7 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, [ready]);
 
-  // Wait for the brand font so text never flashes in the system font; if it fails, fall back rather than block.
+  // Wait for the brand font so text does not flash in the system font.
   if (!ready) {
     return null;
   }

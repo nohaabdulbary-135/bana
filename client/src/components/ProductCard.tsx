@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Animated, Easing, Platform, StyleSheet, View } from "react-native";
+import Photo from "@/components/Photo";
 import Text from "@/components/Text";
 
 import { HeartPop } from "@/components/animations/BanaLottie";
@@ -63,9 +64,7 @@ export default function ProductCard({
           onLayout={(e) => setImageHeight(e.nativeEvent.layout.height)}
         >
           {thumb ? (
-            <Animated.Image
-              source={{ uri: thumb }}
-              onLoad={revealImage}
+            <Animated.View
               style={[
                 styles.image,
                 {
@@ -80,9 +79,9 @@ export default function ProductCard({
                   ],
                 },
               ]}
-              resizeMode="contain"
-              accessibilityLabel={product.name}
-            />
+            >
+              <Photo uri={thumb} label={product.name} onLoad={revealImage} />
+            </Animated.View>
           ) : (
             <KindIcon kind={product.kind} size={96} />
           )}

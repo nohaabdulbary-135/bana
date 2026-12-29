@@ -18,9 +18,10 @@ class LightImages
     // Longest side in pixels: about twice (a sharp screen) what the app shows.
     private const LARGE = 1200;
 
-    private const SMALL = 480;
+    private const SMALL = 600;
 
-    private const QUALITY = 82;
+    /** High on purpose: photos sell the frames, and 90 adds only about a tenth to the size of 82. */
+    private const QUALITY = 90;
 
     /** Past this a photo would need too much memory to open. */
     private const MAX_PIXELS = 50_000_000;
