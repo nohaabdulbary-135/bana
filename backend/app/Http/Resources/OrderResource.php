@@ -38,7 +38,10 @@ class OrderResource extends JsonResource
             'remaining_amount' => $this->remainingAmount(),
             'due_now' => $this->dueNow(),
             // How the latest online attempt ended: paid, pending, failed, or null when there was none.
-            'online_payment' => $this->payments->whereNotNull('provider')->sortByDesc('id')->first()?->status,
+            // A payment staff must review is still being settled, as far as the customer can tell.
+            'online_payment' => (fn (?string $status): ?string => $status === 'review' ? 'pending' : $status)(
+                $this->payments->whereNotNull('provider')->sortByDesc('id')->first()?->status,
+            ),
             'is_estimated' => $this->is_estimated,
             'notes' => $this->notes,
             'can_cancel' => $this->isCancellableByCustomer(),

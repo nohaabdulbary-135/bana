@@ -30,7 +30,10 @@ class TapGateway implements PaymentGateway
 
     public function isConfigured(): bool
     {
-        return filled(config('services.tap.secret_key'));
+        $key = (string) config('services.tap.secret_key');
+
+        // A test key on the live server would count test-card charges as real money.
+        return $key !== '' && ! (app()->isProduction() && str_starts_with($key, 'sk_test_'));
     }
 
     public function start(Payment $payment, string $returnUrl): StartedCharge

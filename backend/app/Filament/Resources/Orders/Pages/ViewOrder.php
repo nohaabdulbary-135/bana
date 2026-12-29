@@ -100,6 +100,8 @@ class ViewOrder extends ViewRecord
         $order = $this->getRecord();
 
         return match (true) {
+            in_array($status, ['confirmed', 'preparing', 'ready'], true) && $order->paidAmount() === 0
+                && PaymentMethod::where('key', $order->payment_method)->whereNotNull('provider')->exists() => 'اختار العميل الدفع الإلكتروني ولم يدفع بعد. تأكد منه قبل المتابعة.',
             $status === 'completed' && $order->remainingAmount() > 0 => 'المتبقي على العميل: '.self::money($order->remainingAmount(), $order),
             $status === 'cancelled' && $order->paidAmount() > 0 => 'دفع العميل '.self::money($order->paidAmount(), $order).'. أعد المبلغ إليه ثم سجّل الاسترجاع.',
             default => null,

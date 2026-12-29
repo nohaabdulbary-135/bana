@@ -81,6 +81,24 @@ class StaffAlerts
     }
 
     /**
+     * The provider took a different amount or currency than asked. It is not counted as paid until staff settle it.
+     */
+    public function paymentMismatch(Payment $payment): void
+    {
+        $order = $payment->order;
+
+        $this->send(
+            $this->orderStaff($order),
+            fn () => Notification::make()
+                ->title("دفعة لا تطابق المطلوب، الطلب {$order->number}")
+                ->body('المطلوب '.$order->money($payment->amount).'. راجع المبلغ في لوحة بوابة الدفع، ثم سجّل الدفعة أو أعدها للعميل.')
+                ->icon('heroicon-o-exclamation-triangle')
+                ->iconColor('danger')
+                ->actions([$this->open(OrderResource::getUrl('view', ['record' => $order]))]),
+        );
+    }
+
+    /**
      * One summary per staff member of the orders they may see that have waited longer than the set hours,
      * repeated every that many hours while they stay pending.
      *

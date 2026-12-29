@@ -101,6 +101,9 @@ it('leaves existing codes alone and adds a new color to the product it belongs t
         ->and($old->fresh())->price->toBe(100)->color_name->toBe('أسود')
         ->and($product->fresh())->name->toBe('كلاسيك')->is_active->toBeTrue()
         ->and($product->variants()->where('sku', 'BN-2')->value('sort_order'))->toBe(5)
+        // Customers already see this frame: the new color waits until staff switch it on.
+        ->and($product->variants()->where('sku', 'BN-2')->value('is_active'))->toBeFalse()
+        ->and($old->fresh()->is_active)->toBeTrue()
         ->and(Product::count())->toBe(1);
 });
 
