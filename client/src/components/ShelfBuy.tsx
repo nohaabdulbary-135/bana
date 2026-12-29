@@ -97,7 +97,7 @@ export default function ShelfBuy({ product, variants, currency, onAdded, onBar }
       cart.add(
         {
           product: { slug: product.slug, name: product.name, brand: product.brand.name },
-          variant: { id: variant.id, color_name: label, color_hex: variant.color_hex, image_url: variant.image_url ?? product.image_url },
+          variant: { id: variant.id, color_name: label, color_hex: variant.color_hex, image_url: variant.thumb_url ?? product.thumb_url },
           kind: product.kind,
           ...(eye ? { eye } : {}),
           ...(isCorrective(variant) && rx ? { prescriptionId: rx.id } : {}),

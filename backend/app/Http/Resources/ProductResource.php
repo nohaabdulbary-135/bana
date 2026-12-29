@@ -43,6 +43,7 @@ class ProductResource extends JsonResource
             ],
             'category_slugs' => $this->categories->pluck('slug')->values(),
             'image_url' => collect($variants)->pluck('image_url')->filter()->first(),
+            'thumb_url' => collect($variants)->pluck('thumb_url')->filter()->first(),
             'price' => $cheapest?->price,
             // The struck-through price must belong to the price shown.
             'compare_at_price' => $cheapestDiscount ? $cheapest->compare_at_price : null,

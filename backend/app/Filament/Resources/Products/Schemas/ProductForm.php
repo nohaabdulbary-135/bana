@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Products\Schemas;
 use App\Filament\Support\MoneyField;
 use App\Filament\Support\SlugField;
 use App\Models\Product;
+use App\Services\LightImages;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
@@ -16,6 +17,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class ProductForm
 {
@@ -170,9 +172,10 @@ class ProductForm
                                 Toggle::make('is_active')->label('مفعّل')->default(true)->inline(false),
                                 FileUpload::make('image_path')
                                     ->label('الصورة')
-                                    ->helperText('PNG أو WebP بخلفية شفافة.')
+                                    ->helperText('PNG أو WebP بخلفية شفافة، بعرض 1200 بكسل تقريبًا. يصغّرها النظام تلقائيًا.')
                                     ->disk('public')
                                     ->directory('products')
+                                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file): string => LightImages::store($file, 'products'))
                                     ->acceptedFileTypes(['image/png', 'image/webp', 'image/jpeg'])
                                     ->maxSize(4096)
                                     ->columnSpanFull(),

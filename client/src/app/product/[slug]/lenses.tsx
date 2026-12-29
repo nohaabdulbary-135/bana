@@ -213,7 +213,7 @@ export default function LensesScreen() {
     }
     cart.add({
       product: { slug: product.slug, name: product.name, brand: product.brand.name },
-      variant: { id: variant.id, color_name: variant.color_name, color_hex: variant.color_hex, image_url: variant.image_url ?? product.image_url },
+      variant: { id: variant.id, color_name: variant.color_name, color_hex: variant.color_hex, image_url: variant.thumb_url ?? product.thumb_url },
       lens: {
         typeId: type.id,
         typeName: type.name,
@@ -236,7 +236,7 @@ export default function LensesScreen() {
   const summary = (
     <SummaryCard
       product={product}
-      imageUrl={variant?.image_url ?? product.image_url}
+      imageUrl={variant?.thumb_url ?? product.thumb_url}
       colorName={variant?.color_name}
       type={type}
       rxLine={!type ? null : !type.requires_prescription ? t('lenses.rxNotNeeded') : rxMode === 'later' ? t('lenses.rxLaterShort') : rxMode === 'saved' ? t('lenses.rxSavedShort') : t('lenses.rxEntered')}

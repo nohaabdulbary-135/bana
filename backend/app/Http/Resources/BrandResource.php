@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Brand;
+use App\Services\LightImages;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,7 +22,7 @@ class BrandResource extends JsonResource
             'name' => $this->name,
             'slug' => $this->slug,
             'tagline' => $this->tagline,
-            'logo_url' => PublicFileUrl::for($this->logo_path),
+            'logo_url' => PublicFileUrl::for(LightImages::small($this->logo_path)),
         ];
     }
 }
