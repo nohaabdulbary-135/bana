@@ -45,6 +45,16 @@ it('serves a policy page as blocks, and an empty one with no blocks', function (
     $this->getJson('/api/v1/pages/unknown')->assertNotFound();
 });
 
+it('keeps a list together when an Arabic line ends with the letter meem', function () {
+    $list = "• موقع بالاسم\n• رقم الجوال";
+    Page::where('key', 'terms')->update(['body' => "# الأقسام\n\n{$list}"]);
+
+    $this->getJson('/api/v1/pages/terms')->assertOk()->assertJsonPath('data.blocks', [
+        ['type' => 'heading', 'text' => 'الأقسام'],
+        ['type' => 'paragraph', 'text' => $list],
+    ]);
+});
+
 it('publishes the pages on the web for the store listings, escaping the text', function () {
     Page::where('key', 'privacy')->update(['body' => '<script>alert(1)</script>']);
 
