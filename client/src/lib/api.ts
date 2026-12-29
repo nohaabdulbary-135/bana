@@ -86,12 +86,14 @@ export const addonPrice = (addon: LensAddon, typeId: number | undefined) => (typ
 export type LensQuote = { lens_price: number | null; addons_price: number; total: number | null; price_from: number };
 
 export type Customer = { id: number; phone: string; name: string | null; offers_opt_in: boolean };
-export type Address = { id: number; label: string | null; city: string; district: string | null; street: string; notes: string | null; is_default: boolean };
+export type Address = { id: number; label: string | null; city: string; district: string | null; street: string; notes: string | null; is_default: boolean; /** Whether the shop delivers to this city. */ deliverable: boolean };
 export type AddressInput = { label?: string; city: string; district?: string; street: string; notes?: string; is_default?: boolean };
 
 export type PaymentMethod = { key: string; name: string; fulfillment: 'delivery' | 'pickup' | null; deposit_percent: number; online: boolean };
 export type PickupBranch = { id: number; name: string; city: string | null; address: string | null; working_hours: string | null };
-export type CheckoutOptions = { payment_methods: PaymentMethod[]; branches: PickupBranch[] };
+/** `free_from` null: the fee is never waived. No cities: everywhere. */
+export type DeliveryRules = { fee: number; free_from: number | null; cities: string[] };
+export type CheckoutOptions = { payment_methods: PaymentMethod[]; branches: PickupBranch[]; delivery: DeliveryRules };
 /** A branch at checkout; `missing` lists the cart's variant ids it cannot cover. */
 export type CheckoutBranch = PickupBranch & { allows_pickup: boolean; missing: number[] };
 export type OrderItemInput = {
@@ -102,7 +104,7 @@ export type OrderItemInput = {
   prescription_id?: number;
   lens?: { type_id: number; addon_ids: number[]; rx?: { mode: 'later' } | { mode: 'manual'; prescription: unknown; consent: true } | { mode: 'saved'; prescription_id: number } };
 };
-export type OrderInput = { fulfillment: 'delivery' | 'pickup'; address_id?: number; branch_id?: number; payment_method: string; notes?: string; coupon?: string; items: OrderItemInput[] };
+export type OrderInput = { fulfillment: 'delivery' | 'pickup'; address_id?: number; branch_id?: number; payment_method: string; notes?: string; coupon?: string; /** The fee shown to the customer; the server refuses a higher one. */ delivery_fee?: number; items: OrderItemInput[] };
 export type CouponQuote = { coupon: string; subtotal: number; discount: number };
 export type CartQuote = { subtotal: number; lines: { frame_price: number; lens_price: number; addons_price: number }[] };
 export type OrderLine = {
@@ -114,7 +116,7 @@ export type Order = {
   number: string; status: string; status_label: string; fulfillment: 'delivery' | 'pickup';
   branch: { name: string; city: string | null; address: string | null };
   address: { label: string | null; city: string; district: string | null; street: string } | null;
-  payment_method: string; currency: Currency; subtotal: number; coupon_code: string | null; discount_amount: number; total: number; deposit_percent: number; deposit_amount: number; paid_amount: number; remaining_amount: number;
+  payment_method: string; currency: Currency; subtotal: number; coupon_code: string | null; discount_amount: number; delivery_fee: number; total: number; deposit_percent: number; deposit_amount: number; paid_amount: number; remaining_amount: number;
   /** What can be paid online now, and how the latest online attempt ended. */
   due_now: number; online_payment: 'paid' | 'pending' | 'failed' | null;
   is_estimated: boolean; notes: string | null; can_cancel: boolean; created_at: string; items: OrderLine[];

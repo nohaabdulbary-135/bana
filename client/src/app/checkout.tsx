@@ -19,6 +19,7 @@ import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { ApiError, getAddresses, getAvailability, getCheckoutOptions, placeOrder, quoteCart, type Address, type CheckoutBranch, type CheckoutOptions, type CouponQuote, type OrderItemInput } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cart, lineUnitTotal, useCart, type CartLine } from '@/lib/cart';
+import { deliveryFee } from '@/lib/delivery';
 import { formatPrice } from '@/lib/money';
 import { usableHere } from '@/lib/pay';
 import { colors } from '@/theme/colors';
@@ -97,7 +98,7 @@ export default function CheckoutScreen() {
             ? added[added.length - 1].id
             : addresses.some((a) => a.id === current)
               ? current
-              : (addresses.find((a) => a.is_default)?.id ?? addresses[0]?.id ?? null),
+              : ((addresses.find((a) => a.is_default && a.deliverable) ?? addresses.find((a) => a.deliverable))?.id ?? null),
         );
       },
       () => setLoad((cur) => (cur.status === 'ready' ? cur : { status: 'error' })),
@@ -125,8 +126,11 @@ export default function CheckoutScreen() {
   const couponStale = quoted !== null && coupon === null;
   // With a code, the server's figures: they are what the order will charge.
   const subtotal = coupon ? coupon.subtotal : total;
-  const toPay = subtotal - (coupon?.discount ?? 0);
+  const afterCoupon = subtotal - (coupon?.discount ?? 0);
   const options = load.status === 'ready' ? load.options : null;
+  const rules = options?.delivery;
+  const fee = fulfillment === 'delivery' && rules ? deliveryFee(rules, afterCoupon) : 0;
+  const toPay = afterCoupon + fee;
   const addresses = load.status === 'ready' ? load.addresses : [];
   const methods = (options?.payment_methods ?? []).filter((m) => (m.fulfillment === null || m.fulfillment === fulfillment) && usableHere(m));
   const chosen = methods.find((m) => m.key === method) ?? methods[0];
@@ -135,7 +139,7 @@ export default function CheckoutScreen() {
   const complete = offered.filter((b) => b.missing.length === 0);
   // When only one branch has everything there is nothing to choose.
   const branch = offered.find((b) => b.id === branchId) ?? (complete.length === 1 ? complete[0] : undefined);
-  const canPlace = !busy && lines.length > 0 && Boolean(chosen) && branch?.missing.length === 0 && (fulfillment === 'pickup' || addressId !== null);
+  const canPlace = !busy && lines.length > 0 && Boolean(chosen) && branch?.missing.length === 0 && (fulfillment === 'pickup' || Boolean(addresses.find((a) => a.id === addressId)?.deliverable));
   const nameOf = (variantId: number) => lines.find((l) => l.variant.id === variantId)?.product.name ?? '';
 
   const submit = async () => {
@@ -145,7 +149,7 @@ export default function CheckoutScreen() {
     try {
       const order = await placeOrder({
         fulfillment,
-        ...(fulfillment === 'delivery' ? { address_id: addressId ?? undefined } : {}),
+        ...(fulfillment === 'delivery' ? { address_id: addressId ?? undefined, delivery_fee: fee } : {}),
         branch_id: branch?.id,
         payment_method: chosen.key,
         notes: notes.trim() || undefined,
@@ -163,9 +167,11 @@ export default function CheckoutScreen() {
         setQuoted(null);
         setCouponError(refused);
       }
+      // Said in the server's words: the fee or the delivery cities changed while this screen was open.
+      const delivery = e instanceof ApiError ? (e.errors.delivery_fee?.[0] ?? e.errors.address_id?.[0]) : undefined;
       setError(
-        refused
-          ? refused
+        (refused ?? delivery)
+          ? (refused ?? delivery ?? null)
           : line
           ? t('checkout.lineError', { name: line.product.name })
           : field === 'items'
@@ -173,7 +179,7 @@ export default function CheckoutScreen() {
             : t('checkout.error'),
       );
       // Stock may have moved since the branches were listed.
-      if (field) fetchAll();
+      if (field || delivery) fetchAll();
     } finally {
       setBusy(false);
     }
@@ -230,6 +236,7 @@ export default function CheckoutScreen() {
 
       {fulfillment === 'delivery' ? (
         <Section title={t('checkout.address')} delay={120}>
+          {rules && rules.cities.length > 0 ? <Text style={styles.small}>{t('checkout.cities', { cities: rules.cities.join('، ') })}</Text> : null}
           <View style={[styles.cards, desktop && styles.cardsRow]}>
             {addresses.length === 0 ? <Text style={[styles.muted, styles.full]}>{t('checkout.noAddress')}</Text> : null}
             {addresses.map((a, i) => (
@@ -239,6 +246,7 @@ export default function CheckoutScreen() {
                   <Text style={styles.small} numberOfLines={2}>
                     {[a.city, a.district, a.street].filter(Boolean).join('، ')}
                   </Text>
+                  {!a.deliverable ? <Text style={styles.outside}>{t('checkout.notDeliverable')}</Text> : null}
                 </SelectCard>
               </FadeInUp>
             ))}
@@ -318,17 +326,26 @@ export default function CheckoutScreen() {
         error={couponError ?? (couponStale ? t('checkout.couponReapply') : null)}
         onError={setCouponError}
       />
+      {currency && (coupon || fulfillment === 'delivery') ? (
+        <View style={styles.totalRow}>
+          <Text style={styles.small}>{t('checkout.subtotal')}</Text>
+          <Text style={styles.linePrice}>{formatPrice(subtotal, currency)}</Text>
+        </View>
+      ) : null}
       {coupon && currency ? (
-        <>
+        <View style={styles.totalRow}>
+          <Text style={styles.small}>{t('checkout.discount')}</Text>
+          <Text style={styles.discount}>{formatPrice(-coupon.discount, currency)}</Text>
+        </View>
+      ) : null}
+      {currency && fulfillment === 'delivery' ? (
+        <FadeInUp key={fee} distance={4} duration={200} style={styles.feeBlock}>
           <View style={styles.totalRow}>
-            <Text style={styles.small}>{t('checkout.subtotal')}</Text>
-            <Text style={styles.linePrice}>{formatPrice(subtotal, currency)}</Text>
+            <Text style={styles.small}>{t('checkout.deliveryFee')}</Text>
+            <Text style={styles.linePrice}>{fee > 0 ? formatPrice(fee, currency) : t('checkout.free')}</Text>
           </View>
-          <View style={styles.totalRow}>
-            <Text style={styles.small}>{t('checkout.discount')}</Text>
-            <Text style={styles.discount}>{formatPrice(-coupon.discount, currency)}</Text>
-          </View>
-        </>
+          {fee > 0 && rules && rules.free_from !== null ? <Text style={styles.small}>{t('checkout.freeFrom', { amount: formatPrice(rules.free_from, currency) })}</Text> : null}
+        </FadeInUp>
       ) : null}
       <View style={styles.totalRow}>
         <Text style={styles.sectionTitle}>{t('checkout.total')}</Text>
@@ -431,6 +448,8 @@ const styles = StyleSheet.create({
   lineName: { fontSize: 14, fontWeight: '600', color: colors.foreground },
   linePrice: { fontSize: 14, fontWeight: '600', color: colors.navy },
   discount: { fontSize: 14, fontWeight: '700', color: colors.danger, writingDirection: 'ltr' },
+  feeBlock: { gap: 4 },
+  outside: { fontSize: 13, color: colors.danger, marginTop: 2 },
   divider: { height: 1, backgroundColor: colors.border },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   total: { fontSize: 20, fontWeight: '700', color: colors.navy },

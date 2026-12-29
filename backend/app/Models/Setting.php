@@ -24,6 +24,15 @@ class Setting extends Model
     /** Hours an order may wait for confirmation before staff are reminded; 0 switches the reminder off. */
     public const PENDING_REMINDER_HOURS = 'alerts.pending_order_hours';
 
+    /** Charged on a delivery, in the base currency's smallest unit; the same for every branch. */
+    public const DELIVERY_FEE = 'delivery.fee';
+
+    /** Delivery is free from this amount; null never waives the fee. */
+    public const DELIVERY_FREE_FROM = 'delivery.free_from';
+
+    /** Cities the shop delivers to; an empty list means everywhere. */
+    public const DELIVERY_CITIES = 'delivery.cities';
+
     public static function get(string $key, mixed $default = null): mixed
     {
         $value = static::query()->where('key', $key)->value('value');
@@ -49,6 +58,26 @@ class Setting extends Model
     public static function pendingReminderHours(): int
     {
         return max(0, (int) static::get(self::PENDING_REMINDER_HOURS, 2));
+    }
+
+    public static function deliveryFee(): int
+    {
+        return max(0, (int) static::get(self::DELIVERY_FEE, 0));
+    }
+
+    public static function deliveryFreeFrom(): ?int
+    {
+        $amount = static::get(self::DELIVERY_FREE_FROM);
+
+        return $amount === null ? null : (int) $amount;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function deliveryCities(): array
+    {
+        return array_values((array) static::get(self::DELIVERY_CITIES, []));
     }
 
     public static function lowStock(): int

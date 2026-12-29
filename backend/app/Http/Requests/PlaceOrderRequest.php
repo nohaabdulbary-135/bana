@@ -31,6 +31,8 @@ class PlaceOrderRequest extends FormRequest
                 ->when($this->input('fulfillment') === 'pickup', fn ($rule) => $rule->where('allows_pickup', true))],
             'payment_method' => ['required', 'string', Rule::exists('payment_methods', 'key')->where('is_active', true)],
             'notes' => ['nullable', 'string', 'max:500'],
+            // The fee the app showed. Never the price: it only stops an order whose fee went up unseen.
+            'delivery_fee' => ['nullable', 'integer', 'min:0'],
             'coupon' => ['nullable', 'string', 'max:40'],
             // Customers order as much as the stock covers; these caps only keep a request sane.
             'items' => ['required', 'list', 'min:1', 'max:100'],

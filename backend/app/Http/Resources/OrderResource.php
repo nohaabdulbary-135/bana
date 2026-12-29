@@ -30,6 +30,7 @@ class OrderResource extends JsonResource
             'subtotal' => $this->subtotal,
             'coupon_code' => $this->coupon_code,
             'discount_amount' => (int) $this->discount_amount,
+            'delivery_fee' => (int) $this->delivery_fee,
             'total' => $this->total(),
             'deposit_percent' => $this->deposit_percent,
             'deposit_amount' => $this->deposit_amount,

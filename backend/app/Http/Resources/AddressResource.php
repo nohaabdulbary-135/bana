@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Address;
+use App\Services\Delivery;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,6 +24,7 @@ class AddressResource extends JsonResource
             'district' => $this->district,
             'street' => $this->street,
             'notes' => $this->notes,
+            'deliverable' => Delivery::reaches($this->city),
             'is_default' => $this->is_default,
         ];
     }

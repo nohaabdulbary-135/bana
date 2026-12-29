@@ -13,7 +13,7 @@ import ScreenHeader from '@/components/ScreenHeader';
 import StateView from '@/components/StateView';
 import Text from '@/components/Text';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
-import { ApiError, createAddress, deleteAddress, getAddresses, updateAddress, type Address, type AddressInput } from '@/lib/api';
+import { ApiError, createAddress, deleteAddress, getAddresses, getCheckoutOptions, updateAddress, type Address, type AddressInput } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { colors } from '@/theme/colors';
 
@@ -43,6 +43,8 @@ export default function AddressesScreen() {
   // Save/delete/default failures; a reload never clears it, so the message stays until the next action.
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The cities the shop delivers to; empty means the customer types any city.
+  const [cities, setCities] = useState<string[]>([]);
 
   const load = useCallback(
     () =>
@@ -58,7 +60,11 @@ export default function AddressesScreen() {
 
   useEffect(() => {
     if (status === 'signedOut') router.replace({ pathname: '/account', params: { next: '/addresses' } });
-    if (status === 'signedIn') void load();
+    if (status === 'signedIn') {
+      void load();
+      // Without the list the city is typed, and the order itself still checks it.
+      getCheckoutOptions().then((options) => setCities(options.delivery?.cities ?? []), () => {});
+    }
   }, [status, load]);
 
   const save = async () => {
@@ -127,10 +133,21 @@ export default function AddressesScreen() {
                   <Text style={styles.formTitle}>{t(editing.id === null ? 'addresses.addTitle' : 'addresses.editTitle')}</Text>
                 </View>
                 <Field label={t('addresses.label')} value={editing.form.label ?? ''} onChangeText={set('label')} error={err('label')} />
-                <View style={[styles.gap, desktop && styles.fieldsRow]}>
-                  <View style={desktop ? styles.flex : undefined}>
-                    <Field label={t('addresses.city')} value={editing.form.city} onChangeText={set('city')} error={err('city')} autoComplete="postal-address-locality" />
+                {cities.length > 0 ? (
+                  <View style={styles.cityBlock}>
+                    <Text style={styles.cityLabel}>{t('addresses.city')}</Text>
+                    <View style={styles.cityChips}>
+                      {cities.map((city) => (
+                        <Chip key={city} label={city} selected={editing.form.city === city} onPress={() => set('city')(city)} />
+                      ))}
+                    </View>
+                    {err('city') ? <Text style={styles.error}>{err('city')}</Text> : <Text style={styles.small}>{t('addresses.cityHint')}</Text>}
                   </View>
+                ) : null}
+                <View style={[styles.gap, desktop && styles.fieldsRow]}>
+                  {cities.length === 0 ? <View style={desktop ? styles.flex : undefined}>
+                    <Field label={t('addresses.city')} value={editing.form.city} onChangeText={set('city')} error={err('city')} autoComplete="postal-address-locality" />
+                  </View> : null}
                   <View style={desktop ? styles.flex : undefined}>
                     <Field label={t('addresses.district')} value={editing.form.district ?? ''} onChangeText={set('district')} error={err('district')} />
                   </View>
@@ -146,7 +163,7 @@ export default function AddressesScreen() {
                   />
                 </View>
                 <View style={styles.actions}>
-                  <Button label={t('addresses.save')} onPress={save} disabled={busy || !editing.form.city.trim() || !editing.form.street.trim()} style={styles.flex} />
+                  <Button label={t('addresses.save')} onPress={save} disabled={busy || !(cities.length > 0 ? cities.includes(editing.form.city) : editing.form.city.trim()) || !editing.form.street.trim()} style={styles.flex} />
                   <Button variant="secondary" label={t('addresses.cancel')} onPress={() => { setEditing(null); setErrors({}); }} />
                 </View>
               </FadeInUp>
@@ -290,6 +307,9 @@ const styles = StyleSheet.create({
   formTitle: { fontSize: 18, fontWeight: '700', color: colors.navy },
   fieldsRow: { flexDirection: 'row' },
   notes: { minHeight: 80, paddingTop: 12, textAlignVertical: 'top' },
+  cityBlock: { gap: 8 },
+  cityLabel: { fontSize: 14, color: colors.navy, fontWeight: '500' },
+  cityChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chipRow: { flexDirection: 'row' },
   actions: { flexDirection: 'row', gap: 10 },
 });
