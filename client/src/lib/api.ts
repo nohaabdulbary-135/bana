@@ -21,6 +21,8 @@ export type Variant = {
   add: number | null;
   in_stock: boolean;
   image_url: string | null;
+  /** The light copy, for lists and the cart. */
+  thumb_url: string | null;
   price: number;
   compare_at_price: number | null;
 };
@@ -33,6 +35,8 @@ export type Product = {
   brand: { id: number; name: string; slug: string };
   category_slugs: string[];
   image_url: string | null;
+  /** The light copy, for lists and the cart. */
+  thumb_url: string | null;
   price: number;
   compare_at_price: number | null;
   discount_percent: number | null;

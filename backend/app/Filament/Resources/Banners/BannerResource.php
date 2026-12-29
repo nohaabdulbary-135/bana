@@ -10,6 +10,7 @@ use App\Models\Banner;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Services\LightImages;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -26,6 +27,7 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use UnitEnum;
 
 /**
@@ -56,7 +58,7 @@ class BannerResource extends Resource
                 TextInput::make('eyebrow')->label('العنوان الصغير')->helperText('مثل: عرض الشتاء.')->maxLength(60),
                 TextInput::make('title')->label('نص العرض')->helperText('مثل: خصم 20% على العدسات المضادة للانعكاس.')->required()->maxLength(120),
                 TextInput::make('button_label')->label('نص الزر')->helperText('مثل: تسوّق الآن. اتركه فارغًا لإخفاء الزر.')->maxLength(30),
-                FileUpload::make('image_path')->label('صورة العرض')->helperText('اختيارية. PNG بخلفية شفافة تظهر أجمل.')->disk('public')->directory('banners')->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])->maxSize(2048),
+                FileUpload::make('image_path')->label('صورة العرض')->helperText('اختيارية. PNG بخلفية شفافة تظهر أجمل.')->disk('public')->directory('banners')->saveUploadedFileUsing(fn (TemporaryUploadedFile $file): string => LightImages::store($file, 'banners'))->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])->maxSize(2048),
             ]),
             Section::make('إلى أين يذهب العميل عند الضغط')->columns(2)->schema([
                 Select::make('target_type')->label('الوجهة')->options(Banner::TARGETS)->default('sale')->required()->live(),

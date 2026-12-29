@@ -37,6 +37,7 @@ export default function ProductCard({
   // The heart sits at the photo's bottom corner; it is a sibling of the card, so track the photo height.
   const [imageHeight, setImageHeight] = useState(0);
   const ribbon = ribbonBadge(product.badges);
+  const thumb = product.thumb_url ?? product.image_url;
 
   const revealImage = () =>
     reduced
@@ -61,9 +62,9 @@ export default function ProductCard({
           style={styles.imageBox}
           onLayout={(e) => setImageHeight(e.nativeEvent.layout.height)}
         >
-          {product.image_url ? (
+          {thumb ? (
             <Animated.Image
-              source={{ uri: product.image_url }}
+              source={{ uri: thumb }}
               onLoad={revealImage}
               style={[
                 styles.image,

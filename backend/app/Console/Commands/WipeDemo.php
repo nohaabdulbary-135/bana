@@ -13,6 +13,7 @@ use App\Models\Prescription;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Services\LightImages;
 use Database\Seeders\CatalogSeeder;
 use Database\Seeders\ShowcaseSeeder;
 use Database\Seeders\StockSeeder;
@@ -104,7 +105,7 @@ class WipeDemo extends Command
         // Files go after the rows are gone, and a demo photo stays if a remaining color still uses it.
         Storage::disk('local')->delete($files);
         $stillUsed = ProductVariant::query()->whereIn('image_path', $demoImages)->pluck('image_path')->all();
-        Storage::disk('public')->delete($demoImages->diff($stillUsed)->values()->all());
+        LightImages::delete($demoImages->diff($stillUsed));
 
         $this->info('تم حذف البيانات التجريبية.');
 

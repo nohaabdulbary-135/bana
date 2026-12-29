@@ -3,11 +3,13 @@
 namespace App\Filament\Resources\Brands\Schemas;
 
 use App\Filament\Support\SlugField;
+use App\Services\LightImages;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 class BrandForm
 {
@@ -35,6 +37,7 @@ class BrandForm
                             ->helperText('PNG أو WebP بخلفية شفافة. بدون شعار يظهر الاسم نصًا.')
                             ->disk('public')
                             ->directory('brands')
+                            ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file): string => LightImages::store($file, 'brands'))
                             ->acceptedFileTypes(['image/png', 'image/webp', 'image/jpeg'])
                             ->maxSize(2048)
                             ->columnSpanFull(),

@@ -112,7 +112,7 @@ class SalesReport
             ->map(fn ($lines): array => [
                 'name' => $lines->last()->product_name,
                 'quantity' => (int) $lines->sum('quantity'),
-                'image_url' => PublicFileUrl::for($lines->pluck('variant.image_path')->filter()->first()),
+                'image_url' => PublicFileUrl::for(LightImages::small($lines->pluck('variant.image_path')->filter()->first())),
             ])
             ->sortByDesc('quantity')->take($limit)->values()->all();
     }

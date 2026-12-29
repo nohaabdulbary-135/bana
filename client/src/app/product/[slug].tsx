@@ -120,7 +120,7 @@ export default function ProductScreen() {
       const quote = plain ? await quoteLens({ lens_type_id: plain.id, addon_ids: [] }) : null;
       cart.add({
         product: { slug: product.slug, name: product.name, brand: product.brand.name },
-        variant: { id: variant.id, color_name: variant.color_name, color_hex: variant.color_hex, image_url: variant.image_url ?? product.image_url },
+        variant: { id: variant.id, color_name: variant.color_name, color_hex: variant.color_hex, image_url: variant.thumb_url ?? product.thumb_url },
         lens: plain ? { typeId: plain.id, typeName: plain.name, icon: plain.icon, addons: [], rx: null } : null,
         framePrice: variant.price,
         lensPrice: quote ? (quote.lens_price ?? quote.price_from) : 0,

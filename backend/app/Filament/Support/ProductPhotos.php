@@ -3,8 +3,8 @@
 namespace App\Filament\Support;
 
 use App\Models\ProductVariant;
+use App\Services\LightImages;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -36,12 +36,12 @@ class ProductPhotos
 
             $done[$variant->id] = true;
             $old = $variant->image_path;
-            $variant->update(['image_path' => $file->store('products', 'public')]);
+            $variant->update(['image_path' => LightImages::store($file, 'products')]);
             $result[$old === null ? 'added' : 'replaced']++;
 
             // Colors may share one photo: the old file goes only when nothing uses it any more.
             if ($old !== null && ! ProductVariant::query()->where('image_path', $old)->exists()) {
-                Storage::disk('public')->delete($old);
+                LightImages::delete([$old]);
             }
         }
 

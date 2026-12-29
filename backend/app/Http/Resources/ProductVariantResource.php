@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\ProductVariant;
+use App\Services\LightImages;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -26,6 +27,8 @@ class ProductVariantResource extends JsonResource
             'axis' => $this->axis,
             'add' => $this->add_power,
             'image_url' => PublicFileUrl::for($this->image_path),
+            // For lists and the cart.
+            'thumb_url' => PublicFileUrl::for(LightImages::small($this->image_path)),
             'price' => $this->price,
             'compare_at_price' => $this->compare_at_price,
             // True when active branches hold at least one unit (stock_total comes from Product::withCardRelations).

@@ -153,6 +153,9 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
   - `taqnyat` (الافتراضي): `TAQNYAT_TOKEN` (من portal.taqnyat.sa ← المطورون ← التطبيقات) و`TAQNYAT_SENDER` (الاسم المعتمد، حساس لحالة الأحرف). بعد اعتماد القالب ضع اسمه في `TAQNYAT_TEMPLATE` واسم متغيره في `TAQNYAT_TEMPLATE_VARIABLE`. واسمح بعنوان IP السيرفر فقط من إعدادات الأمان في بوابتهم.
   - `infobip`: `INFOBIP_BASE_URL` و`INFOBIP_API_KEY` (بصلاحية `sms:message:send` فقط) و`INFOBIP_SENDER`.
   - القالب المقترح: «رمز الدخول إلى شركة بانا للنظارات: {{Var1}} صالح 5 دقائق. لا تشاركه.» إذا اعتُمد نص مختلف فضعه في `BANA_OTP_SMS_TEXT` مع `:code` مكان الرمز، مطابقًا حرفيًا.
+- [ ] تصغير الصور: يحتاج إضافتي PHP `gd` (بدعم WebP) و`exif`. تحقق: `php8.3 -r 'var_dump(function_exists("imagewebp"), function_exists("exif_read_data"));'`. بدونهما تُحفظ الصور كما رُفعت.
+  - مرة واحدة بعد النشر، للصور المرفوعة من قبل: `php8.3 artisan bana:shrink-images`.
+  - في nginx: `Cache-Control: public, max-age=31536000, immutable` لمسار `/storage/`، فأسماء الملفات لا تتكرر.
 - [ ] الدفع الإلكتروني (Tap)، في `shared/.env`:
   - `TAP_SECRET_KEY` (على staging مفتاح `sk_test_` فقط، و`sk_live_` للإنتاج فقط) و`TAP_MERCHANT_ID` (اختياري) و`BANA_WEB_URL` (رابط تطبيق الويب لنفس البيئة، يعود إليه العميل بعد الدفع).
   - `APP_URL` برابط الـ API العام بـ HTTPS: منه يُبنى رابط العودة ورابط الـ webhook (`/api/v1/payments/tap/webhook`)، ويُرسلان مع كل عملية.
