@@ -604,6 +604,22 @@ const lensIcons: Record<string, (p: IconProps) => ReactNode> = {
 
 export const LensTypeIcon = ({ icon, ...p }: IconProps & { icon: string | null }) => (lensIcons[icon ?? ''] ?? lensIcons.single)(p);
 
+/** Login code by SMS: a message with lines of text. */
+export const MessageIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-4.5 3.5v-3.5h-1a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" />
+    <Path d="M8 9h8M8 12.3h5" stroke={teal} strokeWidth={2} />
+  </Icon>
+);
+
+/** Login code on WhatsApp: our own round bubble with a handset, not the company's logo. */
+export const WhatsAppIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M3.8 20.2 5 16.1a8.5 8.5 0 1 1 3.1 3Z" />
+    <Path d="M9.2 8.6c-.5 3.4 2.8 6.7 6.2 6.2l.4-1.7-1.9-.9-1 .9a5 5 0 0 1-2.2-2.2l.9-1-.9-1.9Z" stroke={teal} strokeWidth={1.7} />
+  </Icon>
+);
+
 /** Placeholder frame shown when a product has no image yet. */
 export const FrameIcon = ({ size = 96, color = colors.navy }: IconProps) => (
   <Svg width={size} height={size * 0.42} viewBox="0 0 120 50" fill="none" stroke={color} strokeWidth={4}>

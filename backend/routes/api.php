@@ -24,6 +24,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('/pages/{key}', [PageController::class, 'show'])->name('pages.show');
 
     // Phone login (SRS §8). The throttle is per IP; per-number limits live in the controller.
+    Route::get('/auth/otp/channels', [OtpController::class, 'channels'])->name('auth.otp.channels');
     Route::prefix('auth')->name('auth.')->middleware('throttle:20,1')->group(function () {
         Route::post('/otp', [OtpController::class, 'send'])->name('otp.send');
         Route::post('/otp/verify', [OtpController::class, 'verify'])->name('otp.verify');

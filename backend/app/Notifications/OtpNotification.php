@@ -2,24 +2,34 @@
 
 namespace App\Notifications;
 
+use App\Models\Setting;
 use App\Notifications\Channels\InfobipSmsChannel;
 use App\Notifications\Channels\TaqnyatSmsChannel;
+use App\Notifications\Channels\WhatsAppCodeChannel;
 use Illuminate\Notifications\Notification;
 
 /**
- * Delivers a login code. The channel is chosen in config('bana.otp.channel'); another one (WhatsApp) is added
- * as one more class here without touching the login flow (SRS §8).
+ * Delivers a login code by SMS, or on WhatsApp when the customer asks for it (SRS §8).
  */
 class OtpNotification extends Notification
 {
-    public function __construct(public readonly string $code) {}
+    public const CHANNELS = ['sms', 'whatsapp'];
 
-    public static function canDeliver(): bool
+    public function __construct(public readonly string $code, public readonly string $channel = 'sms') {}
+
+    /**
+     * The ways a customer may receive a code now, the main one first. SMS is set up on the server; WhatsApp also
+     * needs staff to switch it on in the dashboard.
+     *
+     * @param  bool  $fixedCode  Development and staging: nothing is sent, so an account that is not linked yet can still be tried.
+     * @return list<string>
+     */
+    public static function available(bool $fixedCode = false): array
     {
-        return match (config('bana.otp.channel')) {
-            'sms' => self::smsChannel()::isConfigured(),
-            default => false,
-        };
+        return array_values(array_filter([
+            $fixedCode || (config('bana.otp.channel') === 'sms' && self::smsChannel()::isConfigured()) ? 'sms' : null,
+            Setting::whatsAppLoginCodes() && ($fixedCode || WhatsAppCodeChannel::isConfigured()) ? 'whatsapp' : null,
+        ]));
     }
 
     /**
@@ -38,10 +48,7 @@ class OtpNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return match (config('bana.otp.channel')) {
-            'sms' => [self::smsChannel()],
-            default => [],
-        };
+        return [$this->channel === 'whatsapp' ? WhatsAppCodeChannel::class : self::smsChannel()];
     }
 
     public function toSms(): string

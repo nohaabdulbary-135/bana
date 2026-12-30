@@ -23,15 +23,26 @@ use Illuminate\Validation\ValidationException;
  */
 class OtpController extends Controller
 {
+    /** The ways a code can reach the customer now, the main one first, so the app shows only what works. */
+    public function channels(): JsonResponse
+    {
+        return response()->json(['data' => OtpNotification::available(filled($this->fixedCode()))]);
+    }
+
     public function send(SendOtpRequest $request): JsonResponse
     {
         $phone = $this->phone($request->validated('phone'));
-        // A fixed code in production would let anyone sign in to any number, so it is ignored there whatever the env says.
-        $fixedCode = app()->isProduction() ? null : config('bana.otp.fixed_code');
+        $fixedCode = $this->fixedCode();
+        $available = OtpNotification::available(filled($fixedCode));
+        $channel = $request->validated('channel') ?? $available[0] ?? null;
 
         // Without a working channel or a fixed code nobody could ever receive a code, so refuse instead of pretending.
-        if (blank($fixedCode) && ! OtpNotification::canDeliver()) {
+        if ($available === []) {
             return response()->json(['message' => 'خدمة رمز التحقق غير مفعّلة حاليًا.'], 503);
+        }
+        // Switched off while the customer's screen was open.
+        if (! in_array($channel, $available, true)) {
+            return response()->json(['message' => 'هذه الطريقة غير متاحة الآن، اختر طريقة أخرى.', 'code' => 'channel_unavailable'], 409);
         }
 
         if (blank($fixedCode) && ! Str::startsWith($phone, array_map(fn (string $code): string => '+'.$code, config('bana.otp.sms_countries')))) {
@@ -70,7 +81,7 @@ class OtpController extends Controller
         // The fixed code is already known to the tester, so no paid message is sent for it.
         if (blank($fixedCode)) {
             try {
-                Notification::route('otp', $phone)->notify(new OtpNotification($code));
+                Notification::route('otp', $phone)->notify(new OtpNotification($code, $channel));
             } catch (OtpDeliveryFailed) {
                 // Nothing reached the phone: forget the code so the customer can retry at once, without the resend wait.
                 $otp->delete();
@@ -80,6 +91,12 @@ class OtpController extends Controller
         }
 
         return response()->json(['data' => ['expires_in' => OtpCode::VALID_MINUTES * 60, 'resend_in' => OtpCode::RESEND_SECONDS]], 202);
+    }
+
+    /** A fixed code in production would let anyone sign in to any number, so it is ignored there whatever the env says. */
+    private function fixedCode(): ?string
+    {
+        return app()->isProduction() ? null : config('bana.otp.fixed_code');
     }
 
     public function verify(VerifyOtpRequest $request): JsonResponse
