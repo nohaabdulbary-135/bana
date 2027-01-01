@@ -29,21 +29,28 @@ class MeController extends Controller
     }
 
     /**
-     * Deletes the account (App Store rule). The customer types the confirmation word shown in the app;
-     * an account with an order still in progress is refused, so staff are never left with an orphaned order.
+     * Deletes the account (App Store rule). The customer types the confirmation word shown in the app.
+     * With an order still in progress the request is accepted (202) and finished by `bana:finish-account-deletions`.
      */
     public function destroy(Request $request, AccountDeleter $deleter): JsonResponse
     {
         $request->validate(['confirm' => ['required', 'string', 'in:حذف']]);
         $customer = $this->customer($request);
 
-        if ($deleter->hasOpenOrders($customer)) {
-            return response()->json(['message' => 'لديك طلب قيد التنفيذ. يمكنك حذف حسابك بعد اكتماله أو إلغائه.', 'code' => 'open_orders'], 409);
+        if (! $deleter->request($customer)) {
+            return response()->json(['data' => (new CustomerResource($customer))->resolve($request)], 202);
         }
 
-        $deleter->delete($customer);
-
         return response()->json(null, 204);
+    }
+
+    /** The customer changed their mind before the open orders finished. */
+    public function keep(Request $request, AccountDeleter $deleter): JsonResponse
+    {
+        $customer = $this->customer($request);
+        $deleter->cancelRequest($customer);
+
+        return response()->json(['data' => (new CustomerResource($customer))->resolve($request)]);
     }
 
     public function logout(Request $request): JsonResponse

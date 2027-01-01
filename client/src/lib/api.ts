@@ -91,7 +91,7 @@ export type EyePower = { sph: number; cyl: number };
 export const addonPrice = (addon: LensAddon, typeId: number | undefined) => (typeId === undefined ? undefined : addon.type_prices[typeId]) ?? addon.price;
 export type LensQuote = { lens_price: number | null; addons_price: number; total: number | null; price_from: number };
 
-export type Customer = { id: number; phone: string; name: string | null; offers_opt_in: boolean };
+export type Customer = { id: number; phone: string; name: string | null; offers_opt_in: boolean; /** Asked to delete the account; it goes once the open orders finish. */ deletion_pending: boolean };
 export type Address = { id: number; label: string | null; city: string; district: string | null; street: string; notes: string | null; is_default: boolean; /** Whether the shop delivers to this city. */ deliverable: boolean };
 export type AddressInput = { label?: string; city: string; district?: string; street: string; notes?: string; is_default?: boolean };
 
@@ -209,7 +209,10 @@ export type PageBlock = { type: 'heading' | 'paragraph'; text: string };
 export type PolicyPage = { key: PageKey; title: string; blocks: PageBlock[]; updated_at: string | null };
 export const getPage = (key: string) => request<{ data: PolicyPage }>(`/pages/${encodeURIComponent(key)}`).then((r) => r.data);
 /** Deletes the signed-in account; `confirm` is the word the customer typed. */
-export const deleteAccount = (confirm: string) => request<void>('/me', { method: 'DELETE', body: JSON.stringify({ confirm }) });
+/** The customer when an open order delays the deletion; null when the account is already gone. */
+export const deleteAccount = (confirm: string) =>
+  request<{ data: Customer } | undefined>('/me', { method: 'DELETE', body: JSON.stringify({ confirm }) }).then((r) => r?.data ?? null);
+export const keepAccount = () => request<{ data: Customer }>('/me/deletion-request', { method: 'DELETE' }).then((r) => r.data);
 export const logoutRequest = () => request<void>('/auth/logout', { method: 'POST' });
 export const getAddresses = () => request<{ data: Address[] }>('/me/addresses').then((r) => r.data);
 export const createAddress = (input: AddressInput) => request<{ data: Address }>('/me/addresses', { method: 'POST', body: JSON.stringify(input) }).then((r) => r.data);

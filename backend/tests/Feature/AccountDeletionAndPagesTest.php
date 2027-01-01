@@ -78,11 +78,37 @@ it('requires the typed confirmation word', function () {
     $this->actingAs(Customer::factory()->create(), 'customer')->deleteJson('/api/v1/me', ['confirm' => 'yes'])->assertUnprocessable();
 });
 
-it('refuses while an order is in progress', function () {
+it('accepts the request while an order is in progress and deletes once it finishes', function () {
     $customer = Customer::factory()->create();
-    placedOrder($customer, 'preparing');
+    $order = placedOrder($customer, 'preparing');
 
-    $this->actingAs($customer, 'customer')->deleteJson('/api/v1/me', ['confirm' => 'حذف'])->assertStatus(409)->assertJsonPath('code', 'open_orders');
+    $this->actingAs($customer, 'customer')->deleteJson('/api/v1/me', ['confirm' => 'حذف'])->assertStatus(202)->assertJsonPath('data.deletion_pending', true);
+    $this->artisan('bana:finish-account-deletions')->assertSuccessful();
+    expect($customer->fresh()->deleted_at)->toBeNull()->and($customer->fresh()->phone)->toBe($customer->phone);
+
+    $order->update(['status' => 'completed']);
+    $this->artisan('bana:finish-account-deletions')->assertSuccessful();
+    expect($customer->fresh()->deleted_at)->not->toBeNull()->and($customer->fresh()->phone)->toBe('deleted-'.$customer->id);
+});
+
+it('keeps the account when the customer takes the request back', function () {
+    $customer = Customer::factory()->create();
+    $order = placedOrder($customer, 'preparing');
+    $this->actingAs($customer, 'customer')->deleteJson('/api/v1/me', ['confirm' => 'حذف'])->assertStatus(202);
+
+    $this->deleteJson('/api/v1/me/deletion-request')->assertOk()->assertJsonPath('data.deletion_pending', false);
+
+    $order->update(['status' => 'completed']);
+    $this->artisan('bana:finish-account-deletions')->assertSuccessful();
+    expect($customer->fresh()->deleted_at)->toBeNull();
+});
+
+it('never touches accounts nobody asked to delete', function () {
+    $customer = Customer::factory()->create();
+    placedOrder($customer, 'completed');
+
+    $this->artisan('bana:finish-account-deletions')->assertSuccessful();
+
     expect($customer->fresh()->deleted_at)->toBeNull();
 });
 
