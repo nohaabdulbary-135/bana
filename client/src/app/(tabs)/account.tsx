@@ -17,6 +17,7 @@ import {
   InfoIcon,
   KeyIcon,
   MapPinIcon,
+  MessageIcon,
   OrdersIcon,
   PencilIcon,
   ReturnIcon,
@@ -26,6 +27,7 @@ import {
   TechnicianIcon,
   UserPlusIcon,
   UserRemoveIcon,
+  WhatsAppIcon,
   type IconProps,
 } from '@/components/icons';
 import { FadeInUp, FocusFade, PressableScale, stagger } from '@/components/motion';
@@ -33,7 +35,7 @@ import OtpInput from '@/components/OtpInput';
 import ScreenHeader from '@/components/ScreenHeader';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
-import { ApiError, getUnreadCount, sendOtp, type AuthIntent, updateMe, verifyOtp } from '@/lib/api';
+import { ApiError, getOtpChannels, getUnreadCount, sendOtp, type AuthIntent, type OtpChannel, updateMe, verifyOtp } from '@/lib/api';
 import { auth, useAuth } from '@/lib/auth';
 import { insetEnd } from '@/lib/rtl';
 import { colors } from '@/theme/colors';
@@ -136,6 +138,8 @@ function useAuthError() {
     if (e instanceof ApiError) {
       if (e.code === 'no_account') return t('account.noAccountError');
       if (e.code === 'account_exists') return t('account.accountExistsError');
+      if (e.code === 'channel_unavailable') return t('account.channelUnavailable');
+      if (e.code === 'delivery_failed') return t('account.deliveryFailed');
       if (e.status === 422) return t(field === 'phone' ? 'account.invalidPhone' : 'account.invalidCode');
       if (e.status === 429) return t('account.tooMany');
       if (e.status === 503) return t('account.unavailable');
@@ -200,6 +204,22 @@ function LoginForm({ intent, desktop, onSwitch, onBack }: { intent: AuthIntent; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
+  // The ways to receive the code. Until the server answers (or if it cannot) there is one plain button, as the main way always works.
+  const [channels, setChannels] = useState<OtpChannel[]>([]);
+  const [channel, setChannel] = useState<OtpChannel>('sms');
+  const both = channels.length > 1;
+  const other: OtpChannel = channel === 'sms' ? 'whatsapp' : 'sms';
+
+  const loadChannels = useCallback(() => {
+    getOtpChannels().then(
+      (list) => {
+        setChannels(list);
+        if (list[0]) setChannel((cur) => (list.includes(cur) ? cur : list[0]));
+      },
+      () => {},
+    );
+  }, []);
+  useEffect(loadChannels, [loadChannels]);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -207,17 +227,20 @@ function LoginForm({ intent, desktop, onSwitch, onBack }: { intent: AuthIntent; 
     return () => clearTimeout(timer);
   }, [wait]);
 
-  const send = async () => {
+  const send = async (via: OtpChannel = channel) => {
     setBusy(true);
     setError(null);
     try {
-      const res = await sendOtp(phone, intent);
+      const res = await sendOtp(phone, intent, channels.length > 0 ? via : undefined);
+      setChannel(via);
       setWait(res.resend_in);
       setCode('');
       setStep('code');
     } catch (e) {
       if (e instanceof ApiError && e.status === 429 && e.retryAfter) setWait(e.retryAfter);
       setError(describe(e, 'phone'));
+      // Staff switched a way off meanwhile: show what is left.
+      if (e instanceof ApiError && e.code === 'channel_unavailable') loadChannels();
     } finally {
       setBusy(false);
     }
@@ -271,7 +294,7 @@ function LoginForm({ intent, desktop, onSwitch, onBack }: { intent: AuthIntent; 
             <View style={[styles.tile, styles.tileLarge]}>
               <Icon size={30} />
             </View>
-            <Text style={[styles.muted, styles.flex]}>{t('account.phoneHint')}</Text>
+            <Text style={[styles.muted, styles.flex]}>{t(both ? 'account.phoneHintChoose' : 'account.phoneHint')}</Text>
           </View>
           {intent === 'register' ? <Field label={t('account.nameOptional')} value={name} onChangeText={setName} autoComplete="name" textContentType="name" /> : null}
           <Field
@@ -282,7 +305,7 @@ function LoginForm({ intent, desktop, onSwitch, onBack }: { intent: AuthIntent; 
             keyboardType="phone-pad"
             autoComplete="tel"
             textContentType="telephoneNumber"
-            onSubmitEditing={() => phone.trim().length >= 8 && !busy && void send()}
+            onSubmitEditing={() => phone.trim().length >= 8 && !busy && void send(channels[0] ?? 'sms')}
             style={styles.ltrInput}
             error={error}
           />
@@ -296,20 +319,40 @@ function LoginForm({ intent, desktop, onSwitch, onBack }: { intent: AuthIntent; 
               <Text style={styles.agreeLink}>{t('account.pages.privacy')}</Text>
             </PressableScale>
           </View>
-          <Button label={t('account.sendCode')} onPress={send} disabled={busy || phone.trim().length < 8} />
+          {both ? (
+            <View style={styles.sendWays}>
+              {channels.map((via, i) => (
+                <Button
+                  key={via}
+                  variant={i === 0 ? 'primary' : 'secondary'}
+                  label={t(`account.sendBy.${via}`)}
+                  icon={via === 'whatsapp' ? <WhatsAppIcon size={20} color={i === 0 ? colors.background : undefined} /> : <MessageIcon size={20} color={i === 0 ? colors.background : undefined} />}
+                  onPress={() => void send(via)}
+                  disabled={busy || phone.trim().length < 8}
+                />
+              ))}
+            </View>
+          ) : (
+            <Button label={t('account.sendCode')} onPress={() => void send()} disabled={busy || phone.trim().length < 8} />
+          )}
           <PressableScale style={styles.link} onPress={() => onSwitch(intent === 'register' ? 'login' : 'register')} accessibilityRole="button">
             <Text style={styles.linkText}>{t(intent === 'register' ? 'account.haveAccount' : 'account.noAccount')}</Text>
           </PressableScale>
         </FadeInUp>
       ) : (
         <FadeInUp key="code" axis="start" distance={24} style={styles.gap}>
-          <Text style={styles.muted}>{t('account.codeSent', { phone: `⁦${phone}⁩` })}</Text>
+          <Text style={styles.muted}>{t(both ? `account.codeSentBy.${channel}` : 'account.codeSent', { phone: `⁦${phone}⁩` })}</Text>
           <OtpInput value={code} onChange={changeCode} label={t('account.code')} error={error} autoFocus />
           <Button label={t('account.verify')} onPress={() => void verify(code)} disabled={busy || code.length !== 6} />
           <View style={styles.links}>
-            <PressableScale style={styles.link} onPress={send} disabled={busy || wait > 0} accessibilityRole="button" accessibilityState={{ disabled: busy || wait > 0 }}>
+            <PressableScale style={styles.link} onPress={() => void send()} disabled={busy || wait > 0} accessibilityRole="button" accessibilityState={{ disabled: busy || wait > 0 }}>
               <Text style={[styles.linkText, (busy || wait > 0) && styles.linkOff]}>{wait > 0 ? t('account.resendIn', { seconds: wait }) : t('account.resend')}</Text>
             </PressableScale>
+            {both && wait <= 0 ? (
+              <PressableScale style={styles.link} onPress={() => void send(other)} disabled={busy} accessibilityRole="button">
+                <Text style={[styles.linkText, busy && styles.linkOff]}>{t(`account.sendBy.${other}`)}</Text>
+              </PressableScale>
+            ) : null}
             <PressableScale style={styles.link} onPress={() => { setStep('phone'); setCode(''); setError(null); }} accessibilityRole="button">
               <Text style={styles.linkText}>{t('account.changePhone')}</Text>
             </PressableScale>
@@ -516,6 +559,7 @@ const styles = StyleSheet.create({
   formHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   formIntro: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.surface },
   ltrInput: { writingDirection: 'ltr', textAlign: 'left' },
+  sendWays: { gap: 10 },
   links: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   link: { paddingVertical: 8, alignSelf: 'center' },
   linkText: { fontSize: 14, fontWeight: '500', color: colors.navy, textDecorationLine: 'underline' },

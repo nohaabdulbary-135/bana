@@ -19,6 +19,9 @@ class Setting extends Model
 
     public const EMAIL_ALERTS = 'alerts.email';
 
+    /** Offer customers their login code on WhatsApp beside SMS. Shown to them only once the account is linked too. */
+    public const WHATSAPP_LOGIN_CODES = 'login.whatsapp_codes';
+
     public const WHATSAPP_ALERTS = 'alerts.whatsapp';
 
     /** Hours an order may wait for confirmation before staff are reminded; 0 switches the reminder off. */
@@ -53,6 +56,11 @@ class Setting extends Model
     public static function whatsAppAlerts(): bool
     {
         return (bool) static::get(self::WHATSAPP_ALERTS, true);
+    }
+
+    public static function whatsAppLoginCodes(): bool
+    {
+        return (bool) static::get(self::WHATSAPP_LOGIN_CODES, false);
     }
 
     public static function pendingReminderHours(): int

@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\Currency;
 use App\Models\Setting;
+use App\Notifications\Channels\WhatsAppCodeChannel;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TagsInput;
@@ -19,7 +20,7 @@ use Filament\Schemas\Schema;
 use UnitEnum;
 
 /**
- * Business values that hold for the whole company: the safety stock (SRS §5), delivery and order alerts.
+ * Business values that hold for the whole company: the safety stock (SRS §5), delivery, login codes and order alerts.
  */
 class GeneralSettings extends Page
 {
@@ -53,6 +54,7 @@ class GeneralSettings extends Page
         $this->form->fill([
             'safety_stock' => Setting::safetyStock(),
             'low_stock' => Setting::lowStock(),
+            'whatsapp_login_codes' => Setting::whatsAppLoginCodes(),
             'email_alerts' => Setting::emailAlerts(),
             'whatsapp_alerts' => Setting::whatsAppAlerts(),
             'pending_hours' => Setting::pendingReminderHours(),
@@ -113,6 +115,15 @@ class GeneralSettings extends Page
                             ->nestedRecursiveRules(['string', 'max:100'])
                             ->columnSpanFull(),
                     ]),
+                Section::make('تسجيل دخول العملاء')
+                    ->description('الرمز يصل برسالة نصية. ويمكن إضافة واتساب خيارًا ثانيًا يختاره العميل.')
+                    ->schema([
+                        Toggle::make('whatsapp_login_codes')
+                            ->label('إظهار خيار «أرسل الرمز على واتساب»')
+                            ->helperText(WhatsAppCodeChannel::isConfigured()
+                                ? 'حساب واتساب مربوط. التغيير يظهر للعملاء فور الحفظ.'
+                                : 'حساب واتساب غير مربوط بعد، فلن يظهر الخيار في الموقع الرسمي حتى لو فعّلته (في النسخة التجريبية يظهر للتجربة فقط). يربطه المطوّر من إعدادات السيرفر.'),
+                    ]),
                 Section::make('تنبيهات الطلبات')
                     ->description('تنبيه الجرس في اللوحة يعمل دائمًا. هنا تختار ما يُرسل معه لموظفي الطلبات عند طلب جديد وعند تأخر تأكيد طلب.')
                     ->schema([
@@ -154,6 +165,7 @@ class GeneralSettings extends Page
         Setting::put(Setting::DELIVERY_CITIES, array_values(array_filter(array_map(trim(...), $data['delivery_cities'] ?? []))));
         Setting::put(Setting::SAFETY_STOCK, (int) $data['safety_stock']);
         Setting::put(Setting::LOW_STOCK, (int) $data['low_stock']);
+        Setting::put(Setting::WHATSAPP_LOGIN_CODES, (bool) $data['whatsapp_login_codes']);
         Setting::put(Setting::EMAIL_ALERTS, (bool) $data['email_alerts']);
         Setting::put(Setting::WHATSAPP_ALERTS, (bool) $data['whatsapp_alerts']);
         Setting::put(Setting::PENDING_REMINDER_HOURS, (int) $data['pending_hours']);

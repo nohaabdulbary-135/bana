@@ -153,6 +153,10 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
   - `taqnyat` (الافتراضي): `TAQNYAT_TOKEN` (من portal.taqnyat.sa ← المطورون ← التطبيقات) و`TAQNYAT_SENDER` (الاسم المعتمد، حساس لحالة الأحرف). بعد اعتماد القالب ضع اسمه في `TAQNYAT_TEMPLATE` واسم متغيره في `TAQNYAT_TEMPLATE_VARIABLE`. واسمح بعنوان IP السيرفر فقط من إعدادات الأمان في بوابتهم.
   - `infobip`: `INFOBIP_BASE_URL` و`INFOBIP_API_KEY` (بصلاحية `sms:message:send` فقط) و`INFOBIP_SENDER`.
   - القالب المقترح: «رمز الدخول إلى شركة بانا للنظارات: {{Var1}} صالح 5 دقائق. لا تشاركه.» إذا اعتُمد نص مختلف فضعه في `BANA_OTP_SMS_TEXT` مع `:code` مكان الرمز، مطابقًا حرفيًا.
+- [ ] رمز الدخول على واتساب (اختياري)، في `shared/.env`: `WHATSAPP_TOKEN` (توكن دائم من System User بصلاحية `whatsapp_business_messaging`) و`WHATSAPP_PHONE_NUMBER_ID` و`WHATSAPP_TEMPLATE_LOGIN_CODE`.
+  - القالب في WhatsApp Manager: الفئة **Authentication**، اللغة العربية، زر «نسخ الرمز» (copy code)، وصلاحية 5 دقائق. نصه ثابت من ميتا.
+  - ثم فعّل الخيار من اللوحة: إعدادات عامة ← تسجيل دخول العملاء.
+  - نفس التوكن يُشغّل تنبيهات الموظفين على واتساب إن كانت مفعّلة، فأوقفها من الصفحة نفسها إن لم تُطلب.
 - [ ] تصغير الصور: يحتاج إضافتي PHP `gd` (بدعم WebP) و`exif`. تحقق: `php8.3 -r 'var_dump(function_exists("imagewebp"), function_exists("exif_read_data"));'`. بدونهما تُحفظ الصور كما رُفعت.
   - مرة واحدة بعد النشر، للصور المرفوعة من قبل: `php8.3 artisan bana:shrink-images`.
   - في nginx: `Cache-Control: public, max-age=31536000, immutable` لمسار `/storage/`، فأسماء الملفات لا تتكرر. وللويب: مسار `/fonts/` بـ `max-age=2592000`.

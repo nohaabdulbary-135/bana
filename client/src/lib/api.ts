@@ -192,8 +192,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type AuthIntent = 'login' | 'register';
-export const sendOtp = (phone: string, intent?: AuthIntent) =>
-  request<{ data: { expires_in: number; resend_in: number } }>('/auth/otp', { method: 'POST', body: JSON.stringify({ phone, intent }) }).then((r) => r.data);
+export type OtpChannel = 'sms' | 'whatsapp';
+/** The ways a login code can be received now, the main one first. */
+export const getOtpChannels = () => request<{ data: OtpChannel[] }>('/auth/otp/channels').then((r) => r.data);
+export const sendOtp = (phone: string, intent?: AuthIntent, channel?: OtpChannel) =>
+  request<{ data: { expires_in: number; resend_in: number } }>('/auth/otp', { method: 'POST', body: JSON.stringify({ phone, intent, channel }) }).then((r) => r.data);
 export const verifyOtp = (phone: string, code: string, name?: string) =>
   request<{ data: { token: string; customer: Customer } }>('/auth/otp/verify', { method: 'POST', body: JSON.stringify({ phone, code, name }) }).then((r) => r.data);
 export const getMe = () => request<{ data: Customer }>('/me').then((r) => r.data);

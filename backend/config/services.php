@@ -66,6 +66,8 @@ return [
         'language' => env('WHATSAPP_TEMPLATE_LANGUAGE', 'ar'),
         // Names of the templates approved in the company's WhatsApp Manager.
         'templates' => [
+            // Category «authentication» with a «copy code» button.
+            'login_code' => env('WHATSAPP_TEMPLATE_LOGIN_CODE', 'bana_login_code'),
             'new_order' => env('WHATSAPP_TEMPLATE_NEW_ORDER', 'bana_new_order'),
             'pending_orders' => env('WHATSAPP_TEMPLATE_PENDING_ORDERS', 'bana_pending_orders'),
         ],

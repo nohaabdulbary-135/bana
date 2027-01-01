@@ -15,8 +15,8 @@ class OtpDeliveryFailed extends RuntimeException
      */
     public static function log(array $context): never
     {
-        Log::error('Login code SMS failed.', $context);
+        Log::error('Login code was not sent.', $context);
 
-        throw new self('Login code SMS failed.');
+        throw new self('Login code was not sent.');
     }
 }
