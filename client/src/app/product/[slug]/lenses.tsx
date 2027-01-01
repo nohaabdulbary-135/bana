@@ -1,4 +1,3 @@
-import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +13,7 @@ import Chip from '@/components/Chip';
 import ConsentCheck from '@/components/ConsentCheck';
 import { BackIcon, CameraIcon, CheckIcon, CloseIcon, FrameIcon, InfoIcon, LensTypeIcon, PencilIcon, PhoneIcon, SavedRxIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
+import Notice from '@/components/Notice';
 import Stepper from '@/components/Stepper';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
@@ -22,6 +22,7 @@ import { useAuth } from '@/lib/auth';
 import { cart, type Prescription, MAX_QUANTITY } from '@/lib/cart';
 import { estimateLensPrice } from '@/lib/lens';
 import { formatPrice } from '@/lib/money';
+import { pickPhoto } from '@/lib/pickPhoto';
 import { colors } from '@/theme/colors';
 
 type Step = 'type' | 'rx' | 'addons' | 'summary';
@@ -166,7 +167,21 @@ export default function LensesScreen() {
   const total = framePrice + (type ? lensPrice : 0) + addonsPrice;
 
   const canNext = step === 'type' ? Boolean(type) && requiredPicked : step === 'rx' ? rxMode === 'later' || (rxMode === 'saved' ? savedId !== null : Object.keys(errors).length === 0 && consent) : true;
+  // Why "next" cannot go on yet, in the order the screen shows it.
+  const missingGroup = requiredGroups.find((g) => !lenses.addons.some((a) => a.group === g.key && addonIds.includes(a.id)));
+  const problem = canNext
+    ? null
+    : step === 'type'
+      ? !type
+        ? t('lenses.need.type')
+        : t('lenses.need.group', { group: missingGroup?.label ?? '' })
+      : rxMode === 'saved'
+        ? t('lenses.need.saved')
+        : Object.keys(errors).length > 0
+          ? t('lenses.errors.fix')
+          : t('lenses.need.consent');
   const go = (delta: number) => {
+    setShowErrors(false);
     const target = Math.max(0, Math.min(steps.length - 1, steps.indexOf(step) + delta));
     setDir(delta);
     setStepIndex(target);
@@ -175,7 +190,7 @@ export default function LensesScreen() {
     else setQuote({ status: 'idle' });
   };
   const next = () => {
-    if (step === 'rx' && !canNext) {
+    if (!canNext) {
       setShowErrors(true);
       return;
     }
@@ -401,7 +416,7 @@ export default function LensesScreen() {
       {step === 'summary' ? (
         <Button label={t('lenses.addToCart')} onPress={() => void addToCart()} disabled={!ready || uploading} style={styles.flex} />
       ) : (
-        <Button label={t('lenses.next')} onPress={next} disabled={step === 'type' && !canNext} style={styles.flex} />
+        <Button label={t('lenses.next')} onPress={next} style={styles.flex} />
       )}
       {steps.indexOf(step) > 0 ? <Button variant="secondary" label={t('lenses.prev')} onPress={back} /> : null}
     </View>
@@ -418,10 +433,11 @@ export default function LensesScreen() {
         <Progress steps={steps} index={steps.indexOf(step)} />
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, !desktop && styles.contentPhone]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, !desktop && styles.contentPhone]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
         <View style={[styles.inner, desktop && styles.desktopRow]}>
           <View style={styles.flex}>
             {content}
+            {desktop && showErrors && problem ? <Notice text={problem} /> : null}
             {desktop && nav}
           </View>
           {desktop && (
@@ -435,6 +451,7 @@ export default function LensesScreen() {
 
       {!desktop && (
         <View style={styles.bottomBar}>
+          {showErrors && problem ? <Notice text={problem} /> : null}
           <View style={styles.bottomTotal}>
             <Text style={styles.muted}>{t('lenses.total')}</Text>
             <FadeInUp key={totalLabel} distance={6} duration={220}>
@@ -455,9 +472,8 @@ function PhotoAttach({ photo, onChange, signedIn }: { photo: { uri: string } | n
   const { t } = useTranslation();
   const pick = async () => {
     // A refused photo permission or a picker failure just leaves the photo out.
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 }).catch(() => null);
-    const asset = !res || res.canceled ? null : res.assets[0];
-    if (asset) onChange({ uri: asset.uri, name: asset.fileName ?? 'prescription.jpg', type: asset.mimeType ?? 'image/jpeg' });
+    const picked = await pickPhoto().catch(() => null);
+    if (picked) onChange(picked);
   };
 
   if (!signedIn) return <Text style={styles.muted}>{t('lenses.attachLogin')}</Text>;

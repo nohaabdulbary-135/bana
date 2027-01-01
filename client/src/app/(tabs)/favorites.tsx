@@ -12,6 +12,7 @@ import { FadeInUp, FocusFade, Skeleton, stagger } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
+import { useRefresh } from '@/hooks/useRefresh';
 import { getCatalogMeta, getFavorites, type Currency, type Product } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useFavorites } from '@/lib/favorites';
@@ -30,19 +31,20 @@ export default function FavoritesScreen() {
   const columns = COLUMNS[breakpoint];
   const [state, setState] = useState<State>({ status: 'loading' });
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     if (status !== 'signedIn') return;
-    void Promise.all([getFavorites(), getCatalogMeta()]).then(
+    await Promise.all([getFavorites(), getCatalogMeta()]).then(
       ([items, meta]) => setState({ status: 'ready', items, currency: meta.currency }),
       () => setState({ status: 'error' }),
     );
   }, [status]);
 
-  useFocusEffect(load);
+  useFocusEffect(useCallback(() => void load(), [load]));
+  const refreshControl = useRefresh(load);
 
   const retry = () => {
     setState({ status: 'loading' });
-    load();
+    void load();
   };
 
   // A heart removed here disappears at once, without waiting for the next load.
@@ -52,7 +54,7 @@ export default function FavoritesScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <FocusFade>
-        <ScrollView contentContainerStyle={[styles.content, breakpoint !== 'desktop' && { paddingBottom: BOT_CLEARANCE }]}>
+        <ScrollView refreshControl={refreshControl} contentContainerStyle={[styles.content, breakpoint !== 'desktop' && { paddingBottom: BOT_CLEARANCE }]}>
           <View style={styles.column}>
             <FadeInUp style={styles.header}>
               <View style={styles.headerIcon}>

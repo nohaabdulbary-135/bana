@@ -47,7 +47,7 @@ export default function Chip({ label, selected, onPress, icon }: Props) {
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, borderWidth: 1, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
   text: { fontSize: 13, color: colors.foreground },
   textOn: { color: colors.navy, fontWeight: '500' },
 });

@@ -14,8 +14,10 @@ import ProductCard from '@/components/ProductCard';
 import ShelfTile from '@/components/ShelfTile';
 import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
+import { useRefresh } from '@/hooks/useRefresh';
 import { FRAME_SHAPES, getCatalogMeta, getProducts, knownHome, type Home, type ProductKind, type Product, type ProductSort } from '@/lib/api';
 import { recall, remember } from '@/lib/memory';
+import { inputAlign } from '@/lib/rtl';
 import { colors } from '@/theme/colors';
 
 const PER_PAGE = 12;
@@ -108,6 +110,15 @@ export default function StoreScreen() {
   const status = list && meta ? 'ready' : metaFailed || failedKey === key ? 'error' : 'loading';
   const items = status === 'ready' && list ? list.items : [];
   const hasMore = status === 'ready' && !!list && list.page < list.lastPage;
+  const refreshControl = useRefresh(() =>
+    Promise.all([
+      getCatalogMeta().then(setMeta),
+      fetchPage(1).then((res) => {
+        const first = remember<List>(`list:${key}`, { key, items: res.data, page: res.meta.current_page, lastPage: res.meta.last_page, total: res.meta.total });
+        if (shownKey.current === key) setList(first);
+      }),
+    ]).catch(() => undefined),
+  );
   const loadMore = () => {
     if (!list || !hasMore || loadingMore) return;
     setLoadingMore(true);
@@ -283,7 +294,9 @@ export default function StoreScreen() {
           contentContainerStyle={[styles.content, breakpoint !== 'desktop' && { paddingBottom: BOT_CLEARANCE }, breakpoint !== 'phone' && styles.contentWide]}
           onScroll={onScroll}
           scrollEventThrottle={200}
-          keyboardShouldPersistTaps="handled">
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          refreshControl={refreshControl}>
           <View style={styles.inner}>
             <FadeInUp>
               <Text style={styles.title}>{t('store.title')}</Text>
@@ -389,7 +402,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     marginBottom: 12,
   },
-  searchInput: { flex: 1, fontSize: 14, color: colors.foreground, fontFamily: FONT_FAMILY.regular, height: '100%' },
+  searchInput: { flex: 1, fontSize: 14, color: colors.foreground, fontFamily: FONT_FAMILY.regular, height: '100%', ...inputAlign },
   chipRow: { gap: 8, paddingBottom: 10 },
   toolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 8 },
   count: { fontSize: 13, color: colors.muted },

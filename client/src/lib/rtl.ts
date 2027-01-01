@@ -9,3 +9,10 @@ export const insetStart = (value: number) => (Platform.OS === 'web' ? { right: v
 
 /** Absolute inset from the reading-end edge (see insetStart). */
 export const insetEnd = (value: number) => (Platform.OS === 'web' ? { left: value } : { end: value });
+
+/**
+ * Alignment of typed text. On phones an input is not told the app's direction (React Native 0.88), so 'auto' puts Arabic
+ * on the left; the web follows dir="rtl".
+ * shortcut: assumes an RTL app, like the insets above.
+ */
+export const inputAlign = { textAlign: Platform.OS === 'web' ? 'auto' : 'right' } as const;

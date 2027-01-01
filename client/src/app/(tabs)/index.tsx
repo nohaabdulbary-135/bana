@@ -17,6 +17,7 @@ import ProductCard from '@/components/ProductCard';
 import ShelfTile from '@/components/ShelfTile';
 import ViewAllLink from '@/components/ViewAllLink';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
+import { useRefresh } from '@/hooks/useRefresh';
 import { getHome, knownHome, type Home, type HomeBanner } from '@/lib/api';
 import { colors } from '@/theme/colors';
 
@@ -51,16 +52,17 @@ export default function HomeScreen() {
   }, [base]);
 
   const fetchHome = useCallback(() => {
-    getHome()
+    return getHome()
       .then((home) => setState((cur) => ({ status: 'ready', home, delay: cur.status === 'ready' ? cur.delay : Math.max(0, introEndsAt.current - Date.now()) })))
       .catch(() => setState((cur) => (cur.status === 'ready' ? cur : { status: 'error' })));
   }, []);
 
-  useEffect(fetchHome, [fetchHome]);
+  useEffect(() => void fetchHome(), [fetchHome]);
+  const refreshControl = useRefresh(fetchHome);
 
   const retry = () => {
     setState({ status: 'loading' });
-    fetchHome();
+    void fetchHome();
   };
 
   const dataBase = state.status === 'ready' ? state.delay : 0;
@@ -68,7 +70,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <FocusFade>
-        <ScrollView contentContainerStyle={[styles.content, !desktop && { paddingBottom: BOT_CLEARANCE }, breakpoint !== 'phone' && styles.contentWide]}>
+        <ScrollView refreshControl={refreshControl} contentContainerStyle={[styles.content, !desktop && { paddingBottom: BOT_CLEARANCE }, breakpoint !== 'phone' && styles.contentWide]}>
           <View style={styles.inner}>
             {/* On desktop the top navigation bar already shows the logo, bell and cart. */}
             {!desktop && (

@@ -1,4 +1,3 @@
-import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +17,7 @@ import Text from '@/components/Text';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
 import { ApiError, createPrescription, deletePrescription, getPrescriptions, type Prescription } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { pickPhoto } from '@/lib/pickPhoto';
 import { colors } from '@/theme/colors';
 
 // Powers are stepped (always valid numbers); AXIS and PD are typed, so they stay strings until validated.
@@ -114,9 +114,8 @@ export default function PrescriptionsScreen() {
 
   // shortcut: picked photos stay in the picker's cache dir on native (expo-file-system isn't installed to delete them); the OS clears that cache.
   const pick = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-    const asset = res.canceled ? null : res.assets[0];
-    if (asset) setForm((f) => f && { ...f, image: { uri: asset.uri, name: asset.fileName ?? 'prescription.jpg', type: asset.mimeType ?? 'image/jpeg' } });
+    const image = await pickPhoto().catch(() => null);
+    if (image) setForm((f) => f && { ...f, image });
   };
 
   const save = async () => {
@@ -176,7 +175,7 @@ export default function PrescriptionsScreen() {
   if (form) {
     return (
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={[styles.content, desktop && styles.contentDesktop]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, desktop && styles.contentDesktop]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <View style={[styles.column, { maxWidth: FORM_MAX }]}>
             {header(t(saved ? 'prescriptions.title' : 'prescriptions.formTitle'))}
             {saved ? (

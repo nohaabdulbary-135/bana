@@ -133,7 +133,7 @@ export const BrandMarkIntro = (props: ShortcutProps) => <BanaLottie source="bran
 
 /**
  * Favorite toggle. Remounts per state because the web player can't seek without playing:
- * off = frame 0 (outline), toggled on = play once and hold, already on at mount = jump to the filled frame.
+ * off = the outline icon, toggled on = play once and hold, already on at mount = jump to the filled frame.
  */
 export function HeartPop({ active, size = 28 }: { active: boolean; size?: number }) {
   const ready = usePlayerReady();
@@ -148,9 +148,10 @@ export function HeartPop({ active, size = 28 }: { active: boolean; size?: number
     setMode(active ? 'play' : 'off');
   }, [active]);
 
-  if (!ready) return <HeartIcon size={size} />;
+  // Off is our own icon: on phones a player that is not playing can keep showing the filled heart.
+  if (!ready || mode === 'off') return <HeartIcon size={size} />;
   return (
-    <BanaLottie key={mode} source="heartPop" size={size} autoPlay={mode !== 'off'} speed={mode === 'on' ? 100 : 1} />
+    <BanaLottie key={mode} source="heartPop" size={size} autoPlay speed={mode === 'on' ? 100 : 1} />
   );
 }
 

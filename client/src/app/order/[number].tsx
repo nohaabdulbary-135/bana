@@ -15,6 +15,7 @@ import ScreenHeader from '@/components/ScreenHeader';
 import StateView from '@/components/StateView';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
+import { useRefresh } from '@/hooks/useRefresh';
 import { cancelOrder, getOrder, type Order } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/date';
@@ -46,6 +47,7 @@ export default function OrderScreen() {
       ),
     [number],
   );
+  const refreshControl = useRefresh(load);
 
   // Right after ordering is when the question about notifications makes sense.
   useEffect(() => {
@@ -197,7 +199,7 @@ export default function OrderScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={[styles.content, desktop && styles.contentWide]}>
+      <ScrollView refreshControl={refreshControl} contentContainerStyle={[styles.content, desktop && styles.contentWide]}>
         <View style={styles.inner}>
           <ScreenHeader title={t('orders.number', { number: `⁦${number}⁩` })} back="/orders" />
           {success}
