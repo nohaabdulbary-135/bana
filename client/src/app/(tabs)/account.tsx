@@ -110,7 +110,7 @@ export default function AccountScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FocusFade style={styles.flex}>
-          <ScrollView contentContainerStyle={[styles.content, breakpoint !== 'phone' && styles.contentWide]} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={[styles.content, breakpoint !== 'phone' && styles.contentWide]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
             <View style={styles.inner}>
               {status === 'loading' ? (
                 <View style={styles.loader}>

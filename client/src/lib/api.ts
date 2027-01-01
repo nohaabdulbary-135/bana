@@ -1,6 +1,6 @@
-import { Platform } from 'react-native';
-
 import { recall, recallLastVisit, remember, saveForNextVisit } from './memory';
+import { photoPart } from './photoPart';
+
 // Typed client for the bana API (backend/routes/api.php, v1).
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -299,8 +299,7 @@ export async function createPrescription(input: PrescriptionInput): Promise<Pres
     if (input.pd !== undefined) form.append('pd', String(input.pd));
   }
   if (input.image) {
-    // Native takes a {uri,name,type} descriptor; the web needs a real Blob.
-    form.append('image', Platform.OS === 'web' ? await (await fetch(input.image.uri)).blob() : (input.image as unknown as Blob), input.image.name);
+    form.append('image', await photoPart(input.image.uri), input.image.name);
   }
   return (await request<{ data: Prescription }>('/me/prescriptions', { method: 'POST', body: form })).data;
 }
@@ -331,6 +330,6 @@ export async function sendChatMessage(input: { topic: ChatTopic; staff: number; 
   form.append('with', input.topic);
   if (input.staff) form.append('staff', String(input.staff));
   if (input.body) form.append('body', input.body);
-  if (input.image) form.append('image', Platform.OS === 'web' ? await (await fetch(input.image.uri)).blob() : (input.image as unknown as Blob), input.image.name);
+  if (input.image) form.append('image', await photoPart(input.image.uri), input.image.name);
   return (await request<{ data: ChatMessage }>('/me/chat/messages', { method: 'POST', body: form })).data;
 }

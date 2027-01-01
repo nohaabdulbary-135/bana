@@ -11,6 +11,7 @@ import CouponBox from '@/components/CouponBox';
 import Field from '@/components/Field';
 import { KindIcon, MapPinIcon, PaymentIcon, PlusIcon, ShopFrontIcon, TruckIcon } from '@/components/icons';
 import { FadeInUp, PressableScale, stagger } from '@/components/motion';
+import Notice from '@/components/Notice';
 import ScreenHeader from '@/components/ScreenHeader';
 import SelectCard from '@/components/SelectCard';
 import StateView from '@/components/StateView';
@@ -69,6 +70,7 @@ export default function CheckoutScreen() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
   const knownIds = useRef<Set<number> | null>(null);
 
   const [repriced, setRepriced] = useState(false);
@@ -142,8 +144,24 @@ export default function CheckoutScreen() {
   const canPlace = !busy && lines.length > 0 && Boolean(chosen) && branch?.missing.length === 0 && (fulfillment === 'pickup' || Boolean(addresses.find((a) => a.id === addressId)?.deliverable));
   const nameOf = (variantId: number) => lines.find((l) => l.variant.id === variantId)?.product.name ?? '';
 
+  // Why the order cannot be sent yet, in the order the screen shows it.
+  const address = addresses.find((a) => a.id === addressId);
+  const problem =
+    fulfillment === 'delivery' && !address
+      ? t(addresses.length === 0 ? 'checkout.noAddress' : 'checkout.need.address')
+      : fulfillment === 'delivery' && !address?.deliverable
+        ? t('checkout.need.city')
+        : !branch
+          ? t(offered.length === 0 ? 'checkout.noBranch' : 'checkout.chooseBranch')
+          : branch.missing.length > 0
+            ? t('checkout.chooseOther', { names: branch.missing.map(nameOf).join('، ') })
+            : !chosen
+              ? t('checkout.need.payment')
+              : null;
+
   const submit = async () => {
-    if (!chosen) return;
+    setTried(true);
+    if (!chosen || !canPlace) return;
     setBusy(true);
     setError(null);
     try {
@@ -356,17 +374,19 @@ export default function CheckoutScreen() {
     </View>
   );
 
-  const errorLine = error ? (
+  const errorLine = tried && problem ? (
+    <Notice text={problem} />
+  ) : error ? (
     <FadeInUp distance={4} duration={200}>
       <Text style={styles.error}>{error}</Text>
     </FadeInUp>
   ) : null;
-  const confirm = <Button label={busy ? t('checkout.placing') : t(chosen?.online && !estimated ? 'checkout.placeAndPay' : 'checkout.place')} onPress={submit} disabled={!canPlace} style={desktop ? undefined : styles.flex} />;
+  const confirm = <Button label={busy ? t('checkout.placing') : t(chosen?.online && !estimated ? 'checkout.placeAndPay' : 'checkout.place')} onPress={submit} disabled={busy} style={desktop ? undefined : styles.flex} />;
 
   if (desktop) {
     return (
       <SafeAreaView style={styles.safe}>
-        <ScrollView contentContainerStyle={[styles.content, styles.contentWide]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, styles.contentWide]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
           <View style={styles.inner}>
             {header}
             <View style={styles.desktopRow}>
@@ -385,7 +405,7 @@ export default function CheckoutScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={[styles.content, styles.contentPhone]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, styles.contentPhone]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
         <View style={styles.inner}>
           {header}
           {form}

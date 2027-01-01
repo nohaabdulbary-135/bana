@@ -10,7 +10,7 @@ import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import Chip from '@/components/Chip';
 import FrameSizeCard from '@/components/FrameSizeCard';
-import { CartIcon, KindIcon, ShapeIcon } from '@/components/icons';
+import { CartIcon, FrameIcon, KindIcon, ShapeIcon } from '@/components/icons';
 import { FadeInUp, Float, PressableScale, Skeleton, stagger, useAnimValue, useReducedMotion } from '@/components/motion';
 import ProductCard from '@/components/ProductCard';
 import QuantityStepper from '@/components/QuantityStepper';
@@ -246,7 +246,7 @@ export default function ProductScreen() {
           {product.material ? (
             <View style={styles.spec}>
               <Text style={styles.label}>{t('product.material')}</Text>
-              <Chip label={t(`materials.${product.material}`, { defaultValue: product.material })} selected={false} />
+              <Chip label={t(`materials.${product.material}`, { defaultValue: product.material })} selected icon={(color) => <FrameIcon size={20} color={color} />} />
             </View>
           ) : null}
         </FadeInUp>

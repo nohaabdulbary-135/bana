@@ -123,6 +123,7 @@ export default function ProductCard({
       <PressableScale
         style={[styles.fav, insetStart(8), { top: Math.max(imageHeight - 40, 8) }]}
         onPress={() => void favorites.toggle(product.id, signedIn)}
+        hitSlop={8}
         accessibilityRole="button"
         accessibilityState={{ selected: favorite }}
         accessibilityLabel={t("home.favorite")}

@@ -103,6 +103,7 @@ function CartRow({ line }: { line: CartLine }) {
     Animated.timing(out, { toValue: 1, duration: 260, easing: Easing.in(Easing.cubic), useNativeDriver: useNative }).start(() => cart.remove(line.id));
   };
 
+  const open = () => router.push({ pathname: '/product/[slug]', params: { slug: line.product.slug } });
   const rx = line.lens?.rx;
   return (
     <Animated.View
@@ -114,10 +115,11 @@ function CartRow({ line }: { line: CartLine }) {
           transform: [{ translateX: out.interpolate({ inputRange: [0, 1], outputRange: [0, -60] }) }, { scale: out.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }],
         },
       ]}>
-      <View style={styles.thumb}>
+      <PressableScale style={styles.thumb} onPress={open} accessibilityRole="button" accessibilityLabel={line.product.name}>
         {line.variant.image_url ? <Image source={{ uri: line.variant.image_url }} style={styles.thumbImage} resizeMode="contain" accessibilityLabel={line.product.name} /> : <KindIcon kind={line.kind ?? 'frame'} size={64} />}
-      </View>
+      </PressableScale>
       <View style={styles.info}>
+        <PressableScale onPress={open} accessibilityRole="button">
         <Text style={styles.brand}>{line.product.brand}</Text>
         <Text style={styles.name} numberOfLines={1}>
           {line.product.name}
@@ -139,6 +141,7 @@ function CartRow({ line }: { line: CartLine }) {
           </View>
         ) : null}
         {line.lens && line.lens.addons.length > 0 ? <Text style={styles.small}>{line.lens.addons.map((a) => a.name).join('، ')}</Text> : null}
+        </PressableScale>
 
         <View style={styles.footer}>
           <View style={styles.qty}>

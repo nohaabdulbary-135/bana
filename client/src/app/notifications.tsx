@@ -12,6 +12,7 @@ import { FadeInUp, PressableScale, Skeleton, stagger } from '@/components/motion
 import OffersToggle from '@/components/OffersToggle';
 import Text from '@/components/Text';
 import { useBreakpoint } from '@/hooks/useBreakpoint';
+import { useRefresh } from '@/hooks/useRefresh';
 import { getNotifications, markNotificationsRead, type AppNotification } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { openNotification } from '@/lib/openNotification';
@@ -42,17 +43,19 @@ export default function NotificationsScreen() {
   const relative = useRelativeTime();
   const [state, setState] = useState<State>({ status: 'loading' });
 
-  const load = useCallback(() => {
-    getNotifications().then(
+  const load = useCallback(async () => {
+    if (status !== 'signedIn') return;
+    await getNotifications().then(
       (r) => setState({ status: 'ready', items: r.data }),
       () => setState({ status: 'error' }),
     );
-  }, []);
+  }, [status]);
+  const refreshControl = useRefresh(load);
 
   useFocusEffect(
     useCallback(() => {
-      if (status === 'signedIn') load();
-    }, [status, load]),
+      void load();
+    }, [load]),
   );
 
   const items = state.status === 'ready' ? state.items : [];
@@ -72,12 +75,12 @@ export default function NotificationsScreen() {
 
   const retry = () => {
     setState({ status: 'loading' });
-    load();
+    void load();
   };
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={[styles.content, desktop && styles.contentDesktop]}>
+      <ScrollView refreshControl={refreshControl} contentContainerStyle={[styles.content, desktop && styles.contentDesktop]}>
         <View style={styles.column}>
           <FadeInUp style={styles.header}>
             <BackButton fallback="/account" />

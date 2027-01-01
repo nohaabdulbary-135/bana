@@ -127,7 +127,7 @@ export default function DeleteAccountScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={[styles.content, desktop && styles.contentDesktop]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, desktop && styles.contentDesktop]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <View style={[styles.inner, desktop && styles.card]}>
             <ScreenHeader title={t('deleteAccount.title')} back="/account" />
 

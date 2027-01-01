@@ -1,4 +1,3 @@
-import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +24,8 @@ import Text, { FONT_FAMILY } from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
 import { chatImageUrl, getChat, getChatStaff, sendChatMessage, type ChatMessage, type ChatStaff, type ChatTopic } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { pickPhoto } from '@/lib/pickPhoto';
+import { inputAlign } from '@/lib/rtl';
 import { colors } from '@/theme/colors';
 
 const POLL_MS = 5000;
@@ -268,9 +269,8 @@ function Thread({ topic, staff, desktop, onChange }: { topic: ChatTopic; staff: 
 
   // shortcut: picked photos stay in the picker's cache dir on native (expo-file-system isn't installed to delete them); the OS clears that cache.
   const pick = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-    const asset = res.canceled ? null : res.assets[0];
-    if (asset) setImage({ uri: asset.uri, name: asset.fileName ?? 'photo.jpg', type: asset.mimeType ?? 'image/jpeg' });
+    const photo = await pickPhoto().catch(() => null);
+    if (photo) setImage(photo);
   };
 
   const canSend = !sending && (text.trim() !== '' || image !== null);
@@ -555,7 +555,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: FONT_FAMILY.regular,
     color: colors.foreground,
-    textAlign: 'auto',
+    ...inputAlign,
   },
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
   sendOff: { opacity: 0.4 },

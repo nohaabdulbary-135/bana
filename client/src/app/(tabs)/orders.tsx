@@ -11,6 +11,7 @@ import ScreenHeader from '@/components/ScreenHeader';
 import StateView from '@/components/StateView';
 import Text from '@/components/Text';
 import { CONTENT_MAX_WIDTH, useBreakpoint } from '@/hooks/useBreakpoint';
+import { useRefresh } from '@/hooks/useRefresh';
 import { getOrders, type Order } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDate } from '@/lib/date';
@@ -27,33 +28,35 @@ export default function OrdersScreen() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const load = useCallback(() => {
-    void getOrders().then(
+  const load = useCallback(async () => {
+    if (status !== 'signedIn') return;
+    await getOrders().then(
       (list) => {
         setOrders(list);
         setFailed(false);
       },
       () => setFailed(true),
     );
-  }, []);
+  }, [status]);
+  const refreshControl = useRefresh(load);
 
   // Reload every time the tab is shown, so a status change made by staff appears without restarting the app.
   useFocusEffect(
     useCallback(() => {
-      if (status === 'signedIn') load();
-    }, [status, load]),
+      void load();
+    }, [load]),
   );
 
   const retry = () => {
     setFailed(false);
     setOrders(null);
-    load();
+    void load();
   };
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <FocusFade>
-        <ScrollView contentContainerStyle={[styles.content, breakpoint !== 'phone' && styles.contentWide]}>
+        <ScrollView refreshControl={refreshControl} contentContainerStyle={[styles.content, breakpoint !== 'phone' && styles.contentWide]}>
           <View style={styles.inner}>
             <ScreenHeader title={t('orders.title')} />
             {status === 'signedOut' ? (

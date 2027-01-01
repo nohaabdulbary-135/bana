@@ -1,6 +1,7 @@
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import Text, { FONT_FAMILY } from '@/components/Text';
+import { inputAlign } from '@/lib/rtl';
 import { colors } from '@/theme/colors';
 
 type Props = TextInputProps & { label: string; error?: string | null };
@@ -38,7 +39,7 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.regular,
     color: colors.foreground,
     backgroundColor: colors.background,
-    textAlign: 'auto',
+    ...inputAlign,
   },
   inputError: { borderColor: colors.danger },
   error: { fontSize: 13, color: colors.danger },
