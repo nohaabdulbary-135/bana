@@ -99,6 +99,6 @@ class Customer extends Authenticatable
      */
     protected function casts(): array
     {
-        return ['phone_verified_at' => 'datetime', 'deleted_at' => 'datetime', 'offers_opt_in' => 'boolean'];
+        return ['phone_verified_at' => 'datetime', 'deleted_at' => 'datetime', 'deletion_requested_at' => 'datetime', 'offers_opt_in' => 'boolean'];
     }
 }

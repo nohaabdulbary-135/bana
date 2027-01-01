@@ -153,6 +153,10 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
   - `taqnyat` (الافتراضي): `TAQNYAT_TOKEN` (من portal.taqnyat.sa ← المطورون ← التطبيقات) و`TAQNYAT_SENDER` (الاسم المعتمد، حساس لحالة الأحرف). بعد اعتماد القالب ضع اسمه في `TAQNYAT_TEMPLATE` واسم متغيره في `TAQNYAT_TEMPLATE_VARIABLE`. واسمح بعنوان IP السيرفر فقط من إعدادات الأمان في بوابتهم.
   - `infobip`: `INFOBIP_BASE_URL` و`INFOBIP_API_KEY` (بصلاحية `sms:message:send` فقط) و`INFOBIP_SENDER`.
   - القالب المقترح: «رمز الدخول إلى شركة بانا للنظارات: {{Var1}} صالح 5 دقائق. لا تشاركه.» إذا اعتُمد نص مختلف فضعه في `BANA_OTP_SMS_TEXT` مع `:code` مكان الرمز، مطابقًا حرفيًا.
+- [ ] حساب مراجعي المتجرين، قبل الرفع إلى App Store وGoogle Play، في `shared/.env`: `BANA_REVIEW_PHONE` (رقم لا يملكه أي عميل) و`BANA_REVIEW_CODE` (6 أرقام عشوائية).
+  - يعمل في الإنتاج لهذا الرقم فقط، دون رسالة ودون انتهاء. لا تضع قيمه في Git أو المحادثات، بل في خانة بيانات الدخول في المتجرين فقط.
+  - أبقه مفعّلًا بعد النشر: كل تحديث يُراجع من جديد. وطلبات المراجعين تصل الموظفين كطلبات عادية، فألغها.
+- [ ] الطلبات المؤجلة لحذف الحساب يكملها `bana:finish-account-deletions` كل ساعة عبر الـ Cron نفسه (`schedule:run`).
 - [ ] رمز الدخول على واتساب (اختياري)، في `shared/.env`: `WHATSAPP_TOKEN` (توكن دائم من System User بصلاحية `whatsapp_business_messaging`) و`WHATSAPP_PHONE_NUMBER_ID` و`WHATSAPP_TEMPLATE_LOGIN_CODE`.
   - القالب في WhatsApp Manager: الفئة **Authentication**، اللغة العربية، زر «نسخ الرمز» (copy code)، وصلاحية 5 دقائق. نصه ثابت من ميتا.
   - ثم فعّل الخيار من اللوحة: إعدادات عامة ← تسجيل دخول العملاء.
@@ -190,3 +194,17 @@ sudo -iu bana bana-deploy staging --rollback   # يرجع للإصدار الس�
 3. آيفون: حساب Apple Developer (99 دولارًا سنويًا)؛ EAS ينشئ مفتاح APNs.
 4. بناء التطبيق بـ EAS وتجربته على جوال حقيقي.
 
+## نشر تطبيق الجوال (EAS)
+
+الإعدادات في `client/eas.json`: ملف `preview` يبني APK للتجربة على الستاجينج، و`production` للمتجرين على `api.banaoptical.com`.
+
+1. حساب Expo باسم الشركة، ثم من `client/`: `npx eas-cli@latest login` و`npx eas-cli@latest init` (يضيف `projectId` إلى `app.json`، وبدونه لا تعمل الإشعارات).
+2. تجربة أندرويد: `npx eas-cli@latest build -p android --profile preview`.
+3. المتجران: `build --profile production` ثم `submit`، بعد حسابي Apple وGoogle باسم شركة الطرق الخمسة.
+
+**عند الرفع:**
+- رابط حذف الحساب في Google Play: `https://banaoptical.com/delete-account`.
+- بيانات دخول المراجع بالإنجليزية (`BANA_REVIEW_PHONE` و`BANA_REVIEW_CODE`).
+- نماذج الخصوصية (App Privacy وData safety) مطابقة لصفحة سياسة الخصوصية، ونموذج Google للتطبيقات الصحية.
+- في الوصف: التطبيق ليس جهازًا طبيًا، ولا يغني عن فحص المختص.
+- خادم الإنتاج يعمل وفيه منتجات حقيقية، لا بيانات تجريبية.

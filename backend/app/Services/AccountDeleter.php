@@ -6,6 +6,8 @@ use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\Message;
 use App\Models\OrderItem;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,6 +24,50 @@ class AccountDeleter
     public function hasOpenOrders(Customer $customer): bool
     {
         return $customer->orders()->whereIn('status', self::OPEN_STATUSES)->exists();
+    }
+
+    /**
+     * Deletes the account now, or, while an order is still open, records the request so that staff are never left with
+     * an order nobody owns. Says whether the account is gone.
+     */
+    public function request(Customer $customer): bool
+    {
+        if ($this->hasOpenOrders($customer)) {
+            $customer->forceFill(['deletion_requested_at' => $customer->deletion_requested_at ?? now()])->save();
+
+            return false;
+        }
+
+        $this->delete($customer);
+
+        return true;
+    }
+
+    public function cancelRequest(Customer $customer): void
+    {
+        $customer->forceFill(['deletion_requested_at' => null])->save();
+    }
+
+    /** Finishes the requests whose orders are all completed or cancelled. Returns how many accounts were deleted. */
+    public function finishRequested(): int
+    {
+        $deleted = 0;
+
+        Customer::query()->whereNotNull('deletion_requested_at')->whereNull('deleted_at')
+            ->whereDoesntHave('orders', fn (Builder $orders) => $orders->whereIn('status', self::OPEN_STATUSES))
+            ->chunkById(100, function (Collection $customers) use (&$deleted): void {
+                foreach ($customers as $customer) {
+                    // Read again: the customer may have changed their mind or ordered since the list was made.
+                    $fresh = $customer->fresh();
+                    if ($fresh?->deletion_requested_at === null || $this->hasOpenOrders($fresh)) {
+                        continue;
+                    }
+                    $this->delete($fresh);
+                    $deleted++;
+                }
+            });
+
+        return $deleted;
     }
 
     public function delete(Customer $customer): void
@@ -51,7 +97,7 @@ class AccountDeleter
 
             if ($customer->orders()->exists()) {
                 // phone is unique: a marker that can never match a real number, so the number can register again.
-                $customer->forceFill(['name' => null, 'phone' => 'deleted-'.$customer->id, 'phone_verified_at' => null, 'deleted_at' => now()])->save();
+                $customer->forceFill(['name' => null, 'phone' => 'deleted-'.$customer->id, 'phone_verified_at' => null, 'deletion_requested_at' => null, 'deleted_at' => now()])->save();
             } else {
                 $customer->delete();
             }

@@ -32,7 +32,8 @@ class OtpController extends Controller
     public function send(SendOtpRequest $request): JsonResponse
     {
         $phone = $this->phone($request->validated('phone'));
-        $fixedCode = $this->fixedCode();
+        $reviewCode = $this->reviewCode($phone);
+        $fixedCode = $reviewCode ?? $this->fixedCode();
         $available = OtpNotification::available(filled($fixedCode));
         $channel = $request->validated('channel') ?? $available[0] ?? null;
 
@@ -53,6 +54,10 @@ class OtpController extends Controller
         $intent = $request->validated('intent');
 
         // The two forms in the app: a number with no account cannot "log in", and an existing one cannot "register".
+        // A store reviewer may use either form, also after trying out account deletion.
+        if ($reviewCode !== null) {
+            $intent = null;
+        }
         if ($intent === 'login' && ! $exists) {
             return response()->json(['message' => 'لا يوجد حساب بهذا الرقم، أنشئ حسابًا جديدًا.', 'code' => 'no_account'], 404);
         }
@@ -97,6 +102,15 @@ class OtpController extends Controller
     private function fixedCode(): ?string
     {
         return app()->isProduction() ? null : config('bana.otp.fixed_code');
+    }
+
+    /** The reusable code of the one number the app store reviewers use; null for every other number. */
+    private function reviewCode(string $phone): ?string
+    {
+        $reviewPhone = Customer::normalizePhone((string) config('bana.otp.review_phone'));
+        $code = (string) config('bana.otp.review_code');
+
+        return $reviewPhone !== null && $reviewPhone === $phone && preg_match('/^\d{6}$/', $code) === 1 ? $code : null;
     }
 
     public function verify(VerifyOtpRequest $request): JsonResponse
